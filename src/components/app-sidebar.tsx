@@ -2,24 +2,14 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  LayoutDashboard,
   Users,
   Bell,
-  Sparkles,
   LogOut,
-  FileSignature,
-  Calculator,
-  Smartphone,
-  Globe,
   Settings,
-  Headset,
-  MessageCircle,
-  BarChart3,
   UsersRound,
   BookOpen,
-  Mic,
-
 } from "lucide-react";
+
 import { AzifyMark } from "@/components/azify-mark";
 import { useRole, ROLE_LABEL, type Role } from "@/hooks/use-role";
 import {
