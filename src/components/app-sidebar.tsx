@@ -9,7 +9,6 @@ import {
   UsersRound,
   BookOpen,
 } from "lucide-react";
-
 import { AzifyMark } from "@/components/azify-mark";
 import { useRole, ROLE_LABEL, type Role } from "@/hooks/use-role";
 import {
@@ -46,28 +45,12 @@ type Item = {
 const ALL: Role[] = ["sdr", "vendedor", "gestor"];
 
 const items: Item[] = [
-  { title: "SDR Hub", url: "/sdr", icon: Headset, group: "SDR", roles: ["sdr", "gestor"] },
-  { title: "Conversas WhatsApp", url: "/sdr-conversas", icon: MessageCircle, group: "SDR", roles: ["sdr", "gestor"] },
-  { title: "Insights WhatsApp", url: "/whatsapp-insights", icon: BarChart3, group: "SDR", roles: ["sdr", "gestor"] },
-  { title: "Gestão de Comunidade", url: "/grupos", icon: UsersRound, group: "Marketing Hub", roles: ["sdr", "vendedor", "gestor"] },
-  { title: "Comunidades (novo)", url: "/gcom-comunidades", icon: UsersRound, group: "Marketing Hub", roles: ["sdr", "vendedor", "gestor"] },
-  { title: "Playbooks IA", url: "/gcom-playbooks", icon: BookOpen, group: "Marketing Hub", roles: ["sdr", "vendedor", "gestor"] },
-  { title: "Gestão de Podcast", url: "/podcast", icon: Mic, group: "Marketing Hub", roles: ["sdr", "vendedor", "gestor"] },
-  { title: "Análise Estratégica", url: "/analise-estrategica", icon: BarChart3, group: "Marketing Hub", roles: ["sdr", "vendedor", "gestor"] },
-  { title: "Playbook da IA", url: "/playbook", icon: BookOpen, group: "SDR", roles: ["sdr", "gestor"] },
+  { title: "Gestão de Comunidade", url: "/grupos", icon: UsersRound, group: "Marketing Hub", roles: ALL },
+  { title: "Comunidades (novo)", url: "/gcom-comunidades", icon: UsersRound, group: "Marketing Hub", roles: ALL },
+  { title: "Playbooks IA", url: "/gcom-playbooks", icon: BookOpen, group: "Marketing Hub", roles: ALL },
 
-  { title: "Workspace", url: "/workspace", icon: LayoutDashboard, group: "Vendedor", roles: ["vendedor", "gestor"] },
-  { title: "Follow-up & IA", url: "/follow-up", icon: Sparkles, group: "Vendedor", roles: ["vendedor", "gestor"] },
-  { title: "Gerar Proposta", url: "/proposta", icon: FileSignature, group: "Vendedor", roles: ["vendedor", "gestor"] },
-
-  { title: "Calculadora BaaS", url: "/c/calculadora", icon: Calculator, group: "Demos & Protótipos", roles: ["vendedor", "gestor"] },
-  { title: "Internet Banking", url: "/prototypes/internet-banking.html", icon: Smartphone, group: "Demos & Protótipos", external: true, roles: ["vendedor", "gestor"] },
-  { title: "Pagamentos Internacionais", url: "/prototypes/internet-banking.html#pagamentos", icon: Globe, group: "Demos & Protótipos", external: true, roles: ["vendedor", "gestor"] },
-
-  { title: "Painel do Gestor", url: "/manager", icon: Users, group: "Gestão", roles: ["gestor"] },
   { title: "Usuários", url: "/usuarios", icon: Users, group: "Gestão", roles: ["gestor"] },
   { title: "Z-API & Créditos", url: "/gcom-admin", icon: Settings, group: "Gestão", roles: ["gestor"] },
-  { title: "Configurações", url: "/configuracoes", icon: Settings, group: "Gestão", roles: ALL },
 ];
 
 export function AppSidebar() {
@@ -92,7 +75,7 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <Link to="/workspace" className="flex items-center gap-2 px-2 py-2">
+        <Link to="/gcom-comunidades" className="flex items-center gap-2 px-2 py-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[image:var(--gradient-primary)] text-primary-foreground shadow-[var(--shadow-md)]">
             <AzifyMark className="h-4 w-4" />
           </div>
