@@ -22,9 +22,10 @@ import { listGroups, syncGroupsFromZapi, type GroupRow } from "@/lib/whatsapp-gr
 import {
   listBroadcasts, scheduleBroadcast, cancelBroadcast, runDueBroadcasts, type BroadcastRow,
 } from "@/lib/broadcasts.functions";
+import { suggestFromIdea } from "@/lib/group-ai.functions";
 import {
   Users, MessageSquare, Download, Loader2, UsersRound, Send,
-  CalendarClock, X, Play, CalendarRange, List, ChevronRight,
+  CalendarClock, X, Play, CalendarRange, List, ChevronRight, Sparkles,
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -95,6 +96,28 @@ function GroupsPage() {
   const [bScheduleType, setBScheduleType] = useState<"now" | "later">("now");
   const [bScheduledAt, setBScheduledAt] = useState("");
   const [bSubmitting, setBSubmitting] = useState(false);
+  const [ideaText, setIdeaText] = useState("");
+  const [ideaBusy, setIdeaBusy] = useState(false);
+  const suggestIdeaFn = useServerFn(suggestFromIdea);
+
+  async function handleGenerateFromIdea() {
+    if (ideaText.trim().length < 3) return toast.error("Descreva a ideia");
+    const selectedIds = Object.entries(bTargets).filter(([, v]) => v).map(([k]) => k);
+    const contextGroupId = selectedIds[0] ?? groups[0]?.group_id;
+    if (!contextGroupId) return toast.error("Nenhum grupo disponível");
+    setIdeaBusy(true);
+    try {
+      const r = await suggestIdeaFn({ data: { groupId: contextGroupId, idea: ideaText.trim() } });
+      if (!r.ok) throw new Error(r.error);
+      setBBody(`${r.title}\n\n${r.body}`);
+      setIdeaText("");
+      toast.success("Mensagem gerada — revise antes de enviar");
+    } catch (e) {
+      toast.error("Falha ao gerar", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setIdeaBusy(false);
+    }
+  }
 
   const [bView, setBView] = useState<"calendar" | "list">("calendar");
   const [calDate, setCalDate] = useState<Date | undefined>(new Date());
@@ -230,10 +253,25 @@ function GroupsPage() {
                     </div>
                   </div>
                   <div className="space-y-3">
+                    <div className="space-y-1.5 rounded-md border border-dashed border-primary/40 bg-primary/5 p-2">
+                      <Label className="flex items-center gap-1 text-xs"><Sparkles className="h-3 w-3 text-primary" /> Gerar a partir de uma ideia</Label>
+                      <Textarea
+                        value={ideaText}
+                        onChange={(e) => setIdeaText(e.target.value)}
+                        placeholder="Ex.: lembrar da live de amanhã 19h com convidado X"
+                        className="min-h-[60px] text-sm"
+                        disabled={ideaBusy}
+                      />
+                      <Button type="button" size="sm" variant="secondary" onClick={handleGenerateFromIdea} disabled={ideaBusy || ideaText.trim().length < 3}>
+                        {ideaBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Sparkles className="mr-1 h-3 w-3" />}
+                        Gerar mensagem
+                      </Button>
+                    </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="bb">Mensagem</Label>
                       <Textarea id="bb" value={bBody} onChange={(e) => setBBody(e.target.value)} placeholder="Escreva o texto..." className="min-h-[120px]" />
                     </div>
+
                     <div className="space-y-1.5">
                       <Label>Mídia (opcional)</Label>
                       <Select value={bMediaType} onValueChange={(v) => setBMediaType(v as typeof bMediaType)}>
