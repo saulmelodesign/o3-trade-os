@@ -17,7 +17,7 @@ function IndexRedirect() {
   const navigate = useNavigate();
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/gcom-comunidades", replace: true });
+      if (data.session) navigate({ to: "/grupos", replace: true });
       else navigate({ to: "/auth", replace: true });
     });
   }, [navigate]);
