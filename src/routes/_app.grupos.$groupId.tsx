@@ -521,8 +521,14 @@ function GroupDetailPage() {
                   <CardContent>
                     <ScrollArea className="h-[60vh]">
                       <div className="space-y-1">
-                        {d.members.map((m) => (
-                          <div key={m.phone} className="grid grid-cols-[1fr_60px_60px_130px] items-center gap-2 rounded-md border p-2 text-sm">
+                        {d.members.map((m) => {
+                          const initials = (m.name || "?").split(/\s+/).map((s) => s[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+                          return (
+                          <div key={m.phone} className="grid grid-cols-[auto_1fr_60px_60px_130px] items-center gap-2 rounded-md border p-2 text-sm">
+                            <Avatar className="h-8 w-8">
+                              {m.avatar_url && <AvatarImage src={m.avatar_url} alt={m.name} />}
+                              <AvatarFallback className="text-[10px]">{initials || "?"}</AvatarFallback>
+                            </Avatar>
                             <div className="min-w-0">
                               <div className="truncate font-medium">{m.name} {m.is_admin && <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">admin</Badge>}</div>
                               <div className="text-[11px] text-muted-foreground">+{m.phone}</div>
@@ -536,7 +542,8 @@ function GroupDetailPage() {
                               className="h-7 text-xs"
                             />
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </ScrollArea>
                   </CardContent>
