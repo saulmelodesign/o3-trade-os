@@ -96,6 +96,28 @@ function GroupsPage() {
   const [bScheduleType, setBScheduleType] = useState<"now" | "later">("now");
   const [bScheduledAt, setBScheduledAt] = useState("");
   const [bSubmitting, setBSubmitting] = useState(false);
+  const [ideaText, setIdeaText] = useState("");
+  const [ideaBusy, setIdeaBusy] = useState(false);
+  const suggestIdeaFn = useServerFn(suggestFromIdea);
+
+  async function handleGenerateFromIdea() {
+    if (ideaText.trim().length < 3) return toast.error("Descreva a ideia");
+    const selectedIds = Object.entries(bTargets).filter(([, v]) => v).map(([k]) => k);
+    const contextGroupId = selectedIds[0] ?? groups[0]?.group_id;
+    if (!contextGroupId) return toast.error("Nenhum grupo disponível");
+    setIdeaBusy(true);
+    try {
+      const r = await suggestIdeaFn({ data: { groupId: contextGroupId, idea: ideaText.trim() } });
+      if (!r.ok) throw new Error(r.error);
+      setBBody(`${r.title}\n\n${r.body}`);
+      setIdeaText("");
+      toast.success("Mensagem gerada — revise antes de enviar");
+    } catch (e) {
+      toast.error("Falha ao gerar", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setIdeaBusy(false);
+    }
+  }
 
   const [bView, setBView] = useState<"calendar" | "list">("calendar");
   const [calDate, setCalDate] = useState<Date | undefined>(new Date());
