@@ -1,4 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -8,9 +10,12 @@ import {
   Settings,
   UsersRound,
   BookOpen,
+  Contact,
+  Coins,
 } from "lucide-react";
 import { AzifyMark } from "@/components/azify-mark";
 import { useRole, type Role } from "@/hooks/use-role";
+import { getCreditsSummary } from "@/lib/gcom.functions";
 
 import {
   Sidebar,
@@ -35,23 +40,35 @@ type Item = {
   roles: Role[];
 };
 
-const ALL: Role[] = ["sdr", "vendedor", "gestor"];
+const ALL: Role[] = ["admin_master", "analista"];
+const ADMIN_ONLY: Role[] = ["admin_master"];
 
 const items: Item[] = [
   { title: "Gestão de Comunidade", url: "/grupos", icon: UsersRound, group: "Marketing Hub", roles: ALL },
+  { title: "Membros", url: "/membros", icon: Contact, group: "Marketing Hub", roles: ALL },
   { title: "Playbooks IA", url: "/gcom-playbooks", icon: BookOpen, group: "Marketing Hub", roles: ALL },
 
-  { title: "Usuários", url: "/usuarios", icon: Users, group: "Gestão", roles: ["gestor"] },
-  { title: "Z-API & Créditos", url: "/gcom-admin", icon: Settings, group: "Gestão", roles: ["gestor"] },
+  { title: "Usuários", url: "/usuarios", icon: Users, group: "Gestão", roles: ADMIN_ONLY },
+  { title: "Z-API & Créditos", url: "/gcom-admin", icon: Settings, group: "Gestão", roles: ADMIN_ONLY },
 ];
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const [role] = useRole();
-  const effectiveRole: Role = role === "cliente" ? "vendedor" : role;
-  const visible = items.filter((i) => i.roles.includes(effectiveRole));
+  const [role, , { authenticated }] = useRole();
+  const visible = items.filter((i) => i.roles.includes(role));
   const groups = Array.from(new Set(visible.map((i) => i.group)));
+
+  const creditsFn = useServerFn(getCreditsSummary);
+  const creditsQ = useQuery({
+    queryKey: ["credits-summary"],
+    queryFn: () => creditsFn(),
+    enabled: authenticated,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const used = creditsQ.data?.usedThisMonth ?? 0;
+  const pct = Math.min(100, Math.round((used / 100) * 100));
 
   async function handleSignOut(e: React.MouseEvent) {
     e.preventDefault();
@@ -130,6 +147,34 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        {authenticated && (
+          <Link
+            to="/gcom-admin"
+            className="mx-2 mb-1 rounded-md border bg-muted/40 px-2 py-1.5 hover:bg-muted transition-colors group-data-[collapsible=icon]:hidden"
+            title="Ver detalhes de consumo"
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <Coins className="h-3 w-3" /> IA este mês
+              </span>
+              <span className="font-semibold tabular-nums">{used}</span>
+            </div>
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="mt-0.5 text-[10px] text-muted-foreground">
+              {creditsQ.data?.last7Days ?? 0} nos últimos 7 dias
+            </div>
+          </Link>
+        )}
+        {authenticated && (
+          <div className="mx-2 mb-1 hidden items-center justify-center rounded-md border bg-muted/40 py-1.5 group-data-[collapsible=icon]:flex">
+            <Coins className="h-3 w-3 text-muted-foreground" />
+          </div>
+        )}
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={handleSignOut} className="cursor-pointer">
