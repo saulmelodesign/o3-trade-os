@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   ArrowLeft, Cake, MessageCircle, Send, Sparkles, Wand2, Loader2, Users, ListChecks, Newspaper, Edit3, Plus, Trash2, Bot, RefreshCw,
 } from "lucide-react";
