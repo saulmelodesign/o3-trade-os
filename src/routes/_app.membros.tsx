@@ -1,0 +1,314 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { AppHeader } from "@/components/app-header";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Search, Tag, X, Plus, MessageSquare, Contact } from "lucide-react";
+import { toast } from "sonner";
+import { listMembers, listAllTags, updateMemberTags } from "@/lib/gcom.functions";
+import { useRole } from "@/hooks/use-role";
+
+export const Route = createFileRoute("/_app/membros")({
+  head: () => ({
+    meta: [
+      { title: "Membros — Comunidade" },
+      { name: "description", content: "Lista de membros da comunidade com tags, filtros e status." },
+    ],
+  }),
+  component: MembrosPage,
+});
+
+function initials(name: string) {
+  return name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+}
+
+function fmtRelative(iso: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const diff = Date.now() - d.getTime();
+  const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+  if (days === 0) return "hoje";
+  if (days === 1) return "ontem";
+  if (days < 30) return `${days}d atrás`;
+  return d.toLocaleDateString("pt-BR");
+}
+
+function MembrosPage() {
+  const qc = useQueryClient();
+  const [role] = useRole();
+  const canEditTags = role === "admin_master";
+
+  const listFn = useServerFn(listMembers);
+  const tagsFn = useServerFn(listAllTags);
+  const updateFn = useServerFn(updateMemberTags);
+
+  const [search, setSearch] = useState("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [activeOnly, setActiveOnly] = useState(false);
+
+  const membersQ = useQuery({
+    queryKey: ["members", search, selectedTags, activeOnly],
+    queryFn: () => listFn({ data: { search, tags: selectedTags, activeOnly } }),
+    staleTime: 30_000,
+  });
+  const tagsQ = useQuery({ queryKey: ["all-tags"], queryFn: () => tagsFn(), staleTime: 60_000 });
+
+  const updateMut = useMutation({
+    mutationFn: (input: { memberId: string; tags: string[] }) => updateFn({ data: input }),
+    onSuccess: () => {
+      toast.success("Tags atualizadas");
+      qc.invalidateQueries({ queryKey: ["members"] });
+      qc.invalidateQueries({ queryKey: ["all-tags"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
+  });
+
+  const members = membersQ.data ?? [];
+  const total = members.length;
+  const activeCount = members.filter((m) => m.active).length;
+
+  function toggleTagFilter(t: string) {
+    setSelectedTags((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  }
+
+  return (
+    <>
+      <AppHeader title="Membros" subtitle="Base ativa da comunidade — tags, filtros e status" />
+      <main className="flex-1 space-y-4 p-4 md:p-6">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Total exibido</CardTitle></CardHeader>
+            <CardContent className="text-2xl font-semibold">{total}</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Ativos (30d)</CardTitle></CardHeader>
+            <CardContent className="text-2xl font-semibold text-emerald-600">{activeCount}</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Tags disponíveis</CardTitle></CardHeader>
+            <CardContent className="text-2xl font-semibold">{tagsQ.data?.length ?? 0}</CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center gap-2">
+              <Contact className="h-4 w-4" />
+              <CardTitle className="text-base">Membros</CardTitle>
+            </div>
+            <div className="flex flex-1 flex-col gap-2 md:flex-row md:justify-end">
+              <div className="relative md:w-72">
+                <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar por nome ou telefone"
+                  className="pl-7"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch id="active-only" checked={activeOnly} onCheckedChange={setActiveOnly} />
+                <Label htmlFor="active-only" className="text-xs">Somente ativos</Label>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {tagsQ.data && tagsQ.data.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {tagsQ.data.map((t) => (
+                  <Badge
+                    key={t}
+                    variant={selectedTags.includes(t) ? "default" : "outline"}
+                    className="cursor-pointer"
+                    onClick={() => toggleTagFilter(t)}
+                  >
+                    <Tag className="mr-1 h-3 w-3" /> {t}
+                  </Badge>
+                ))}
+                {selectedTags.length > 0 && (
+                  <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setSelectedTags([])}>
+                    Limpar
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Membro</TableHead>
+                    <TableHead>Telefone</TableHead>
+                    <TableHead>Tags</TableHead>
+                    <TableHead>Última interação</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {membersQ.isLoading ? (
+                    Array.from({ length: 6 }).map((_, i) => (
+                      <TableRow key={i}>
+                        <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : members.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground">
+                        Nenhum membro encontrado.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    members.map((m) => (
+                      <TableRow key={m.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-7 w-7">
+                              {m.profile_picture_url && <AvatarImage src={m.profile_picture_url} alt={m.name} />}
+                              <AvatarFallback className="text-[10px]">{initials(m.name || "?")}</AvatarFallback>
+                            </Avatar>
+                            <span className="font-medium">{m.name}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="tabular-nums text-sm text-muted-foreground">{m.phone || "—"}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {m.tags.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+                            {m.tags.map((t) => (
+                              <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
+                            ))}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{fmtRelative(m.last_interaction_at)}</TableCell>
+                        <TableCell>
+                          {m.active ? (
+                            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">Ativo</Badge>
+                          ) : (
+                            <Badge variant="outline">Inativo</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            {canEditTags && (
+                              <TagsEditor
+                                memberId={m.id}
+                                currentTags={m.tags}
+                                allTags={tagsQ.data ?? []}
+                                onSave={(tags) => updateMut.mutate({ memberId: m.id, tags })}
+                              />
+                            )}
+                            <Button asChild size="sm" variant="ghost">
+                              <Link to="/grupos" title="Ver conversas (em breve, 1:1)">
+                                <MessageSquare className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+    </>
+  );
+}
+
+function TagsEditor({
+  memberId,
+  currentTags,
+  allTags,
+  onSave,
+}: {
+  memberId: string;
+  currentTags: string[];
+  allTags: string[];
+  onSave: (tags: string[]) => void;
+}) {
+  const [tags, setTags] = useState<string[]>(currentTags);
+  const [draft, setDraft] = useState("");
+  const suggestions = allTags.filter((t) => !tags.includes(t)).slice(0, 8);
+
+  function add(t: string) {
+    const clean = t.trim();
+    if (!clean || tags.includes(clean)) return;
+    setTags([...tags, clean]);
+    setDraft("");
+  }
+  function remove(t: string) {
+    setTags(tags.filter((x) => x !== t));
+  }
+
+  return (
+    <Popover onOpenChange={(o) => { if (o) setTags(currentTags); }}>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="ghost" title="Editar tags"><Tag className="h-3.5 w-3.5" /></Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 space-y-3" align="end">
+        <div>
+          <Label className="text-xs">Tags do membro</Label>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {tags.length === 0 && <span className="text-xs text-muted-foreground">Nenhuma</span>}
+            {tags.map((t) => (
+              <Badge key={t} variant="secondary" className="text-[10px]">
+                {t}
+                <button
+                  className="ml-1 text-muted-foreground hover:text-foreground"
+                  onClick={() => remove(t)}
+                  aria-label={`remover ${t}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            ))}
+          </div>
+        </div>
+        <div className="flex gap-1">
+          <Input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft); } }}
+            placeholder="nova tag"
+            className="h-8 text-xs"
+          />
+          <Button size="sm" variant="outline" onClick={() => add(draft)} disabled={!draft.trim()}>
+            <Plus className="h-3 w-3" />
+          </Button>
+        </div>
+        {suggestions.length > 0 && (
+          <div>
+            <Label className="text-xs text-muted-foreground">Sugestões</Label>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {suggestions.map((t) => (
+                <Badge
+                  key={t}
+                  variant="outline"
+                  className="cursor-pointer text-[10px]"
+                  onClick={() => add(t)}
+                >
+                  + {t}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex justify-end gap-1">
+          <Button size="sm" onClick={() => onSave(tags)}>Salvar</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

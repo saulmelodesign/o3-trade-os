@@ -235,3 +235,178 @@ export const deletePlaybook = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// ---------- Credits summary (sidebar footer) ----------
+export const getCreditsSummary = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const sb = await admin();
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    const weekStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const [{ data: monthRows }, { data: weekRows }, { data: last }] = await Promise.all([
+      sb.from("credit_usage").select("credits_used").eq("user_id", context.userId).gte("created_at", monthStart),
+      sb.from("credit_usage").select("credits_used").eq("user_id", context.userId).gte("created_at", weekStart),
+      sb.from("credit_usage").select("action_type, created_at").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    const sum = (rows: Array<{ credits_used: number | null }> | null) =>
+      (rows ?? []).reduce((acc, r) => acc + Number(r.credits_used ?? 0), 0);
+    return {
+      usedThisMonth: sum(monthRows),
+      last7Days: sum(weekRows),
+      lastAction: last ? { action: last.action_type as string, at: last.created_at as string } : null,
+    };
+  });
+
+// ---------- Members (comunidade) ----------
+export const listMembers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      search: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+      activeOnly: z.boolean().optional(),
+    }).parse(d ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const sb = await admin();
+    const activeThreshold = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    let q = sb.from("gcom_members")
+      .select("id, name, phone, profile_picture_url, status")
+      .order("name", { ascending: true })
+      .limit(200);
+    if (data.search && data.search.trim()) {
+      const s = data.search.trim();
+      q = q.or(`name.ilike.%${s}%,phone.ilike.%${s}%`);
+    }
+    const { data: members, error } = await q;
+    if (error) throw new Error(error.message);
+
+    const ids = (members ?? []).map((m) => m.id);
+    let links: Array<{ member_id: string; tags: string[] | null; last_interaction_at: string | null }> = [];
+    if (ids.length > 0) {
+      const { data: rows } = await sb.from("community_members")
+        .select("member_id, tags, last_interaction_at").in("member_id", ids);
+      links = rows ?? [];
+    }
+    // Consolida tags e última interação por member (uma linha por membro).
+    const byMember = new Map<string, { tags: Set<string>; last: string | null }>();
+    for (const l of links) {
+      const cur = byMember.get(l.member_id) ?? { tags: new Set<string>(), last: null };
+      for (const t of l.tags ?? []) cur.tags.add(t);
+      if (l.last_interaction_at && (!cur.last || l.last_interaction_at > cur.last)) {
+        cur.last = l.last_interaction_at;
+      }
+      byMember.set(l.member_id, cur);
+    }
+
+    let result = (members ?? []).map((m) => {
+      const agg = byMember.get(m.id);
+      const tags = agg ? Array.from(agg.tags) : [];
+      const last_interaction_at = agg?.last ?? null;
+      const active = !!last_interaction_at && last_interaction_at >= activeThreshold;
+      return { ...m, tags, last_interaction_at, active };
+    });
+
+    if (data.tags && data.tags.length > 0) {
+      result = result.filter((m) => data.tags!.every((t) => m.tags.includes(t)));
+    }
+    if (data.activeOnly) result = result.filter((m) => m.active);
+    return result;
+  });
+
+export const listAllTags = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const sb = await admin();
+    const { data } = await sb.from("community_members").select("tags");
+    const set = new Set<string>();
+    for (const r of data ?? []) for (const t of (r.tags as string[] | null) ?? []) set.add(t);
+    return Array.from(set).sort();
+  });
+
+export const updateMemberTags = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      memberId: z.string().uuid(),
+      tags: z.array(z.string().min(1)),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdminMaster(context);
+    const sb = await admin();
+    // Garante ao menos uma linha em community_members; se não existir vínculo, cria um "membro solto".
+    const { data: links } = await sb.from("community_members")
+      .select("community_id, member_id").eq("member_id", data.memberId).limit(1);
+    if (!links || links.length === 0) {
+      // Sem comunidade — cria uma "geral" se não existir, para armazenar tags.
+      const { data: general } = await sb.from("communities").select("id").eq("name", "Geral").maybeSingle();
+      let communityId = general?.id;
+      if (!communityId) {
+        const { data: newC, error } = await sb.from("communities")
+          .insert({ name: "Geral", description: "Comunidade padrão para membros sem comunidade explícita", status: "active", created_by: context.userId })
+          .select("id").single();
+        if (error) throw new Error(error.message);
+        communityId = newC!.id;
+      }
+      const { error } = await sb.from("community_members")
+        .insert({ community_id: communityId, member_id: data.memberId, tags: data.tags });
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await sb.from("community_members")
+        .update({ tags: data.tags })
+        .eq("member_id", data.memberId);
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+// ---------- Geração de mensagem com IA (comunidade) ----------
+const MESSAGE_TYPES = ["post", "enquete", "noticia", "aviso", "cta"] as const;
+const TYPE_LABEL: Record<(typeof MESSAGE_TYPES)[number], string> = {
+  post: "post informal",
+  enquete: "enquete com 3 a 5 opções",
+  noticia: "notícia curta com contexto",
+  aviso: "aviso direto e claro",
+  cta: "chamada para ação",
+};
+
+export const generateCommunityMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      ideia: z.string().min(3),
+      tipo: z.enum(MESSAGE_TYPES),
+      playbookId: z.string().uuid().nullable().optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const sb = await admin();
+    let playbookBlock = "";
+    if (data.playbookId) {
+      const { data: pb } = await sb.from("ai_playbooks")
+        .select("name, objective, instructions, tone")
+        .eq("id", data.playbookId).maybeSingle();
+      if (pb) {
+        playbookBlock = `\n\nPlaybook: ${pb.name}\nObjetivo: ${pb.objective ?? ""}\nTom: ${pb.tone ?? ""}\nInstruções: ${pb.instructions ?? ""}`;
+      }
+    }
+    const system =
+      "Você escreve mensagens curtas para comunidades no WhatsApp. Português do Brasil, direto, sem emojis excessivos, sem preâmbulo. Responda apenas com o texto final da mensagem.";
+    const prompt = `Formato: ${TYPE_LABEL[data.tipo]}.\nIdeia inicial: ${data.ideia}${playbookBlock}\n\nEscreva a mensagem final.`;
+
+    const { generateCached } = await import("@/lib/ai.server");
+    const result = await generateCached({
+      userId: context.userId,
+      prompt,
+      system,
+      generationType: `community_msg:${data.tipo}`,
+      sourceType: data.playbookId ? "playbook" : undefined,
+      sourceId: data.playbookId ?? undefined,
+    });
+    return { text: result.text, cached: result.cached, credits_used: result.cached ? 0 : 1 };
+  });
+

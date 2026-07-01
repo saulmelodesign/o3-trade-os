@@ -2,8 +2,9 @@
 import { useState, useRef } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Paperclip, Send, X, Loader2 } from "lucide-react";
+import { Paperclip, Send, X, Loader2, Sparkles } from "lucide-react";
 import { YoutubePreview } from "./youtube-preview";
+import { CreateWithAIDialog } from "./create-with-ai-dialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -23,6 +24,7 @@ export function MessageComposer({
   const [text, setText] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function handleFile(file: File) {
@@ -78,14 +80,25 @@ export function MessageComposer({
       <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} className={compact ? "min-h-[60px]" : "min-h-[80px]"} />
       <div className="flex items-center justify-between gap-2">
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
-        <Button type="button" size="sm" variant="ghost" onClick={() => fileRef.current?.click()} disabled={uploading || busy}>
-          {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
-          <span className="ml-1 text-xs">Anexar imagem</span>
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button type="button" size="sm" variant="ghost" onClick={() => fileRef.current?.click()} disabled={uploading || busy}>
+            {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
+            <span className="ml-1 text-xs">Anexar imagem</span>
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setAiOpen(true)} disabled={busy}>
+            <Sparkles className="h-3 w-3" />
+            <span className="ml-1 text-xs">Criar com IA</span>
+          </Button>
+        </div>
         <Button type="button" size="sm" onClick={submit} disabled={busy || (!text.trim() && !imageDataUrl)} className="bg-[#25D366] hover:bg-[#1ebe57] text-white">
           {busy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />} Enviar
         </Button>
       </div>
+      <CreateWithAIDialog
+        open={aiOpen}
+        onOpenChange={setAiOpen}
+        onAccept={(msg) => setText((prev) => (prev ? prev + "\n\n" + msg : msg))}
+      />
     </div>
   );
 }
