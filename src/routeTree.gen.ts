@@ -17,26 +17,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CIndexRouteImport } from './routes/c.index'
 import { Route as CMateriaisRouteImport } from './routes/c.materiais'
 import { Route as CCalculadoraRouteImport } from './routes/c.calculadora'
-import { Route as AppWorkspaceRouteImport } from './routes/_app.workspace'
-import { Route as AppWhatsappInsightsRouteImport } from './routes/_app.whatsapp-insights'
 import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
-import { Route as AppSdrConversasRouteImport } from './routes/_app.sdr-conversas'
-import { Route as AppSdrRouteImport } from './routes/_app.sdr'
-import { Route as AppPropostaRouteImport } from './routes/_app.proposta'
-import { Route as AppPlaybookRouteImport } from './routes/_app.playbook'
-import { Route as AppManagerRouteImport } from './routes/_app.manager'
 import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
 import { Route as AppGcomComunidadesRouteImport } from './routes/_app.gcom-comunidades'
 import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
-import { Route as AppFollowUpRouteImport } from './routes/_app.follow-up'
-import { Route as AppConfiguracoesRouteImport } from './routes/_app.configuracoes'
-import { Route as AppAnaliseEstrategicaRouteImport } from './routes/_app.analise-estrategica'
-import { Route as AppPodcastIndexRouteImport } from './routes/_app.podcast.index'
 import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
-import { Route as AppPodcastEpisodeIdRouteImport } from './routes/_app.podcast.$episodeId'
 import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
-import { Route as ApiPublicHooksRunPodcastRemindersRouteImport } from './routes/api/public/hooks/run-podcast-reminders'
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
 
 const ClientPortalRoute = ClientPortalRouteImport.update({
@@ -78,44 +65,9 @@ const CCalculadoraRoute = CCalculadoraRouteImport.update({
   path: '/calculadora',
   getParentRoute: () => CRoute,
 } as any)
-const AppWorkspaceRoute = AppWorkspaceRouteImport.update({
-  id: '/workspace',
-  path: '/workspace',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppWhatsappInsightsRoute = AppWhatsappInsightsRouteImport.update({
-  id: '/whatsapp-insights',
-  path: '/whatsapp-insights',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppUsuariosRoute = AppUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSdrConversasRoute = AppSdrConversasRouteImport.update({
-  id: '/sdr-conversas',
-  path: '/sdr-conversas',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSdrRoute = AppSdrRouteImport.update({
-  id: '/sdr',
-  path: '/sdr',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPropostaRoute = AppPropostaRouteImport.update({
-  id: '/proposta',
-  path: '/proposta',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPlaybookRoute = AppPlaybookRouteImport.update({
-  id: '/playbook',
-  path: '/playbook',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppManagerRoute = AppManagerRouteImport.update({
-  id: '/manager',
-  path: '/manager',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGcomPlaybooksRoute = AppGcomPlaybooksRouteImport.update({
@@ -133,26 +85,6 @@ const AppGcomAdminRoute = AppGcomAdminRouteImport.update({
   path: '/gcom-admin',
   getParentRoute: () => AppRoute,
 } as any)
-const AppFollowUpRoute = AppFollowUpRouteImport.update({
-  id: '/follow-up',
-  path: '/follow-up',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
-  id: '/configuracoes',
-  path: '/configuracoes',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAnaliseEstrategicaRoute = AppAnaliseEstrategicaRouteImport.update({
-  id: '/analise-estrategica',
-  path: '/analise-estrategica',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPodcastIndexRoute = AppPodcastIndexRouteImport.update({
-  id: '/podcast/',
-  path: '/podcast/',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppGruposIndexRoute = AppGruposIndexRouteImport.update({
   id: '/grupos/',
   path: '/grupos/',
@@ -163,22 +95,11 @@ const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
   path: '/api/public/zapi-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppPodcastEpisodeIdRoute = AppPodcastEpisodeIdRouteImport.update({
-  id: '/podcast/$episodeId',
-  path: '/podcast/$episodeId',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppGruposGroupIdRoute = AppGruposGroupIdRouteImport.update({
   id: '/grupos/$groupId',
   path: '/grupos/$groupId',
   getParentRoute: () => AppRoute,
 } as any)
-const ApiPublicHooksRunPodcastRemindersRoute =
-  ApiPublicHooksRunPodcastRemindersRouteImport.update({
-    id: '/api/public/hooks/run-podcast-reminders',
-    path: '/api/public/hooks/run-podcast-reminders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicHooksRunBroadcastsRoute =
   ApiPublicHooksRunBroadcastsRouteImport.update({
     id: '/api/public/hooks/run-broadcasts',
@@ -191,59 +112,33 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/c': typeof CRouteWithChildren
   '/client-portal': typeof ClientPortalRoute
-  '/analise-estrategica': typeof AppAnaliseEstrategicaRoute
-  '/configuracoes': typeof AppConfiguracoesRoute
-  '/follow-up': typeof AppFollowUpRoute
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-comunidades': typeof AppGcomComunidadesRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/manager': typeof AppManagerRoute
-  '/playbook': typeof AppPlaybookRoute
-  '/proposta': typeof AppPropostaRoute
-  '/sdr': typeof AppSdrRoute
-  '/sdr-conversas': typeof AppSdrConversasRoute
   '/usuarios': typeof AppUsuariosRoute
-  '/whatsapp-insights': typeof AppWhatsappInsightsRoute
-  '/workspace': typeof AppWorkspaceRoute
   '/c/calculadora': typeof CCalculadoraRoute
   '/c/materiais': typeof CMateriaisRoute
   '/c/': typeof CIndexRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/podcast/$episodeId': typeof AppPodcastEpisodeIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos/': typeof AppGruposIndexRoute
-  '/podcast/': typeof AppPodcastIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
-  '/api/public/hooks/run-podcast-reminders': typeof ApiPublicHooksRunPodcastRemindersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/client-portal': typeof ClientPortalRoute
-  '/analise-estrategica': typeof AppAnaliseEstrategicaRoute
-  '/configuracoes': typeof AppConfiguracoesRoute
-  '/follow-up': typeof AppFollowUpRoute
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-comunidades': typeof AppGcomComunidadesRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/manager': typeof AppManagerRoute
-  '/playbook': typeof AppPlaybookRoute
-  '/proposta': typeof AppPropostaRoute
-  '/sdr': typeof AppSdrRoute
-  '/sdr-conversas': typeof AppSdrConversasRoute
   '/usuarios': typeof AppUsuariosRoute
-  '/whatsapp-insights': typeof AppWhatsappInsightsRoute
-  '/workspace': typeof AppWorkspaceRoute
   '/c/calculadora': typeof CCalculadoraRoute
   '/c/materiais': typeof CMateriaisRoute
   '/c': typeof CIndexRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/podcast/$episodeId': typeof AppPodcastEpisodeIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos': typeof AppGruposIndexRoute
-  '/podcast': typeof AppPodcastIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
-  '/api/public/hooks/run-podcast-reminders': typeof ApiPublicHooksRunPodcastRemindersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -252,30 +147,17 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/c': typeof CRouteWithChildren
   '/client-portal': typeof ClientPortalRoute
-  '/_app/analise-estrategica': typeof AppAnaliseEstrategicaRoute
-  '/_app/configuracoes': typeof AppConfiguracoesRoute
-  '/_app/follow-up': typeof AppFollowUpRoute
   '/_app/gcom-admin': typeof AppGcomAdminRoute
   '/_app/gcom-comunidades': typeof AppGcomComunidadesRoute
   '/_app/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/_app/manager': typeof AppManagerRoute
-  '/_app/playbook': typeof AppPlaybookRoute
-  '/_app/proposta': typeof AppPropostaRoute
-  '/_app/sdr': typeof AppSdrRoute
-  '/_app/sdr-conversas': typeof AppSdrConversasRoute
   '/_app/usuarios': typeof AppUsuariosRoute
-  '/_app/whatsapp-insights': typeof AppWhatsappInsightsRoute
-  '/_app/workspace': typeof AppWorkspaceRoute
   '/c/calculadora': typeof CCalculadoraRoute
   '/c/materiais': typeof CMateriaisRoute
   '/c/': typeof CIndexRoute
   '/_app/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/_app/podcast/$episodeId': typeof AppPodcastEpisodeIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_app/grupos/': typeof AppGruposIndexRoute
-  '/_app/podcast/': typeof AppPodcastIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
-  '/api/public/hooks/run-podcast-reminders': typeof ApiPublicHooksRunPodcastRemindersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -284,59 +166,33 @@ export interface FileRouteTypes {
     | '/auth'
     | '/c'
     | '/client-portal'
-    | '/analise-estrategica'
-    | '/configuracoes'
-    | '/follow-up'
     | '/gcom-admin'
     | '/gcom-comunidades'
     | '/gcom-playbooks'
-    | '/manager'
-    | '/playbook'
-    | '/proposta'
-    | '/sdr'
-    | '/sdr-conversas'
     | '/usuarios'
-    | '/whatsapp-insights'
-    | '/workspace'
     | '/c/calculadora'
     | '/c/materiais'
     | '/c/'
     | '/grupos/$groupId'
-    | '/podcast/$episodeId'
     | '/api/public/zapi-webhook'
     | '/grupos/'
-    | '/podcast/'
     | '/api/public/hooks/run-broadcasts'
-    | '/api/public/hooks/run-podcast-reminders'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/client-portal'
-    | '/analise-estrategica'
-    | '/configuracoes'
-    | '/follow-up'
     | '/gcom-admin'
     | '/gcom-comunidades'
     | '/gcom-playbooks'
-    | '/manager'
-    | '/playbook'
-    | '/proposta'
-    | '/sdr'
-    | '/sdr-conversas'
     | '/usuarios'
-    | '/whatsapp-insights'
-    | '/workspace'
     | '/c/calculadora'
     | '/c/materiais'
     | '/c'
     | '/grupos/$groupId'
-    | '/podcast/$episodeId'
     | '/api/public/zapi-webhook'
     | '/grupos'
-    | '/podcast'
     | '/api/public/hooks/run-broadcasts'
-    | '/api/public/hooks/run-podcast-reminders'
   id:
     | '__root__'
     | '/'
@@ -344,30 +200,17 @@ export interface FileRouteTypes {
     | '/auth'
     | '/c'
     | '/client-portal'
-    | '/_app/analise-estrategica'
-    | '/_app/configuracoes'
-    | '/_app/follow-up'
     | '/_app/gcom-admin'
     | '/_app/gcom-comunidades'
     | '/_app/gcom-playbooks'
-    | '/_app/manager'
-    | '/_app/playbook'
-    | '/_app/proposta'
-    | '/_app/sdr'
-    | '/_app/sdr-conversas'
     | '/_app/usuarios'
-    | '/_app/whatsapp-insights'
-    | '/_app/workspace'
     | '/c/calculadora'
     | '/c/materiais'
     | '/c/'
     | '/_app/grupos/$groupId'
-    | '/_app/podcast/$episodeId'
     | '/api/public/zapi-webhook'
     | '/_app/grupos/'
-    | '/_app/podcast/'
     | '/api/public/hooks/run-broadcasts'
-    | '/api/public/hooks/run-podcast-reminders'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -378,7 +221,6 @@ export interface RootRouteChildren {
   ClientPortalRoute: typeof ClientPortalRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
-  ApiPublicHooksRunPodcastRemindersRoute: typeof ApiPublicHooksRunPodcastRemindersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -439,60 +281,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CCalculadoraRouteImport
       parentRoute: typeof CRoute
     }
-    '/_app/workspace': {
-      id: '/_app/workspace'
-      path: '/workspace'
-      fullPath: '/workspace'
-      preLoaderRoute: typeof AppWorkspaceRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/whatsapp-insights': {
-      id: '/_app/whatsapp-insights'
-      path: '/whatsapp-insights'
-      fullPath: '/whatsapp-insights'
-      preLoaderRoute: typeof AppWhatsappInsightsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/usuarios': {
       id: '/_app/usuarios'
       path: '/usuarios'
       fullPath: '/usuarios'
       preLoaderRoute: typeof AppUsuariosRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/sdr-conversas': {
-      id: '/_app/sdr-conversas'
-      path: '/sdr-conversas'
-      fullPath: '/sdr-conversas'
-      preLoaderRoute: typeof AppSdrConversasRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/sdr': {
-      id: '/_app/sdr'
-      path: '/sdr'
-      fullPath: '/sdr'
-      preLoaderRoute: typeof AppSdrRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/proposta': {
-      id: '/_app/proposta'
-      path: '/proposta'
-      fullPath: '/proposta'
-      preLoaderRoute: typeof AppPropostaRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/playbook': {
-      id: '/_app/playbook'
-      path: '/playbook'
-      fullPath: '/playbook'
-      preLoaderRoute: typeof AppPlaybookRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/manager': {
-      id: '/_app/manager'
-      path: '/manager'
-      fullPath: '/manager'
-      preLoaderRoute: typeof AppManagerRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/gcom-playbooks': {
@@ -516,34 +309,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGcomAdminRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/follow-up': {
-      id: '/_app/follow-up'
-      path: '/follow-up'
-      fullPath: '/follow-up'
-      preLoaderRoute: typeof AppFollowUpRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/configuracoes': {
-      id: '/_app/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/configuracoes'
-      preLoaderRoute: typeof AppConfiguracoesRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/analise-estrategica': {
-      id: '/_app/analise-estrategica'
-      path: '/analise-estrategica'
-      fullPath: '/analise-estrategica'
-      preLoaderRoute: typeof AppAnaliseEstrategicaRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/podcast/': {
-      id: '/_app/podcast/'
-      path: '/podcast'
-      fullPath: '/podcast/'
-      preLoaderRoute: typeof AppPodcastIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/grupos/': {
       id: '/_app/grupos/'
       path: '/grupos'
@@ -558,26 +323,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicZapiWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/podcast/$episodeId': {
-      id: '/_app/podcast/$episodeId'
-      path: '/podcast/$episodeId'
-      fullPath: '/podcast/$episodeId'
-      preLoaderRoute: typeof AppPodcastEpisodeIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/grupos/$groupId': {
       id: '/_app/grupos/$groupId'
       path: '/grupos/$groupId'
       fullPath: '/grupos/$groupId'
       preLoaderRoute: typeof AppGruposGroupIdRouteImport
       parentRoute: typeof AppRoute
-    }
-    '/api/public/hooks/run-podcast-reminders': {
-      id: '/api/public/hooks/run-podcast-reminders'
-      path: '/api/public/hooks/run-podcast-reminders'
-      fullPath: '/api/public/hooks/run-podcast-reminders'
-      preLoaderRoute: typeof ApiPublicHooksRunPodcastRemindersRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/run-broadcasts': {
       id: '/api/public/hooks/run-broadcasts'
@@ -590,45 +341,21 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
-  AppAnaliseEstrategicaRoute: typeof AppAnaliseEstrategicaRoute
-  AppConfiguracoesRoute: typeof AppConfiguracoesRoute
-  AppFollowUpRoute: typeof AppFollowUpRoute
   AppGcomAdminRoute: typeof AppGcomAdminRoute
   AppGcomComunidadesRoute: typeof AppGcomComunidadesRoute
   AppGcomPlaybooksRoute: typeof AppGcomPlaybooksRoute
-  AppManagerRoute: typeof AppManagerRoute
-  AppPlaybookRoute: typeof AppPlaybookRoute
-  AppPropostaRoute: typeof AppPropostaRoute
-  AppSdrRoute: typeof AppSdrRoute
-  AppSdrConversasRoute: typeof AppSdrConversasRoute
   AppUsuariosRoute: typeof AppUsuariosRoute
-  AppWhatsappInsightsRoute: typeof AppWhatsappInsightsRoute
-  AppWorkspaceRoute: typeof AppWorkspaceRoute
   AppGruposGroupIdRoute: typeof AppGruposGroupIdRoute
-  AppPodcastEpisodeIdRoute: typeof AppPodcastEpisodeIdRoute
   AppGruposIndexRoute: typeof AppGruposIndexRoute
-  AppPodcastIndexRoute: typeof AppPodcastIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAnaliseEstrategicaRoute: AppAnaliseEstrategicaRoute,
-  AppConfiguracoesRoute: AppConfiguracoesRoute,
-  AppFollowUpRoute: AppFollowUpRoute,
   AppGcomAdminRoute: AppGcomAdminRoute,
   AppGcomComunidadesRoute: AppGcomComunidadesRoute,
   AppGcomPlaybooksRoute: AppGcomPlaybooksRoute,
-  AppManagerRoute: AppManagerRoute,
-  AppPlaybookRoute: AppPlaybookRoute,
-  AppPropostaRoute: AppPropostaRoute,
-  AppSdrRoute: AppSdrRoute,
-  AppSdrConversasRoute: AppSdrConversasRoute,
   AppUsuariosRoute: AppUsuariosRoute,
-  AppWhatsappInsightsRoute: AppWhatsappInsightsRoute,
-  AppWorkspaceRoute: AppWorkspaceRoute,
   AppGruposGroupIdRoute: AppGruposGroupIdRoute,
-  AppPodcastEpisodeIdRoute: AppPodcastEpisodeIdRoute,
   AppGruposIndexRoute: AppGruposIndexRoute,
-  AppPodcastIndexRoute: AppPodcastIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -655,19 +382,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientPortalRoute: ClientPortalRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
-  ApiPublicHooksRunPodcastRemindersRoute:
-    ApiPublicHooksRunPodcastRemindersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
