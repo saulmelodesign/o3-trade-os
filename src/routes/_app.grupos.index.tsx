@@ -22,9 +22,10 @@ import { listGroups, syncGroupsFromZapi, type GroupRow } from "@/lib/whatsapp-gr
 import {
   listBroadcasts, scheduleBroadcast, cancelBroadcast, runDueBroadcasts, type BroadcastRow,
 } from "@/lib/broadcasts.functions";
+import { suggestFromIdea } from "@/lib/group-ai.functions";
 import {
   Users, MessageSquare, Download, Loader2, UsersRound, Send,
-  CalendarClock, X, Play, CalendarRange, List, ChevronRight,
+  CalendarClock, X, Play, CalendarRange, List, ChevronRight, Sparkles,
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
