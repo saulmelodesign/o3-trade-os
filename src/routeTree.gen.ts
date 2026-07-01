@@ -19,7 +19,6 @@ import { Route as CMateriaisRouteImport } from './routes/c.materiais'
 import { Route as CCalculadoraRouteImport } from './routes/c.calculadora'
 import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
 import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
-import { Route as AppGcomComunidadesRouteImport } from './routes/_app.gcom-comunidades'
 import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
 import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
@@ -75,11 +74,6 @@ const AppGcomPlaybooksRoute = AppGcomPlaybooksRouteImport.update({
   path: '/gcom-playbooks',
   getParentRoute: () => AppRoute,
 } as any)
-const AppGcomComunidadesRoute = AppGcomComunidadesRouteImport.update({
-  id: '/gcom-comunidades',
-  path: '/gcom-comunidades',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppGcomAdminRoute = AppGcomAdminRouteImport.update({
   id: '/gcom-admin',
   path: '/gcom-admin',
@@ -113,7 +107,6 @@ export interface FileRoutesByFullPath {
   '/c': typeof CRouteWithChildren
   '/client-portal': typeof ClientPortalRoute
   '/gcom-admin': typeof AppGcomAdminRoute
-  '/gcom-comunidades': typeof AppGcomComunidadesRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/usuarios': typeof AppUsuariosRoute
   '/c/calculadora': typeof CCalculadoraRoute
@@ -129,7 +122,6 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/client-portal': typeof ClientPortalRoute
   '/gcom-admin': typeof AppGcomAdminRoute
-  '/gcom-comunidades': typeof AppGcomComunidadesRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/usuarios': typeof AppUsuariosRoute
   '/c/calculadora': typeof CCalculadoraRoute
@@ -148,7 +140,6 @@ export interface FileRoutesById {
   '/c': typeof CRouteWithChildren
   '/client-portal': typeof ClientPortalRoute
   '/_app/gcom-admin': typeof AppGcomAdminRoute
-  '/_app/gcom-comunidades': typeof AppGcomComunidadesRoute
   '/_app/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/_app/usuarios': typeof AppUsuariosRoute
   '/c/calculadora': typeof CCalculadoraRoute
@@ -167,7 +158,6 @@ export interface FileRouteTypes {
     | '/c'
     | '/client-portal'
     | '/gcom-admin'
-    | '/gcom-comunidades'
     | '/gcom-playbooks'
     | '/usuarios'
     | '/c/calculadora'
@@ -183,7 +173,6 @@ export interface FileRouteTypes {
     | '/auth'
     | '/client-portal'
     | '/gcom-admin'
-    | '/gcom-comunidades'
     | '/gcom-playbooks'
     | '/usuarios'
     | '/c/calculadora'
@@ -201,7 +190,6 @@ export interface FileRouteTypes {
     | '/c'
     | '/client-portal'
     | '/_app/gcom-admin'
-    | '/_app/gcom-comunidades'
     | '/_app/gcom-playbooks'
     | '/_app/usuarios'
     | '/c/calculadora'
@@ -295,13 +283,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGcomPlaybooksRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/gcom-comunidades': {
-      id: '/_app/gcom-comunidades'
-      path: '/gcom-comunidades'
-      fullPath: '/gcom-comunidades'
-      preLoaderRoute: typeof AppGcomComunidadesRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/gcom-admin': {
       id: '/_app/gcom-admin'
       path: '/gcom-admin'
@@ -342,7 +323,6 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppGcomAdminRoute: typeof AppGcomAdminRoute
-  AppGcomComunidadesRoute: typeof AppGcomComunidadesRoute
   AppGcomPlaybooksRoute: typeof AppGcomPlaybooksRoute
   AppUsuariosRoute: typeof AppUsuariosRoute
   AppGruposGroupIdRoute: typeof AppGruposGroupIdRoute
@@ -351,7 +331,6 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppGcomAdminRoute: AppGcomAdminRoute,
-  AppGcomComunidadesRoute: AppGcomComunidadesRoute,
   AppGcomPlaybooksRoute: AppGcomPlaybooksRoute,
   AppUsuariosRoute: AppUsuariosRoute,
   AppGruposGroupIdRoute: AppGruposGroupIdRoute,
