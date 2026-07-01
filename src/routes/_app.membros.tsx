@@ -174,7 +174,7 @@ function MembrosPage() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <Avatar className="h-7 w-7">
-                              {m.profile_picture_url && <AvatarImage src={m.profile_picture_url} alt={m.name} />}
+                              {m.profile_picture_url && <AvatarImage src={m.profile_picture_url} alt={m.name ?? ""} />}
                               <AvatarFallback className="text-[10px]">{initials(m.name || "?")}</AvatarFallback>
                             </Avatar>
                             <span className="font-medium">{m.name}</span>
