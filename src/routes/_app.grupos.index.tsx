@@ -253,10 +253,25 @@ function GroupsPage() {
                     </div>
                   </div>
                   <div className="space-y-3">
+                    <div className="space-y-1.5 rounded-md border border-dashed border-primary/40 bg-primary/5 p-2">
+                      <Label className="flex items-center gap-1 text-xs"><Sparkles className="h-3 w-3 text-primary" /> Gerar a partir de uma ideia</Label>
+                      <Textarea
+                        value={ideaText}
+                        onChange={(e) => setIdeaText(e.target.value)}
+                        placeholder="Ex.: lembrar da live de amanhã 19h com convidado X"
+                        className="min-h-[60px] text-sm"
+                        disabled={ideaBusy}
+                      />
+                      <Button type="button" size="sm" variant="secondary" onClick={handleGenerateFromIdea} disabled={ideaBusy || ideaText.trim().length < 3}>
+                        {ideaBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Sparkles className="mr-1 h-3 w-3" />}
+                        Gerar mensagem
+                      </Button>
+                    </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="bb">Mensagem</Label>
                       <Textarea id="bb" value={bBody} onChange={(e) => setBBody(e.target.value)} placeholder="Escreva o texto..." className="min-h-[120px]" />
                     </div>
+
                     <div className="space-y-1.5">
                       <Label>Mídia (opcional)</Label>
                       <Select value={bMediaType} onValueChange={(v) => setBMediaType(v as typeof bMediaType)}>
