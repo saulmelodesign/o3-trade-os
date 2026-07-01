@@ -1,0 +1,1 @@
+ALTER TABLE public.strategic_reports ALTER COLUMN user_id DROP NOT NULL;

@@ -1,0 +1,96 @@
+// Shared normalisation of Z-API message payloads.
+// Used by both the webhook (real-time) and the backfill (REST history) paths
+// so they produce identical rows in `whatsapp_messages`.
+
+type AnyJson = Record<string, unknown>;
+
+function asString(v: unknown): string | null {
+  if (typeof v === "string" && v.length) return v;
+  return null;
+}
+function asBool(v: unknown): boolean { return Boolean(v); }
+function asNum(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v && !Number.isNaN(Number(v))) return Number(v);
+  return null;
+}
+
+export function tsToIso(t: unknown): string {
+  const n = asNum(t);
+  if (n) return new Date(n * (n > 1e12 ? 1 : 1000)).toISOString();
+  return new Date().toISOString();
+}
+
+export function extractBody(p: AnyJson): {
+  body: string | null; type: string; mediaUrl: string | null; mediaMime: string | null;
+} {
+  const textMaybe = (p.text as AnyJson | undefined)?.message ?? p.body ?? p.message ?? null;
+  if (typeof textMaybe === "string" && textMaybe) {
+    return { body: textMaybe, type: "text", mediaUrl: null, mediaMime: null };
+  }
+  const image = p.image as AnyJson | undefined;
+  if (image) return { body: asString(image.caption) ?? "(imagem)", type: "image",
+    mediaUrl: asString(image.imageUrl) ?? asString(image.url), mediaMime: asString(image.mimeType) };
+  const video = p.video as AnyJson | undefined;
+  if (video) return { body: asString(video.caption) ?? "(vídeo)", type: "video",
+    mediaUrl: asString(video.videoUrl) ?? asString(video.url), mediaMime: asString(video.mimeType) };
+  const audio = p.audio as AnyJson | undefined;
+  if (audio) return { body: "(áudio)", type: "audio",
+    mediaUrl: asString(audio.audioUrl) ?? asString(audio.url), mediaMime: asString(audio.mimeType) };
+  const doc = p.document as AnyJson | undefined;
+  if (doc) return { body: asString(doc.fileName) ?? "(documento)", type: "document",
+    mediaUrl: asString(doc.documentUrl) ?? asString(doc.url), mediaMime: asString(doc.mimeType) };
+  const sticker = p.sticker as AnyJson | undefined;
+  if (sticker) return { body: "(sticker)", type: "sticker",
+    mediaUrl: asString(sticker.stickerUrl) ?? null, mediaMime: null };
+  return { body: null, type: asString(p.messageType) ?? "unknown", mediaUrl: null, mediaMime: null };
+}
+
+export type NormalizedMessage = {
+  message_id: string | null;
+  chat_id: string;
+  is_group: boolean;
+  group_id: string | null;
+  sender_phone: string | null;
+  sender_name: string | null;
+  direction: "in" | "out";
+  from_me: boolean;
+  body: string | null;
+  message_type: string;
+  media_url: string | null;
+  media_mime: string | null;
+  reply_to_message_id: string | null;
+  sent_at: string;
+  delivery_status: string | null;
+};
+
+// `defaultChatId` lets the REST backfill (which queries by phone/groupId) fill the
+// chat_id when the per-message payload omits it.
+export function normalizeMessage(p: AnyJson, defaultChatId?: string): NormalizedMessage | null {
+  const phone = asString(p.phone) ?? asString(p.chatId) ?? defaultChatId ?? null;
+  if (!phone) return null;
+  const messageId = asString(p.messageId) ?? asString(p.id) ?? asString(p.zaapId);
+  const fromMe = asBool(p.fromMe);
+  const isGroup = asBool(p.isGroup) || phone.includes("-");
+  const senderPhone = isGroup
+    ? (asString(p.participantPhone) ?? null)
+    : phone;
+  const senderName = asString(p.senderName) ?? asString(p.chatName) ?? asString(p.notifyName);
+  const replyTo = asString((p.referencedMessage as AnyJson | undefined)?.messageId) ?? null;
+  const { body, type, mediaUrl, mediaMime } = extractBody(p);
+  return {
+    message_id: messageId,
+    chat_id: phone,
+    is_group: isGroup,
+    group_id: isGroup ? phone : null,
+    sender_phone: senderPhone,
+    sender_name: senderName,
+    direction: fromMe ? "out" : "in",
+    from_me: fromMe,
+    body, message_type: type,
+    media_url: mediaUrl, media_mime: mediaMime,
+    reply_to_message_id: replyTo,
+    sent_at: tsToIso(p.momment ?? p.messageTimestamp ?? p.timestamp ?? p.t),
+    delivery_status: fromMe ? "sent" : null,
+  };
+}
