@@ -10,14 +10,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { AzifyMark } from "@/components/azify-mark";
-import { useRole, ROLE_LABEL, type Role } from "@/hooks/use-role";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useRole, type Role } from "@/hooks/use-role";
 
 import {
   Sidebar,
@@ -46,7 +39,6 @@ const ALL: Role[] = ["sdr", "vendedor", "gestor"];
 
 const items: Item[] = [
   { title: "Gestão de Comunidade", url: "/grupos", icon: UsersRound, group: "Marketing Hub", roles: ALL },
-  { title: "Comunidades (novo)", url: "/gcom-comunidades", icon: UsersRound, group: "Marketing Hub", roles: ALL },
   { title: "Playbooks IA", url: "/gcom-playbooks", icon: BookOpen, group: "Marketing Hub", roles: ALL },
 
   { title: "Usuários", url: "/usuarios", icon: Users, group: "Gestão", roles: ["gestor"] },
@@ -56,7 +48,7 @@ const items: Item[] = [
 export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const [role, setRole, { loading }] = useRole();
+  const [role] = useRole();
   const effectiveRole: Role = role === "cliente" ? "vendedor" : role;
   const visible = items.filter((i) => i.roles.includes(effectiveRole));
   const groups = Array.from(new Set(visible.map((i) => i.group)));
@@ -75,7 +67,7 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <Link to="/gcom-comunidades" className="flex items-center gap-2 px-2 py-2">
+        <Link to="/grupos" className="flex items-center gap-2 px-2 py-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[image:var(--gradient-primary)] text-primary-foreground shadow-[var(--shadow-md)]">
             <AzifyMark className="h-4 w-4" />
           </div>
@@ -84,20 +76,6 @@ export function AppSidebar() {
             <span className="text-xs text-muted-foreground">Sales Hub</span>
           </div>
         </Link>
-        <div className="px-2 pb-1 group-data-[collapsible=icon]:hidden">
-          <Select value={role === "cliente" ? "vendedor" : role} onValueChange={(v) => setRole(v as Role)} disabled={loading}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="Perfil" />
-            </SelectTrigger>
-            <SelectContent>
-              {(["sdr", "vendedor", "gestor"] as Role[]).map((r) => (
-                <SelectItem key={r} value={r} className="text-xs">
-                  Perfil: {ROLE_LABEL[r]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
       </SidebarHeader>
 
       <SidebarContent>
