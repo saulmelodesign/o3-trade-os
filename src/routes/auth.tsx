@@ -22,15 +22,13 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/workspace", replace: true });
+      if (data.session) navigate({ to: "/grupos", replace: true });
     });
   }, [navigate]);
 
@@ -46,8 +44,8 @@ function AuthPage() {
         });
         return;
       }
-      if (result.redirected) return; // browser redirected
-      navigate({ to: "/workspace", replace: true });
+      if (result.redirected) return;
+      navigate({ to: "/grupos", replace: true });
     } finally {
       setBusy(null);
     }
@@ -61,22 +59,9 @@ function AuthPage() {
     }
     setBusy("email");
     try {
-      if (mode === "signin") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        navigate({ to: "/workspace", replace: true });
-      } else {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin + "/auth",
-            data: { full_name: name || email.split("@")[0] },
-          },
-        });
-        if (error) throw error;
-        toast.success("Conta criada! Verifique seu e-mail para confirmar.");
-      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      navigate({ to: "/grupos", replace: true });
     } catch (err) {
       toast.error("Falha", { description: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -91,9 +76,9 @@ function AuthPage() {
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-[image:var(--gradient-primary)] text-primary-foreground shadow">
             <AzifyMark className="h-6 w-6" />
           </div>
-          <CardTitle>{mode === "signin" ? "Entrar no Azify" : "Criar conta Azify"}</CardTitle>
+          <CardTitle>Entrar no Azify</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Acesso unificado. Seu perfil define o que aparece no menu.
+            Acesso restrito. Fale com o administrador para obter uma conta.
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -120,12 +105,6 @@ function AuthPage() {
             <div className="h-px flex-1 bg-border" /> ou <div className="h-px flex-1 bg-border" />
           </div>
           <form onSubmit={handleEmail} className="space-y-3">
-            {mode === "signup" && (
-              <div>
-                <Label htmlFor="name">Nome</Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome" />
-              </div>
-            )}
             <div>
               <Label htmlFor="email">E-mail</Label>
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -136,16 +115,9 @@ function AuthPage() {
             </div>
             <Button type="submit" className="w-full" disabled={busy !== null}>
               {busy === "email" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {mode === "signin" ? "Entrar" : "Criar conta"}
+              Entrar
             </Button>
           </form>
-          <button
-            type="button"
-            className="w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline"
-            onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-          >
-            {mode === "signin" ? "Não tenho conta — criar uma" : "Já tenho conta — entrar"}
-          </button>
         </CardContent>
       </Card>
     </div>
