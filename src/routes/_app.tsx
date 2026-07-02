@@ -6,8 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/_app")({
   ssr: false,
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/auth" });
+    // getSession() lê do localStorage sem ida ao servidor — evita race
+    // de hidratação que redirecionava usuários logados para /auth.
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/auth" });
   },
   component: AppLayout,
 });

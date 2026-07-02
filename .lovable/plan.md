@@ -1,36 +1,44 @@
-## 1. Revalidação de rotas
-Rotas atuais existentes (`src/routes/`): `index`, `auth`, `client-portal`, `c.*`, `_app`, `_app.grupos.index`, `_app.grupos.$groupId`, `_app.gcom-admin`, `_app.gcom-playbooks`, `_app.membros`, `_app.usuarios`.
+## Problema
 
-Auditoria do sidebar (`src/components/app-sidebar.tsx`) e de todos os `<Link to="...">` do projeto (`/grupos`, `/gcom-admin`, `/c`) — todos apontam para arquivos existentes. Nenhuma referência a rotas antigas removidas (SDR, workspace, podcast, etc.) foi encontrada.
-- Ação: nenhuma remoção de link é necessária. Apenas confirmar via typecheck/build após as próximas mudanças.
+1. **Redireciona para /auth ao abrir /grupos** — o gate em `src/routes/_app.tsx` chama `supabase.auth.getUser()` dentro de `beforeLoad`. Em recarregamentos com `ssr: false`, essa chamada pode ser resolvida antes do cliente terminar de restaurar a sessão do `localStorage`, então retorna `null` e redireciona mesmo com usuário logado.
 
-## 2. Foto de perfil + nome em Membros & Gestão (grupo)
-Arquivo: `src/routes/_app.grupos.$groupId.tsx`, linhas ~524-538.
+2. **Nome exibido é o salvo no aparelho, não o original** — hoje `syncGroupMemberNames` prioriza `meta.name` (que na Z-API é o nome que o dono da instância salvou na agenda) sobre `notify` (que é o pushname que o próprio contato definiu no WhatsApp). O consolidador em `getCommunityGroupDetail` também usa `p.name` do metadata do grupo antes do alias com pushname.
 
-Hoje mostra só `{m.name}` e `+{m.phone}`. O objeto `m` já traz `avatar_url` (via `whatsapp_contact_aliases`, populado por `syncGroupMemberNames`).
+## O que muda
 
-- Trocar o item por um layout com `<Avatar>` (shadcn), `AvatarImage src={m.avatar_url}` e `AvatarFallback` com iniciais do nome.
-- Mostrar `m.name` como principal; telefone como legenda pequena.
-- Ajustar o grid para reservar espaço para o avatar.
+### 1. Gate de autenticação sem race
 
-## 3. "Gerar a partir de uma ideia" no Novo disparo
-Arquivo: `src/routes/_app.grupos.index.tsx`, dialog "Novo disparo" (~linhas 197-286).
+`src/routes/_app.tsx`:
+- Trocar `getUser()` por `getSession()` no `beforeLoad`. `getSession()` lê do storage do cliente sem ida ao servidor, então não sofre o race de hidratação; se não houver sessão, redireciona para `/auth`. O bearer middleware (`attachSupabaseAuth`) e o `requireSupabaseAuth` continuam validando o token nas server functions.
 
-Já existe `suggestFromIdea` em `src/lib/group-ai.functions.ts` — retorna `{ title, body }` para um `groupId`. Como disparo é multi-grupo, vamos:
-- Adicionar botão "✨ Gerar com IA" acima do textarea de "Mensagem".
-- Ao clicar, abrir um `Popover`/mini-form com textarea "Ideia" + botão Gerar.
-- Chamar `suggestFromIdea` usando o `group_id` do primeiro grupo selecionado (ou o primeiro da lista, como fallback) só para dar contexto ao modelo.
-- No sucesso, popular `bBody` com `title + "\n\n" + body`; usuário edita antes de enviar.
-- Exibir loader e erro via `toast`.
+### 2. Nome original do WhatsApp (pushname)
 
-Nenhuma mudança no backend.
+`src/lib/zapi.server.ts`:
+- Expandir tipo `ZContact` com o campo `pushname` (alguns payloads Z-API usam essa chave em vez de `notify`).
 
-## 4. Remover "Criar conta" do login
-Arquivo: `src/routes/auth.tsx`.
-- Remover o estado `mode` e todo o branch de `signup`: campo "Nome", chamada `supabase.auth.signUp`, título dinâmico, botão "Não tenho conta — criar uma".
-- Deixar somente o formulário de sign-in (email + senha) com título fixo "Entrar no Azify".
+`src/lib/community.functions.ts` — `syncGroupMemberNames`:
+- Nova ordem de prioridade ao resolver nome de cada participante: `vname` (verificado) → `pushname`/`notify` (nome original definido pelo contato) → `short` → só como último recurso `name` (nome salvo no dispositivo).
+- Ignorar `metaNames` do `getGroupMetadata` quando o valor é igual ao número (`+55...`) ou vazio; forçar chamada `getContactMetadata` para todo participante quando o nome atual em `whatsapp_group_participants` for vazio, começar com `+` ou for igual ao próprio `metaNames` (que costuma ser o salvo no dispositivo). Isso garante que sincronizações antigas com nome "salvo no aparelho" sejam sobrescritas.
+- Persistir o pushname resolvido em `whatsapp_group_participants.name` e em `whatsapp_contact_aliases.alias` (upsert), sempre sobrescrevendo o valor anterior quando o novo é diferente e não é um placeholder.
+
+`src/lib/community.functions.ts` — `getCommunityGroupDetail`:
+- Reordenar prioridade em `members.map`: `prof?.display_name` (edição manual do admin) → `alias?.alias` (pushname sincronizado da Z-API) → `p.name` → `+phone`. Já é quase isso, mas remover fallbacks que devolvem o número quando existe alias.
+
+### 3. Forçar re-sync na abertura do grupo
+
+`src/routes/_app.grupos.$groupId.tsx`:
+- Ajustar o auto-sync (bloco `autoSyncedRef`) para disparar `syncGroupMemberNames` também quando algum membro tem nome que parece salvo no dispositivo — heurística: nome começando com apelido curto do próprio dono ("Pai", "Mãe", iniciais de 1-2 letras) é difícil detectar; adotar critério simples: rodar 1x por sessão para qualquer grupo, não só quando >40% estão sem nome, para que os nomes antigos (salvos no aparelho) sejam substituídos pelo pushname mais recente.
+- Manter o botão "Atualizar nomes" já existente para re-sync manual sob demanda.
 
 ## Detalhes técnicos
-- Import de `Avatar, AvatarImage, AvatarFallback` de `@/components/ui/avatar` no arquivo do grupo.
-- No dialog do disparo, adicionar `useState` para `ideaText`, `ideaBusy`, e `useServerFn(suggestFromIdea)`.
-- `auth.tsx`: remover imports não usados (`useState` para mode continua sendo usado para email/senha).
+
+- Z-API `/contacts/{phone}` retorna `{ name, short, notify, vname, pushname? }`. `notify`/`pushname` é o nome que o contato definiu no próprio perfil do WhatsApp (o "nome original"). `name` é o que a agenda da instância conectada salvou.
+- Não altero webhook (`whatsapp_messages.sender_name`) — ele já grava o `senderName` bruto do evento; a exibição usa alias, que passará a refletir o pushname assim que o sync rodar.
+- Não mexo em RLS/policies nem em outras telas.
+
+## Arquivos alterados
+
+- `src/routes/_app.tsx`
+- `src/lib/zapi.server.ts`
+- `src/lib/community.functions.ts`
+- `src/routes/_app.grupos.$groupId.tsx`
