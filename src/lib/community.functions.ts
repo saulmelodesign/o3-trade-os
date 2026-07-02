@@ -72,7 +72,11 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
       const phone = String(p.phone).replace(/\D/g, "");
       const prof = profMap.get(phone);
       const alias = aliasMap.get(phone);
-      const name = prof?.display_name || alias?.alias || p.name || `+${phone}`;
+      // Prioridade: edição manual do admin → pushname sincronizado (alias) →
+      // nome do group-metadata (pode ser salvo no aparelho) → número.
+      const aliasName = alias?.alias && !alias.alias.startsWith("+") ? alias.alias : null;
+      const partName = p.name && !p.name.startsWith("+") ? p.name : null;
+      const name = prof?.display_name || aliasName || partName || `+${phone}`;
       const c = counts.get(phone) ?? 0;
       const bday = prof?.birthday ?? null;
       const md = bday ? bday.slice(5, 10) : null;
