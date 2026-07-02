@@ -2,7 +2,7 @@
 // list users, toggle active status, and assign roles. Callers must be admin_master.
 
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { previewAdminAuth } from "@/lib/preview-auth-middleware";
 import { z } from "zod";
 
 type Role = "admin_master" | "analista";
@@ -32,7 +32,7 @@ function generatePassword(length = 16): string {
 
 // ---------- List ----------
 export const listUsers = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async ({ context }) => {
     await assertAdminMaster(context);
     const sb = await admin();
@@ -58,7 +58,7 @@ export const listUsers = createServerFn({ method: "GET" })
 
 // ---------- Create ----------
 export const createUser = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       email: z.string().email(),
@@ -97,7 +97,7 @@ export const createUser = createServerFn({ method: "POST" })
 
 // ---------- Set role ----------
 export const setUserRole = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       userId: z.string().uuid(),
@@ -115,7 +115,7 @@ export const setUserRole = createServerFn({ method: "POST" })
 
 // ---------- Delete ----------
 export const deleteUser = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdminMaster(context);
@@ -128,7 +128,7 @@ export const deleteUser = createServerFn({ method: "POST" })
 
 // ---------- Reset password ----------
 export const resetUserPassword = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<{ password: string }> => {
     await assertAdminMaster(context);

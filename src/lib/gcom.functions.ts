@@ -4,7 +4,7 @@
 // see playbooks flagged as authorized_for_analysts.
 
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { previewAdminAuth } from "@/lib/preview-auth-middleware";
 import { z } from "zod";
 
 async function admin() {
@@ -26,7 +26,7 @@ async function assertAdminMaster(context: { supabase: any; userId: string }) {
 
 // ---------- Communities ----------
 export const listCommunities = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async () => {
     const sb = await admin();
     const [{ data: comms }, { data: cm }] = await Promise.all([
@@ -39,7 +39,7 @@ export const listCommunities = createServerFn({ method: "GET" })
   });
 
 export const upsertCommunity = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       id: z.string().uuid().optional(),
@@ -67,7 +67,7 @@ export const upsertCommunity = createServerFn({ method: "POST" })
   });
 
 export const deleteCommunity = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdminMaster(context);
@@ -79,7 +79,7 @@ export const deleteCommunity = createServerFn({ method: "POST" })
 
 // ---------- Members ----------
 export const listAllMembers = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async () => {
     const sb = await admin();
     const { data } = await sb.from("gcom_members")
@@ -89,7 +89,7 @@ export const listAllMembers = createServerFn({ method: "GET" })
   });
 
 export const upsertMember = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       id: z.string().uuid().optional(),
@@ -116,7 +116,7 @@ export const upsertMember = createServerFn({ method: "POST" })
   });
 
 export const listCommunityMembers = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) => z.object({ communityId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const sb = await admin();
@@ -136,7 +136,7 @@ export const listCommunityMembers = createServerFn({ method: "POST" })
   });
 
 export const linkMemberToCommunity = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       communityId: z.string().uuid(),
@@ -161,7 +161,7 @@ export const linkMemberToCommunity = createServerFn({ method: "POST" })
 
 // ---------- Playbooks ----------
 export const listPlaybooks = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async ({ context }) => {
     const sb = await admin();
     const isAdmin = await isAdminMaster(context);
@@ -175,7 +175,7 @@ export const listPlaybooks = createServerFn({ method: "GET" })
   });
 
 export const upsertPlaybook = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       id: z.string().uuid().optional(),
@@ -226,7 +226,7 @@ export const upsertPlaybook = createServerFn({ method: "POST" })
   });
 
 export const deletePlaybook = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdminMaster(context);
@@ -238,7 +238,7 @@ export const deletePlaybook = createServerFn({ method: "POST" })
 
 // ---------- Credits summary (sidebar footer) ----------
 export const getCreditsSummary = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async ({ context }) => {
     const sb = await admin();
     const now = new Date();
@@ -261,7 +261,7 @@ export const getCreditsSummary = createServerFn({ method: "GET" })
 
 // ---------- Members (comunidade) ----------
 export const listMembers = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       search: z.string().optional(),
@@ -318,7 +318,7 @@ export const listMembers = createServerFn({ method: "POST" })
   });
 
 export const listAllTags = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async () => {
     const sb = await admin();
     const { data } = await sb.from("community_members").select("tags");
@@ -328,7 +328,7 @@ export const listAllTags = createServerFn({ method: "GET" })
   });
 
 export const updateMemberTags = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       memberId: z.string().uuid(),
@@ -375,7 +375,7 @@ const TYPE_LABEL: Record<(typeof MESSAGE_TYPES)[number], string> = {
 };
 
 export const generateCommunityMessage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z.object({
       ideia: z.string().min(3),

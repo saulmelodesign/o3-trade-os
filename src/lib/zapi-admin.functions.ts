@@ -3,7 +3,7 @@
 // Cloud secrets — this page only exposes non-secret metadata.
 
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { previewAdminAuth } from "@/lib/preview-auth-middleware";
 import { z } from "zod";
 
 async function admin() {
@@ -21,7 +21,7 @@ async function assertAdminMaster(context: { supabase: any; userId: string }) {
 }
 
 export const getZapiSettings = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async ({ context }) => {
     await assertAdminMaster(context);
     const sb = await admin();
@@ -40,7 +40,7 @@ export const getZapiSettings = createServerFn({ method: "GET" })
   });
 
 export const saveZapiSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
     z
       .object({
@@ -69,7 +69,7 @@ export const saveZapiSettings = createServerFn({ method: "POST" })
   });
 
 export const probeZapiStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async ({ context }) => {
     await assertAdminMaster(context);
     const instanceId = process.env.ZAPI_INSTANCE_ID;
@@ -106,7 +106,7 @@ export const probeZapiStatus = createServerFn({ method: "POST" })
   });
 
 export const listRecentCreditUsage = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([previewAdminAuth])
   .handler(async ({ context }) => {
     await assertAdminMaster(context);
     const sb = await admin();
