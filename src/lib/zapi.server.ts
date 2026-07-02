@@ -54,10 +54,11 @@ export type ZChat = {
 };
 export type ZContact = {
   phone?: string;
-  name?: string;
+  name?: string;     // nome salvo na agenda do dono da instância
   short?: string;
-  notify?: string;
-  vname?: string;
+  notify?: string;   // pushname — nome original do WhatsApp do contato
+  pushname?: string; // alias em alguns payloads Z-API
+  vname?: string;    // nome verificado (WhatsApp Business)
 };
 export type ZGroup = {
   phone?: string;       // group id (xxxxx-yyyy@g.us in some payloads, or just digits)
