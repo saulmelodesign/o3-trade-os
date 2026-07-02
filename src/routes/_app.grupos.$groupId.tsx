@@ -126,22 +126,18 @@ function GroupDetailPage() {
   const [sendBusy, setSendBusy] = useState(false);
   const [namesBusy, setNamesBusy] = useState(false);
 
-  // Auto-sync member names once when most members lack a real name
+  // Auto-sync de nomes 1x por abertura do grupo: garante que nomes antigos
+  // (salvos no aparelho) sejam substituídos pelo pushname atual do WhatsApp.
   const autoSyncedRef = useRef(false);
   useEffect(() => {
-    if (!d || autoSyncedRef.current) return;
-    const missing = d.members.filter((m) => !m.name || m.name === `+${m.phone}`).length;
-    if (d.members.length > 0 && missing / d.members.length > 0.4) {
-      autoSyncedRef.current = true;
-      (async () => {
-        try {
-          await syncNamesFn({ data: { groupId } });
-          await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
-        } catch { /* silencioso */ }
-      })();
-    } else if (d.members.length > 0) {
-      autoSyncedRef.current = true;
-    }
+    if (!d || autoSyncedRef.current || d.members.length === 0) return;
+    autoSyncedRef.current = true;
+    (async () => {
+      try {
+        await syncNamesFn({ data: { groupId } });
+        await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
+      } catch { /* silencioso */ }
+    })();
   }, [d, groupId, qc, syncNamesFn]);
 
   async function sendToGroup() {
