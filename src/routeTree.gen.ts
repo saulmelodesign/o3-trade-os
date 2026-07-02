@@ -9,14 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as ClientPortalRouteImport } from './routes/client-portal'
-import { Route as CRouteImport } from './routes/c'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CIndexRouteImport } from './routes/c.index'
-import { Route as CMateriaisRouteImport } from './routes/c.materiais'
-import { Route as CCalculadoraRouteImport } from './routes/c.calculadora'
 import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
 import { Route as AppMembrosRouteImport } from './routes/_app.membros'
 import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
@@ -26,16 +21,6 @@ import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/za
 import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
 
-const ClientPortalRoute = ClientPortalRouteImport.update({
-  id: '/client-portal',
-  path: '/client-portal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CRoute = CRouteImport.update({
-  id: '/c',
-  path: '/c',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
@@ -49,21 +34,6 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
-} as any)
-const CIndexRoute = CIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => CRoute,
-} as any)
-const CMateriaisRoute = CMateriaisRouteImport.update({
-  id: '/materiais',
-  path: '/materiais',
-  getParentRoute: () => CRoute,
-} as any)
-const CCalculadoraRoute = CCalculadoraRouteImport.update({
-  id: '/calculadora',
-  path: '/calculadora',
-  getParentRoute: () => CRoute,
 } as any)
 const AppUsuariosRoute = AppUsuariosRouteImport.update({
   id: '/usuarios',
@@ -110,15 +80,10 @@ const ApiPublicHooksRunBroadcastsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/c': typeof CRouteWithChildren
-  '/client-portal': typeof ClientPortalRoute
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/membros': typeof AppMembrosRoute
   '/usuarios': typeof AppUsuariosRoute
-  '/c/calculadora': typeof CCalculadoraRoute
-  '/c/materiais': typeof CMateriaisRoute
-  '/c/': typeof CIndexRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos/': typeof AppGruposIndexRoute
@@ -127,14 +92,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/client-portal': typeof ClientPortalRoute
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/membros': typeof AppMembrosRoute
   '/usuarios': typeof AppUsuariosRoute
-  '/c/calculadora': typeof CCalculadoraRoute
-  '/c/materiais': typeof CMateriaisRoute
-  '/c': typeof CIndexRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos': typeof AppGruposIndexRoute
@@ -145,15 +106,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
-  '/c': typeof CRouteWithChildren
-  '/client-portal': typeof ClientPortalRoute
   '/_app/gcom-admin': typeof AppGcomAdminRoute
   '/_app/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/_app/membros': typeof AppMembrosRoute
   '/_app/usuarios': typeof AppUsuariosRoute
-  '/c/calculadora': typeof CCalculadoraRoute
-  '/c/materiais': typeof CMateriaisRoute
-  '/c/': typeof CIndexRoute
   '/_app/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_app/grupos/': typeof AppGruposIndexRoute
@@ -164,15 +120,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
-    | '/c'
-    | '/client-portal'
     | '/gcom-admin'
     | '/gcom-playbooks'
     | '/membros'
     | '/usuarios'
-    | '/c/calculadora'
-    | '/c/materiais'
-    | '/c/'
     | '/grupos/$groupId'
     | '/api/public/zapi-webhook'
     | '/grupos/'
@@ -181,14 +132,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
-    | '/client-portal'
     | '/gcom-admin'
     | '/gcom-playbooks'
     | '/membros'
     | '/usuarios'
-    | '/c/calculadora'
-    | '/c/materiais'
-    | '/c'
     | '/grupos/$groupId'
     | '/api/public/zapi-webhook'
     | '/grupos'
@@ -198,15 +145,10 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/auth'
-    | '/c'
-    | '/client-portal'
     | '/_app/gcom-admin'
     | '/_app/gcom-playbooks'
     | '/_app/membros'
     | '/_app/usuarios'
-    | '/c/calculadora'
-    | '/c/materiais'
-    | '/c/'
     | '/_app/grupos/$groupId'
     | '/api/public/zapi-webhook'
     | '/_app/grupos/'
@@ -217,28 +159,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
-  CRoute: typeof CRouteWithChildren
-  ClientPortalRoute: typeof ClientPortalRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/client-portal': {
-      id: '/client-portal'
-      path: '/client-portal'
-      fullPath: '/client-portal'
-      preLoaderRoute: typeof ClientPortalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/c': {
-      id: '/c'
-      path: '/c'
-      fullPath: '/c'
-      preLoaderRoute: typeof CRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -259,27 +185,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/c/': {
-      id: '/c/'
-      path: '/'
-      fullPath: '/c/'
-      preLoaderRoute: typeof CIndexRouteImport
-      parentRoute: typeof CRoute
-    }
-    '/c/materiais': {
-      id: '/c/materiais'
-      path: '/materiais'
-      fullPath: '/c/materiais'
-      preLoaderRoute: typeof CMateriaisRouteImport
-      parentRoute: typeof CRoute
-    }
-    '/c/calculadora': {
-      id: '/c/calculadora'
-      path: '/calculadora'
-      fullPath: '/c/calculadora'
-      preLoaderRoute: typeof CCalculadoraRouteImport
-      parentRoute: typeof CRoute
     }
     '/_app/usuarios': {
       id: '/_app/usuarios'
@@ -360,26 +265,10 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
-interface CRouteChildren {
-  CCalculadoraRoute: typeof CCalculadoraRoute
-  CMateriaisRoute: typeof CMateriaisRoute
-  CIndexRoute: typeof CIndexRoute
-}
-
-const CRouteChildren: CRouteChildren = {
-  CCalculadoraRoute: CCalculadoraRoute,
-  CMateriaisRoute: CMateriaisRoute,
-  CIndexRoute: CIndexRoute,
-}
-
-const CRouteWithChildren = CRoute._addFileChildren(CRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
-  CRoute: CRouteWithChildren,
-  ClientPortalRoute: ClientPortalRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
 }
