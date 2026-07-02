@@ -1,7 +1,5 @@
 // Community platform CRUD: communities, members (N:N), and AI playbooks.
-// All handlers require an authenticated user; write operations require
-// admin_master. Analista users get read access to communities and can only
-// see playbooks flagged as authorized_for_analysts.
+// Modo de teste usa previewAdminAuth para navegação/admin sem sessão.
 
 import { createServerFn } from "@tanstack/react-start";
 import { previewAdminAuth } from "@/lib/preview-auth-middleware";
@@ -12,7 +10,8 @@ async function admin() {
   return supabaseAdmin;
 }
 
-async function isAdminMaster(context: { supabase: any; userId: string }) {
+async function isAdminMaster(context: { supabase: any; userId: string; previewAdmin?: boolean }) {
+  if (context.previewAdmin) return true;
   const { data } = await context.supabase.rpc("has_role", {
     _user_id: context.userId,
     _role: "admin_master",
@@ -20,7 +19,8 @@ async function isAdminMaster(context: { supabase: any; userId: string }) {
   return Boolean(data);
 }
 
-async function assertAdminMaster(context: { supabase: any; userId: string }) {
+async function assertAdminMaster(context: { supabase: any; userId: string; previewAdmin?: boolean }) {
+  if (context.previewAdmin) return;
   if (!(await isAdminMaster(context))) throw new Error("Forbidden: admin_master role required");
 }
 

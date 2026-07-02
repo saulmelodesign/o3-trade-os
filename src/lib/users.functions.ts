@@ -12,7 +12,8 @@ async function admin() {
   return supabaseAdmin;
 }
 
-async function assertAdminMaster(context: { supabase: any; userId: string }) {
+async function assertAdminMaster(context: { supabase: any; userId: string; previewAdmin?: boolean }) {
+  if (context.previewAdmin) return;
   const { data, error } = await context.supabase.rpc("has_role", {
     _user_id: context.userId,
     _role: "admin_master",
