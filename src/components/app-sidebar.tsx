@@ -1,7 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
   Users,
@@ -72,13 +71,8 @@ export function AppSidebar() {
 
   async function handleSignOut(e: React.MouseEvent) {
     e.preventDefault();
-    try {
-      await supabase.auth.signOut();
-      toast.success("Sessão encerrada");
-      navigate({ to: "/auth", replace: true });
-    } catch (err) {
-      toast.error("Falha ao sair", { description: err instanceof Error ? err.message : String(err) });
-    }
+    toast.info("Modo preview/admin ativo");
+    navigate({ to: "/grupos", replace: true });
   }
 
   return (
