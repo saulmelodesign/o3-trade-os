@@ -165,8 +165,19 @@ export const upsertWelcomeConfig = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Sincroniza nomes de exibição. Tenta primeiro getGroupMetadata (1 chamada),
-// depois fallback por getContactMetadata para quem não veio com nome.
+// Sincroniza nomes de exibição preferindo o pushname (nome original do
+// WhatsApp) em vez do nome salvo no aparelho do dono da instância.
+// Para cada participante:
+//   - Consulta /contacts/{phone} e escolhe: vname → notify/pushname →
+//     short → name (agenda). Se só sobrar "name", usa como último recurso.
+//   - Se o nome atual salvo em whatsapp_group_participants for placeholder
+//     ("+55...", vazio) OU igual ao "name" da agenda, sobrescreve.
+function looksLikePlaceholder(n: string | null | undefined) {
+  if (!n) return true;
+  const s = n.trim();
+  return s === "" || s.startsWith("+") || /^\d+$/.test(s.replace(/\D/g, "")) && s.replace(/\D/g, "").length >= 8;
+}
+
 export const syncGroupMemberNames = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ groupId: z.string().min(1) }).parse(d))
   .handler(async ({ data }): Promise<{ updated: number; total: number; avatars: number }> => {
@@ -175,7 +186,7 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
     const { data: parts } = await sb.from("whatsapp_group_participants")
       .select("phone, name").eq("group_id", data.groupId);
 
-    // Mapa de nomes vindo do metadata do grupo
+    // Nomes do metadata do grupo (podem vir do aparelho — usados só como fallback).
     const metaNames = new Map<string, string>();
     try {
       const gm = await getGroupMetadata(data.groupId);
@@ -186,7 +197,6 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       }
     } catch { /* ignora */ }
 
-    // Aliases já com avatar existente — evita refetch
     const { data: existingAliases } = await sb.from("whatsapp_contact_aliases").select("phone, avatar_url");
     const aliasAvatarMap = new Map<string, string | null>();
     for (const a of existingAliases ?? []) aliasAvatarMap.set(String(a.phone).replace(/\D/g, ""), (a as { avatar_url?: string | null }).avatar_url ?? null);
@@ -196,16 +206,27 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
     for (const p of parts ?? []) {
       const phone = String(p.phone).replace(/\D/g, "");
       if (!phone) continue;
-      let name: string | null = metaNames.get(phone) ?? null;
-      if (!name) {
-        try {
-          const r = await getContactMetadata(phone);
-          const meta = r.data;
-          name = meta?.name || meta?.vname || meta?.notify || meta?.short || null;
-        } catch { /* ignora */ }
-      }
 
-      // Foto de perfil: só busca se não tem ainda
+      // Sempre consulta contact metadata para obter pushname/vname.
+      let pushname: string | null = null;
+      let vname: string | null = null;
+      let shortName: string | null = null;
+      let agendaName: string | null = null;
+      try {
+        const r = await getContactMetadata(phone);
+        const meta = r.data ?? {};
+        vname = meta.vname?.trim() || null;
+        pushname = (meta.pushname || meta.notify)?.trim() || null;
+        shortName = meta.short?.trim() || null;
+        agendaName = meta.name?.trim() || null;
+      } catch { /* ignora */ }
+
+      // Prioriza nome original (vname > pushname > short) e evita cair no
+      // nome da agenda a menos que nada mais esteja disponível.
+      const originalName =
+        vname || pushname || shortName || metaNames.get(phone) || agendaName || null;
+
+      // Foto de perfil: só busca se ainda não tem.
       let avatar_url: string | null = aliasAvatarMap.get(phone) ?? null;
       if (!avatar_url) {
         try {
@@ -217,14 +238,20 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         } catch { /* ignora */ }
       }
 
-      if (name) {
-        await sb.from("whatsapp_group_participants")
-          .update({ name } as never).eq("group_id", data.groupId).eq("phone", phone);
-        updated++;
-      }
-      if (name || avatar_url) {
+      if (originalName) {
+        // Sobrescreve sempre que o valor atual é placeholder OU é diferente
+        // do pushname encontrado (nomes antigos salvos no aparelho saem).
+        const current = (p.name ?? "").trim();
+        if (looksLikePlaceholder(current) || current !== originalName) {
+          await sb.from("whatsapp_group_participants")
+            .update({ name: originalName } as never).eq("group_id", data.groupId).eq("phone", phone);
+          updated++;
+        }
         await sb.from("whatsapp_contact_aliases")
-          .upsert({ phone, alias: name ?? `+${phone}`, avatar_url } as never, { onConflict: "phone" });
+          .upsert({ phone, alias: originalName, avatar_url } as never, { onConflict: "phone" });
+      } else if (avatar_url) {
+        await sb.from("whatsapp_contact_aliases")
+          .upsert({ phone, alias: `+${phone}`, avatar_url } as never, { onConflict: "phone" });
       }
     }
     return { updated, total: parts?.length ?? 0, avatars };
