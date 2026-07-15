@@ -22,8 +22,15 @@ export type NameSource =
   | "phone"       // formatted phone fallback
   | "generic";    // nothing usable
 
+// Remove um único "~" inicial (convenção do WhatsApp para pushname de
+// participantes que não estão na agenda do dono da instância) e espaços
+// adjacentes, incluindo NBSP. "~ Enzo" → "Enzo", "~\u00a0Ana" → "Ana".
+export function stripTildePrefix(v: string): string {
+  return v.replace(/^\s*~[\s\u00a0]*/, "").trim();
+}
+
 const clean = (v: string | null | undefined): string | null => {
-  const s = (v ?? "").trim();
+  const s = stripTildePrefix((v ?? "").trim());
   return s.length ? s : null;
 };
 
