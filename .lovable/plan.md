@@ -1,74 +1,52 @@
-## Objetivo
 
-1. Garantir, via testes automatizados, que a listagem de membros do grupo sempre priorize o nome original do WhatsApp (`vname` → `pushname`/`notify`) e nunca o nome salvo no aparelho (`name` da agenda).
-2. Implementar um fallback claro para quando nenhum nome “original” estiver disponível, evitando exibir número cru ou nome do aparelho como se fosse pushname.
+## Problema
 
----
+O membro `+55 11 9861-6880` aparece como `~ Enzo`. O prefixo `~` é a convenção do WhatsApp para o pushname de participantes que **não estão** na agenda do dono da instância — a Z-API entrega esse valor cru em `group-metadata.participants[].name` e, quando `/contacts/{phone}` volta vazio (contato sem pushname consultável), esse `~ Enzo` acaba sendo persistido em `whatsapp_group_participants.name` e replicado no alias.
 
-## 1. Refatorar a resolução de nome para função pura testável
+Além disso, a foto de perfil só é buscada quando o alias ainda não tem `avatar_url` — se o primeiro sync falhou (rede/instância desconectada), a foto nunca é revisitada.
 
-Hoje a lógica de escolha do nome vive dentro de dois handlers (`syncGroupMemberNames` e `getCommunityGroupDetail` em `src/lib/community.functions.ts`), o que impede testar sem tocar Supabase/Z-API.
+## Mudanças
 
-- Criar `src/lib/community-name.ts` (client-safe, sem imports server-only) exportando:
-  - `resolveOriginalName(contact, groupMetaName)` → aplica prioridade `vname → pushname → notify → short → groupMetaName`. Retorna `null` se cair só no `name` da agenda.
-  - `resolveDisplayName({ profileDisplayName, aliasName, participantName, phone, fallbackLabel })` → prioridade `profile.display_name → alias (se não placeholder) → participant.name (se não placeholder) → fallbackLabel → "+<phone>"`.
-  - `looksLikePlaceholder(name)` (movido do arquivo atual).
-  - `formatPhoneFallback(phone)` → gera algo mais legível que `+5511999999999` (ex.: `+55 11 9 9999-9999`) para o fallback final.
-- Atualizar `syncGroupMemberNames` e `getCommunityGroupDetail` para consumir estas funções puras — comportamento inalterado, só extração.
+### 1) Higienização de nome — `src/lib/community-name.ts`
 
-## 2. Fallback quando não há pushname/vname
+- Novo helper puro `stripTildePrefix(s)` que remove um único `~` inicial e espaços/nbsp adjacentes (ex.: `"~ Enzo"` → `"Enzo"`, `"~\u00a0Ana"` → `"Ana"`).
+- `clean()` passa a aplicar `stripTildePrefix` antes de retornar; assim `resolveOriginalName` e `resolveDisplayName` nunca propagam nome com `~`.
+- `looksLikePlaceholder` continua tratando `+55…` e dígitos crus como placeholder — o `~ Enzo` **não** é placeholder (é um nome real), só precisa ter o til removido.
 
-Regra do fallback ao abrir o grupo (aplicada em `getCommunityGroupDetail`):
+### 2) Sync mais robusto — `src/lib/community.functions.ts`
 
-```text
-1. community_member_profile.display_name (edição manual do admin)
-2. whatsapp_contact_aliases.alias      (pushname sincronizado — origem confiável)
-3. whatsapp_group_participants.name    (se NÃO for placeholder e NÃO for igual ao "name" da agenda conhecido)
-4. Primeiro nome do e-mail/telefone formatado: formatPhoneFallback(phone)
-5. "Membro <últimos 4 dígitos>"        (fallback final legível)
-```
+Em `syncGroupMemberNames`:
 
-- Marcar cada membro com `name_source: "profile" | "pushname" | "participant" | "phone" | "generic"` para o front poder exibir um badge discreto quando `name_source !== "pushname" && name_source !== "profile"` (ex.: ícone/tooltip “Nome original indisponível”).
-- Ajustar `CommunityMember` type e o card de membro em `src/routes/_app.grupos.$groupId.tsx` para mostrar esse indicador quando aplicável — sem alterar layout base.
+- Ao ler `group-metadata`, aplicar `stripTildePrefix` em `p.name`/`p.short` antes de guardar no `metaNames`.
+- **Consulta obrigatória a `/contacts/{phone}` para todos os participantes**, ignorando o cache; o retorno (vname/pushname/notify/short) já vem sem `~` na Z-API. Só usa `metaNames` como último recurso.
+- Comparar o nome atual salvo já com o til removido, para forçar UPDATE de linhas antigas que ficaram como `~ Enzo`.
+- **Foto de perfil**: revisitar `getProfilePicture(phone)` sempre que `avatar_url` for `null` no alias **ou** quando o parâmetro opcional `refreshAvatars: true` for enviado (usado pelo botão "Sincronizar nomes"). Log de erros vira `console.warn` para aparecer em `server-function-logs`.
+- Retorno inclui `avatars_refreshed` e `names_cleaned` para exibir no toast.
 
-## 3. Testes de integração
+### 3) UI — `src/routes/_app.grupos.$groupId.tsx`
 
-Adicionar Vitest (já compatível com o projeto) e criar `src/lib/__tests__/community-name.test.ts` cobrindo os cenários abaixo com fixtures inline (sem rede):
+- O botão **"Sincronizar nomes"** passa `{ refreshAvatars: true }` para forçar novo fetch de fotos.
+- Toast mostra: `X nomes atualizados · Y fotos novas`.
 
-Prioridade de nome original (`resolveOriginalName`):
-- retorna `vname` quando presente, ignorando `name` de agenda.
-- cai para `pushname` quando `vname` ausente.
-- cai para `notify` quando `pushname` ausente.
-- cai para `short`.
-- NUNCA retorna `name` (agenda) quando existe qualquer campo original.
-- retorna `null` quando só existe `name` da agenda → sinaliza que fallback deve entrar.
+### 4) Testes — `src/lib/__tests__/community-name.test.ts`
 
-Fallback de exibição (`resolveDisplayName`):
-- prefere `profile.display_name` sobre alias.
-- ignora alias/participant quando começa com `+` ou é só dígitos.
-- retorna `formatPhoneFallback` quando nada útil existe.
-- retorna “Membro 9999” quando telefone é curto/desconhecido.
+Adicionar casos:
 
-Contrato do handler (mockando `zapi.server` e o client admin):
-- `src/lib/__tests__/community-sync.test.ts`: monta um mock que devolve `{ name: "João Casa", pushname: "Jo", vname: null, short: null }` e verifica que o participant é atualizado para `"Jo"`, não `"João Casa"`.
-- Verifica que quando Z-API só devolve `{ name: "João Casa" }`, o participant NÃO é sobrescrito e `name_source` do resultado final é `"participant"` ou `"phone"`, nunca `"pushname"`.
-- Verifica idempotência: rodar duas vezes com o mesmo payload não muda a linha.
+- `stripTildePrefix` isolado: `"~ Enzo"`, `"~Enzo"`, `"~\u00a0Ana Paula"`, `" ~ João "`, `"Sem til"`, `""`.
+- `resolveOriginalName({ pushname: "~ Enzo" })` → `"Enzo"`.
+- `resolveOriginalName({}, "~ Grupo X")` → `"Grupo X"`.
+- `resolveDisplayName({ participantName: "~ Enzo", phone })` → `{ name: "Enzo", source: "participant" }`.
+- Regressão: nomes sem til continuam intocados.
 
-Ferramenta:
-- Adicionar `vitest` como devDependency + script `test`.
-- Mockar `@/integrations/supabase/client.server` e `./zapi.server` com `vi.mock` — os testes rodam 100% em memória, sem tocar Cloud.
+### 5) Sem mudanças
 
-## 4. Validação
+- Schema, RLS, migrações, webhooks, endpoints públicos.
+- Middleware / auth (segue no modo preview admin).
+- Prioridade `vname → pushname → notify → short → group meta` — só ganha limpeza extra.
 
-- `bun run test` verde localmente.
-- Abrir `/grupos/<id>` no preview: membros sem pushname aparecem com nome de fallback + indicador; membros com pushname continuam iguais.
-- Nenhuma alteração em endpoints públicos, RLS ou schema — apenas código de aplicação e testes.
+## Validação
 
----
-
-## Detalhes técnicos
-
-- Nenhum arquivo `.server.ts` é importado por `community-name.ts`, então pode ser usado em client e server sem quebrar o guard de import.
-- `name_source` é derivado no server e enviado no payload de `getCommunityGroupDetail` — o front não recalcula.
-- Testes ficam em `src/lib/__tests__/` para respeitar a convenção do template (não usar `src/server/`).
-- Sem mudanças em migrations, RLS, GRANTs, secrets ou middlewares.
+1. `bunx vitest run src/lib/__tests__/community-name.test.ts` — todos os 20+ casos verdes.
+2. Em `/grupos/<id>`, clicar **Sincronizar nomes** → toast reporta atualização.
+3. Recarregar: `+55 11 9861-6880` aparece como `Enzo` (sem `~`) e a foto de perfil é buscada se estiver faltando.
+4. Verificar via `server-function-logs` (procurar `syncGroupMemberNames`) que não há mais erros silenciosos de `getProfilePicture`.

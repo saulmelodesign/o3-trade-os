@@ -6,6 +6,7 @@ import {
   looksLikePlaceholder,
   resolveDisplayName,
   resolveOriginalName,
+  stripTildePrefix,
   type NameSource,
 } from "./community-name";
 
@@ -184,23 +185,28 @@ export const upsertWelcomeConfig = createServerFn({ method: "POST" })
 //   - Se o nome atual salvo em whatsapp_group_participants for placeholder
 //     ("+55...", vazio) OU igual ao "name" da agenda, sobrescreve.
 export const syncGroupMemberNames = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ groupId: z.string().min(1) }).parse(d))
-  .handler(async ({ data }): Promise<{ updated: number; total: number; avatars: number }> => {
+  .inputValidator((d: unknown) => z.object({
+    groupId: z.string().min(1),
+    refreshAvatars: z.boolean().optional().default(false),
+  }).parse(d))
+  .handler(async ({ data }): Promise<{ updated: number; total: number; avatars: number; names_cleaned: number }> => {
     const sb = await admin();
     const { getGroupMetadata, getContactMetadata, getProfilePicture } = await import("./zapi.server");
     const { data: parts } = await sb.from("whatsapp_group_participants")
       .select("phone, name").eq("group_id", data.groupId);
 
     // Nomes do metadata do grupo (podem vir do aparelho — usados só como fallback).
+    // Limpa "~" e placeholders antes de guardar como fallback.
     const metaNames = new Map<string, string>();
     try {
       const gm = await getGroupMetadata(data.groupId);
       for (const p of gm.data?.participants ?? []) {
         const phone = String(p.phone ?? "").replace(/\D/g, "");
-        const name = p.name || p.short;
-        if (phone && name) metaNames.set(phone, name);
+        const raw = (p.name || p.short || "").trim();
+        const cleaned = stripTildePrefix(raw);
+        if (phone && cleaned && !looksLikePlaceholder(cleaned)) metaNames.set(phone, cleaned);
       }
-    } catch { /* ignora */ }
+    } catch (e) { console.warn("[syncGroupMemberNames] getGroupMetadata failed", e); }
 
     const { data: existingAliases } = await sb.from("whatsapp_contact_aliases").select("phone, avatar_url");
     const aliasAvatarMap = new Map<string, string | null>();
@@ -208,50 +214,66 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
 
     let updated = 0;
     let avatars = 0;
+    let names_cleaned = 0;
     for (const p of parts ?? []) {
       const phone = String(p.phone).replace(/\D/g, "");
       if (!phone) continue;
 
-      // Consulta contact metadata e resolve o nome original (nunca o nome
-      // salvo na agenda do dono da instância) via helper puro testado.
+      // Sempre consulta /contacts/{phone} — a Z-API retorna vname/pushname
+      // sem prefixo "~", que é a forma canônica do nome original.
       let meta: {
         vname?: string | null; pushname?: string | null; notify?: string | null; short?: string | null;
       } = {};
       try {
         const r = await getContactMetadata(phone);
         meta = r.data ?? {};
-      } catch { /* ignora */ }
+      } catch (e) { console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e); }
       const originalName = resolveOriginalName(meta, metaNames.get(phone));
 
-      // Foto de perfil: só busca se ainda não tem.
+      // Foto de perfil: busca quando ainda não temos OU quando refreshAvatars=true.
       let avatar_url: string | null = aliasAvatarMap.get(phone) ?? null;
-      if (!avatar_url) {
+      if (!avatar_url || data.refreshAvatars) {
         try {
           const pic = await getProfilePicture(phone);
-          if (pic.ok && pic.data?.link) {
+          if (pic.ok && pic.data?.link && pic.data.link !== avatar_url) {
             avatar_url = pic.data.link;
             avatars++;
+          } else if (!pic.ok) {
+            console.warn("[syncGroupMemberNames] getProfilePicture non-ok", phone, pic.status);
           }
-        } catch { /* ignora */ }
+        } catch (e) { console.warn("[syncGroupMemberNames] getProfilePicture failed", phone, e); }
       }
 
+      const currentRaw = (p.name ?? "").trim();
+      const currentClean = stripTildePrefix(currentRaw);
+      const hadTilde = currentRaw !== currentClean && currentRaw.length > 0;
+
       if (originalName) {
-        // Sobrescreve sempre que o valor atual é placeholder OU é diferente
-        // do pushname encontrado (nomes antigos salvos no aparelho saem).
-        const current = (p.name ?? "").trim();
-        if (looksLikePlaceholder(current) || current !== originalName) {
+        // Sobrescreve sempre que o valor atual é placeholder, tem "~" ou é
+        // diferente do pushname encontrado.
+        if (looksLikePlaceholder(currentClean) || hadTilde || currentClean !== originalName) {
           await sb.from("whatsapp_group_participants")
             .update({ name: originalName } as never).eq("group_id", data.groupId).eq("phone", phone);
           updated++;
+          if (hadTilde) names_cleaned++;
         }
         await sb.from("whatsapp_contact_aliases")
           .upsert({ phone, alias: originalName, avatar_url } as never, { onConflict: "phone" });
+      } else if (hadTilde) {
+        // Sem pushname mas o nome atual tem "~"; ao menos limpa o til localmente.
+        const fallback = currentClean || `+${phone}`;
+        await sb.from("whatsapp_group_participants")
+          .update({ name: fallback } as never).eq("group_id", data.groupId).eq("phone", phone);
+        await sb.from("whatsapp_contact_aliases")
+          .upsert({ phone, alias: fallback, avatar_url } as never, { onConflict: "phone" });
+        updated++;
+        names_cleaned++;
       } else if (avatar_url) {
         await sb.from("whatsapp_contact_aliases")
           .upsert({ phone, alias: `+${phone}`, avatar_url } as never, { onConflict: "phone" });
       }
     }
-    return { updated, total: parts?.length ?? 0, avatars };
+    return { updated, total: parts?.length ?? 0, avatars, names_cleaned };
   });
 
 // Backfill de histórico via Z-API REST (GET /chat-messages/{phone}).

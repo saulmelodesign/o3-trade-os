@@ -4,7 +4,62 @@ import {
   resolveOriginalName,
   resolveDisplayName,
   formatPhoneFallback,
+  stripTildePrefix,
 } from "../community-name";
+
+describe("stripTildePrefix", () => {
+  it("removes '~ ' prefix", () => {
+    expect(stripTildePrefix("~ Enzo")).toBe("Enzo");
+  });
+  it("removes '~' without space", () => {
+    expect(stripTildePrefix("~Enzo")).toBe("Enzo");
+  });
+  it("removes '~' followed by NBSP", () => {
+    expect(stripTildePrefix("~\u00a0Ana Paula")).toBe("Ana Paula");
+  });
+  it("trims surrounding whitespace with tilde", () => {
+    expect(stripTildePrefix(" ~ João ")).toBe("João");
+  });
+  it("leaves names without tilde untouched", () => {
+    expect(stripTildePrefix("Sem til")).toBe("Sem til");
+  });
+  it("handles empty string", () => {
+    expect(stripTildePrefix("")).toBe("");
+  });
+  it("does not strip tildes inside the name", () => {
+    expect(stripTildePrefix("Foo~Bar")).toBe("Foo~Bar");
+  });
+});
+
+describe("resolveOriginalName — tilde cleanup", () => {
+  it("strips '~' from pushname", () => {
+    expect(resolveOriginalName({ pushname: "~ Enzo" })).toBe("Enzo");
+  });
+  it("strips '~' from vname", () => {
+    expect(resolveOriginalName({ vname: "~ Empresa" })).toBe("Empresa");
+  });
+  it("strips '~' from groupMetaName fallback", () => {
+    expect(resolveOriginalName({}, "~ Grupo X")).toBe("Grupo X");
+  });
+});
+
+describe("resolveDisplayName — tilde cleanup", () => {
+  it("strips '~' when name comes from participant row", () => {
+    const r = resolveDisplayName({
+      participantName: "~ Enzo",
+      phone: "5511998616880",
+    });
+    expect(r).toEqual({ name: "Enzo", source: "participant" });
+  });
+  it("strips '~' when name comes from alias", () => {
+    const r = resolveDisplayName({
+      aliasName: "~ Enzo",
+      phone: "5511998616880",
+    });
+    expect(r).toEqual({ name: "Enzo", source: "pushname" });
+  });
+});
+
 
 describe("looksLikePlaceholder", () => {
   it("treats empty, null and undefined as placeholder", () => {
