@@ -163,8 +163,8 @@ function GroupDetailPage() {
   async function syncNames() {
     setNamesBusy(true);
     try {
-      const r = await syncNamesFn({ data: { groupId } });
-      toast.success(`${r.updated} de ${r.total} nomes sincronizados do WhatsApp`);
+      const r = await syncNamesFn({ data: { groupId, refreshAvatars: true } });
+      toast.success(`${r.updated} de ${r.total} nomes sincronizados · ${r.avatars} fotos novas`);
       await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
     } catch (e) { toast.error("Falha", { description: e instanceof Error ? e.message : String(e) }); }
     finally { setNamesBusy(false); }
