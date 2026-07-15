@@ -2,6 +2,12 @@
 // welcome templates and recent message history.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  looksLikePlaceholder,
+  resolveDisplayName,
+  resolveOriginalName,
+  type NameSource,
+} from "./community-name";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
