@@ -527,7 +527,19 @@ function GroupDetailPage() {
                               <AvatarFallback className="text-[10px]">{initials || "?"}</AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
-                              <div className="truncate font-medium">{m.name} {m.is_admin && <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">admin</Badge>}</div>
+                              <div className="truncate font-medium">
+                                {m.name}
+                                {m.is_admin && <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">admin</Badge>}
+                                {m.name_source !== "profile" && m.name_source !== "pushname" && (
+                                  <Badge
+                                    variant="outline"
+                                    title="Nome original do WhatsApp indisponível — mostrando fallback"
+                                    className="ml-1 h-4 px-1 text-[9px] text-amber-600 border-amber-500/40"
+                                  >
+                                    sem pushname
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="text-[11px] text-muted-foreground">+{m.phone}</div>
                             </div>
                             <div className="text-right text-xs"><div className="font-semibold">{m.messages_count}</div><div className="text-[10px] text-muted-foreground">msgs</div></div>
