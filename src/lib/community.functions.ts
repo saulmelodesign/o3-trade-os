@@ -6,6 +6,7 @@ import {
   looksLikePlaceholder,
   resolveDisplayName,
   resolveOriginalName,
+  stripTildePrefix,
   type NameSource,
 } from "./community-name";
 
