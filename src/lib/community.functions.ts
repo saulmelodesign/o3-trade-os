@@ -17,6 +17,9 @@ async function admin() {
 export type CommunityMember = {
   phone: string;
   name: string;
+  // Origem do nome exibido — o front usa para mostrar um indicador quando
+  // não foi possível obter o nome original do WhatsApp.
+  name_source: NameSource;
   avatar_url: string | null;
   is_admin: boolean;
   messages_count: number;
