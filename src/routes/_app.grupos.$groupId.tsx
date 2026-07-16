@@ -16,18 +16,42 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
-  ArrowLeft, Cake, MessageCircle, Send, Sparkles, Wand2, Loader2, Users, ListChecks, Newspaper, Edit3, Plus, Trash2, Bot, RefreshCw,
+  ArrowLeft,
+  Cake,
+  MessageCircle,
+  Send,
+  Sparkles,
+  Wand2,
+  Loader2,
+  Users,
+  ListChecks,
+  Newspaper,
+  Edit3,
+  Plus,
+  Trash2,
+  Bot,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  getCommunityGroupDetail, getGroupMessages, updateMemberProfile, upsertWelcomeConfig,
-  syncGroupMemberNames, syncChatHistory,
+  getCommunityGroupDetail,
+  getGroupMessages,
+  updateMemberProfile,
+  upsertWelcomeConfig,
+  syncGroupMemberNames,
+  syncChatHistory,
 } from "@/lib/community.functions";
 
 import {
-  suggestGroupContent, suggestFromIdea, suggestBirthdayMessage, suggestWelcomeMessage,
-  suggestGroupPoll, postPollToGroup, suggestFromNews, postToGroup,
+  suggestGroupContent,
+  suggestFromIdea,
+  suggestBirthdayMessage,
+  suggestWelcomeMessage,
+  suggestGroupPoll,
+  postPollToGroup,
+  suggestFromNews,
+  postToGroup,
   type ContentSuggestion,
 } from "@/lib/group-ai.functions";
 import { sendWhatsappText, sendWhatsappImage } from "@/lib/whatsapp.functions";
@@ -35,7 +59,12 @@ import { listAutopilot, setAutopilot } from "@/lib/sdr-actions.functions";
 import { MessageComposer } from "@/components/message-composer";
 
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_app/grupos/$groupId")({
@@ -68,7 +97,6 @@ function GroupDetailPage() {
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
   const setAutoFn = useServerFn(setAutopilot);
-
 
   const dq = useQuery({
     queryKey: ["wa", "group-detail", groupId],
@@ -113,12 +141,23 @@ function GroupDetailPage() {
       if (cancelled) return;
       const channel = supabase
         .channel(`group-${groupId}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "whatsapp_messages", filter: `group_id=eq.${groupId}` },
-          () => qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }))
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "whatsapp_messages",
+            filter: `group_id=eq.${groupId}`,
+          },
+          () => qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }),
+        )
         .subscribe();
       ch = { unsubscribe: () => supabase.removeChannel(channel) };
     })();
-    return () => { cancelled = true; ch?.unsubscribe(); };
+    return () => {
+      cancelled = true;
+      ch?.unsubscribe();
+    };
   }, [groupId, qc]);
 
   // Composer + autopilot
@@ -136,7 +175,9 @@ function GroupDetailPage() {
       try {
         await syncNamesFn({ data: { groupId } });
         await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
-      } catch { /* silencioso */ }
+      } catch {
+        /* silencioso */
+      }
     })();
   }, [d, groupId, qc, syncNamesFn]);
 
@@ -146,18 +187,31 @@ function GroupDetailPage() {
     try {
       // groupId é o "phone" no Z-API
       const r = await sendDmFn({ data: { phone: groupId, message: draft } });
-      if (r.ok) { toast.success("Mensagem enviada ao grupo"); setDraft(""); setTimeout(() => qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }), 1500); }
-      else toast.error("Falha", { description: r.body.slice(0, 140) });
-    } catch (e) { toast.error("Erro", { description: e instanceof Error ? e.message : String(e) }); }
-    finally { setSendBusy(false); }
+      if (r.ok) {
+        toast.success("Mensagem enviada ao grupo");
+        setDraft("");
+        setTimeout(
+          () => qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }),
+          1500,
+        );
+      } else toast.error("Falha", { description: r.body.slice(0, 140) });
+    } catch (e) {
+      toast.error("Erro", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setSendBusy(false);
+    }
   }
 
   async function toggleAutopilot(enabled: boolean) {
     try {
       await setAutoFn({ data: { chatId: groupId, phone: groupId, enabled } });
-      toast.success(enabled ? "Piloto automático ATIVADO neste grupo" : "Piloto automático desativado");
+      toast.success(
+        enabled ? "Piloto automático ATIVADO neste grupo" : "Piloto automático desativado",
+      );
       await qc.invalidateQueries({ queryKey: ["wa", "autopilot"] });
-    } catch (e) { toast.error("Falha", { description: e instanceof Error ? e.message : String(e) }); }
+    } catch (e) {
+      toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   async function syncNames() {
@@ -166,8 +220,11 @@ function GroupDetailPage() {
       const r = await syncNamesFn({ data: { groupId, refreshAvatars: true } });
       toast.success(`${r.updated} de ${r.total} nomes sincronizados · ${r.avatars} fotos novas`);
       await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
-    } catch (e) { toast.error("Falha", { description: e instanceof Error ? e.message : String(e) }); }
-    finally { setNamesBusy(false); }
+    } catch (e) {
+      toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setNamesBusy(false);
+    }
   }
 
   const [historyBusy, setHistoryBusy] = useState(false);
@@ -183,8 +240,12 @@ function GroupDetailPage() {
         toast.success(`${r.inserted} mensagens importadas (${r.fetched} obtidas)`);
       }
       await qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] });
-    } catch (e) { if (!silent) toast.error("Falha", { description: e instanceof Error ? e.message : String(e) }); }
-    finally { setHistoryBusy(false); }
+    } catch (e) {
+      if (!silent)
+        toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setHistoryBusy(false);
+    }
   }
 
   // Auto-backfill: se só temos linhas "seed" ou nenhuma, tenta puxar o histórico via REST.
@@ -192,7 +253,9 @@ function GroupDetailPage() {
   const autoHistRef = useRef(false);
   useEffect(() => {
     if (autoHistRef.current || mq.isLoading || !mq.data) return;
-    const real = mq.data.filter((m) => m.message_type !== "group-seed" && m.message_type !== "seed");
+    const real = mq.data.filter(
+      (m) => m.message_type !== "group-seed" && m.message_type !== "seed",
+    );
     if (real.length === 0) {
       autoHistRef.current = true;
       syncHistory(true);
@@ -201,9 +264,6 @@ function GroupDetailPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mq.isLoading, mq.data]);
-
-
-
 
   const [ideaText, setIdeaText] = useState("");
   const [ideaBusy, setIdeaBusy] = useState(false);
@@ -242,7 +302,9 @@ function GroupDetailPage() {
       const r = await suggestBdayFn({ data: { name, groupName: d?.name } });
       if (r.ok) setBdayMsg((m) => ({ ...m, [phone]: r.message }));
       else toast.error("IA indisponível", { description: r.error });
-    } finally { setBdayBusy(null); }
+    } finally {
+      setBdayBusy(null);
+    }
   }
 
   async function sendBdayDm(phone: string) {
@@ -260,12 +322,16 @@ function GroupDetailPage() {
   async function saveWelcome() {
     setWelcomeBusy(true);
     try {
-      await upsertWelcomeFn({ data: { groupId, enabled: welcomeEnabled, template: welcomeTemplate || "Olá {nome}! 👋" } });
+      await upsertWelcomeFn({
+        data: { groupId, enabled: welcomeEnabled, template: welcomeTemplate || "Olá {nome}! 👋" },
+      });
       toast.success("Boas-vindas atualizadas");
       await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
     } catch (e) {
       toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
-    } finally { setWelcomeBusy(false); }
+    } finally {
+      setWelcomeBusy(false);
+    }
   }
 
   async function genWelcomeTpl() {
@@ -273,7 +339,9 @@ function GroupDetailPage() {
       const r = await suggestWelcomeFn({ data: { groupId } });
       if (r.ok) setWelcomeTemplate(r.template);
       else toast.error("IA indisponível", { description: r.error });
-    } catch (e) { toast.error("Erro", { description: e instanceof Error ? e.message : String(e) }); }
+    } catch (e) {
+      toast.error("Erro", { description: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   async function genIdea() {
@@ -283,16 +351,25 @@ function GroupDetailPage() {
       const r = await suggestIdeaFn({ data: { groupId, idea: ideaText } });
       if (r.ok) setIdeaResult({ title: r.title, body: r.body });
       else toast.error("IA indisponível", { description: r.error });
-    } finally { setIdeaBusy(false); }
+    } finally {
+      setIdeaBusy(false);
+    }
   }
 
   async function postIdea() {
     if (!ideaResult) return;
     try {
-      const r = await postFn({ data: { groupId, message: `*${ideaResult.title}*\n\n${ideaResult.body}` } });
-      if (r.ok) { toast.success("Postado"); setIdeaResult(null); setIdeaText(""); }
-      else toast.error("Falha", { description: r.raw });
-    } catch (e) { toast.error("Erro", { description: e instanceof Error ? e.message : String(e) }); }
+      const r = await postFn({
+        data: { groupId, message: `*${ideaResult.title}*\n\n${ideaResult.body}` },
+      });
+      if (r.ok) {
+        toast.success("Postado");
+        setIdeaResult(null);
+        setIdeaText("");
+      } else toast.error("Falha", { description: r.raw });
+    } catch (e) {
+      toast.error("Erro", { description: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   async function genPosts() {
@@ -301,18 +378,24 @@ function GroupDetailPage() {
       const r = await suggestPostFn({ data: { groupId } });
       if (r.ok) setPosts(r.suggestions);
       else toast.error("IA indisponível", { description: r.error });
-    } finally { setPostsBusy(false); }
+    } finally {
+      setPostsBusy(false);
+    }
   }
   function updatePost(idx: number, patch: Partial<ContentSuggestion>) {
-    setPosts((arr) => arr.map((s, i) => i === idx ? { ...s, ...patch } : s));
+    setPosts((arr) => arr.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
   }
   async function postSuggestion(s: ContentSuggestion) {
     setPosting(s.title);
     try {
       const r = await postFn({ data: { groupId, message: `*${s.title}*\n\n${s.body}` } });
-      if (r.ok) { toast.success("Postado"); setEditingIdx(null); }
-      else toast.error("Falha", { description: r.raw });
-    } finally { setPosting(null); }
+      if (r.ok) {
+        toast.success("Postado");
+        setEditingIdx(null);
+      } else toast.error("Falha", { description: r.raw });
+    } finally {
+      setPosting(null);
+    }
   }
 
   async function genPoll() {
@@ -324,7 +407,9 @@ function GroupDetailPage() {
         setPollOptions(r.options.length >= 2 ? r.options : [...r.options, ""]);
         setPollOpen(true);
       } else toast.error("IA indisponível", { description: r.error });
-    } finally { setPollBusy(null); }
+    } finally {
+      setPollBusy(null);
+    }
   }
   async function postPoll() {
     const opts = pollOptions.map((o) => o.trim()).filter(Boolean);
@@ -332,9 +417,13 @@ function GroupDetailPage() {
     setPollBusy("post");
     try {
       const r = await postPollFn({ data: { groupId, question: pollQuestion, options: opts } });
-      if (r.ok) { toast.success("Enquete enviada"); setPollOpen(false); }
-      else toast.error("Falha", { description: r.raw });
-    } finally { setPollBusy(null); }
+      if (r.ok) {
+        toast.success("Enquete enviada");
+        setPollOpen(false);
+      } else toast.error("Falha", { description: r.raw });
+    } finally {
+      setPollBusy(null);
+    }
   }
 
   async function genNews() {
@@ -342,9 +431,14 @@ function GroupDetailPage() {
     setNewsBusy("gen");
     try {
       const r = await suggestNewsFn({ data: { groupId, topic: newsTopic } });
-      if (r.ok) { setNewsTitle(r.title); setNewsDesc(r.description); setNewsUrl(r.url); }
-      else toast.error("IA indisponível", { description: r.error });
-    } finally { setNewsBusy(null); }
+      if (r.ok) {
+        setNewsTitle(r.title);
+        setNewsDesc(r.description);
+        setNewsUrl(r.url);
+      } else toast.error("IA indisponível", { description: r.error });
+    } finally {
+      setNewsBusy(null);
+    }
   }
   async function postNews() {
     if (!newsTitle.trim() || !newsDesc.trim()) return toast.error("Preencha título e descrição");
@@ -352,16 +446,30 @@ function GroupDetailPage() {
     try {
       const msg = `*${newsTitle.trim()}*\n\n${newsDesc.trim()}${newsUrl.trim() ? `\n\n${newsUrl.trim()}` : ""}`;
       const r = await postFn({ data: { groupId, message: msg } });
-      if (r.ok) { toast.success("Notícia postada"); setNewsOpen(false); setNewsTopic(""); setNewsTitle(""); setNewsDesc(""); setNewsUrl(""); }
-      else toast.error("Falha", { description: r.raw });
-    } finally { setNewsBusy(null); }
+      if (r.ok) {
+        toast.success("Notícia postada");
+        setNewsOpen(false);
+        setNewsTopic("");
+        setNewsTitle("");
+        setNewsDesc("");
+        setNewsUrl("");
+      } else toast.error("Falha", { description: r.raw });
+    } finally {
+      setNewsBusy(null);
+    }
   }
 
   return (
     <>
-      <AppHeader title={d?.name ?? "Grupo"} subtitle={d?.description ?? "Painel completo da comunidade"} />
+      <AppHeader
+        title={d?.name ?? "Grupo"}
+        subtitle={d?.description ?? "Painel completo da comunidade"}
+      />
       <div className="space-y-4 p-6">
-        <Link to="/grupos" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          to="/grupos"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
           <ArrowLeft className="h-4 w-4" /> Voltar
         </Link>
 
@@ -369,8 +477,14 @@ function GroupDetailPage() {
         {d && (
           <Tabs defaultValue="historico">
             <TabsList>
-              <TabsTrigger value="historico"><MessageCircle className="mr-1 h-3 w-3" />Histórico & IA</TabsTrigger>
-              <TabsTrigger value="membros"><Users className="mr-1 h-3 w-3" />Membros & Gestão ({d.members.length})</TabsTrigger>
+              <TabsTrigger value="historico">
+                <MessageCircle className="mr-1 h-3 w-3" />
+                Histórico & IA
+              </TabsTrigger>
+              <TabsTrigger value="membros">
+                <Users className="mr-1 h-3 w-3" />
+                Membros & Gestão ({d.members.length})
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="historico" className="mt-3">
@@ -380,47 +494,108 @@ function GroupDetailPage() {
                   <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
                     <CardTitle className="text-base">Conversa do grupo</CardTitle>
                     <div className="flex items-center gap-2">
-                      <Button size="sm" variant="outline" onClick={() => syncHistory(false)} disabled={historyBusy}>
-                        {historyBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => syncHistory(false)}
+                        disabled={historyBusy}
+                      >
+                        {historyBusy ? (
+                          <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="mr-1 h-3 w-3" />
+                        )}
                         Atualizar histórico
                       </Button>
                       <div className="flex items-center gap-2 rounded-md border bg-card px-2 py-1">
-                        <Bot className={cn("h-4 w-4", autopilotOn ? "text-emerald-500" : "text-muted-foreground")} />
-                        <Label htmlFor="group-autopilot" className="cursor-pointer text-xs">Piloto auto</Label>
-                        <Switch id="group-autopilot" checked={autopilotOn} onCheckedChange={toggleAutopilot} />
+                        <Bot
+                          className={cn(
+                            "h-4 w-4",
+                            autopilotOn ? "text-emerald-500" : "text-muted-foreground",
+                          )}
+                        />
+                        <Label htmlFor="group-autopilot" className="cursor-pointer text-xs">
+                          Piloto auto
+                        </Label>
+                        <Switch
+                          id="group-autopilot"
+                          checked={autopilotOn}
+                          onCheckedChange={toggleAutopilot}
+                        />
                       </div>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     {mq.isLoading && <Skeleton className="h-40 w-full" />}
-                    {!mq.isLoading && (mq.data?.filter((m) => m.message_type !== "group-seed" && m.message_type !== "seed").length ?? 0) === 0 && (
-                      <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
-                        <p className="font-semibold">Sem histórico ainda.</p>
-                        <p className="mt-1">A instância está em modo <strong>multi-device</strong>: a Z-API não permite buscar histórico retroativo. Somente mensagens novas aparecerão via webhook.</p>
-                        <p className="mt-1">Para mensagens novas chegarem, configure no painel <strong>Z-API → Webhooks</strong> a URL abaixo em <em>Ao receber</em>, <em>Ao enviar</em>, <em>Status da mensagem</em> e <em>Notificação</em> (mantenha "Notificar mensagens enviadas por mim" ligado):</p>
-                        <code className="mt-2 block break-all rounded bg-background/50 p-2 font-mono text-[11px]">
-                          https://project--9db72bfa-347b-4ddf-8588-42521bf9edad-dev.lovable.app/api/public/zapi-webhook
-                        </code>
-                      </div>
-                    )}
+                    {!mq.isLoading &&
+                      (mq.data?.filter(
+                        (m) => m.message_type !== "group-seed" && m.message_type !== "seed",
+                      ).length ?? 0) === 0 && (
+                        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+                          <p className="font-semibold">Sem histórico ainda.</p>
+                          <p className="mt-1">
+                            A instância está em modo <strong>multi-device</strong>: a Z-API não
+                            permite buscar histórico retroativo. Somente mensagens novas aparecerão
+                            via webhook.
+                          </p>
+                          <p className="mt-1">
+                            Para mensagens novas chegarem, configure no painel{" "}
+                            <strong>Z-API → Webhooks</strong> a URL abaixo em <em>Ao receber</em>,{" "}
+                            <em>Ao enviar</em>, <em>Status da mensagem</em> e <em>Notificação</em>{" "}
+                            (mantenha "Notificar mensagens enviadas por mim" ligado):
+                          </p>
+                          <code className="mt-2 block break-all rounded bg-background/50 p-2 font-mono text-[11px]">
+                            https://project--9db72bfa-347b-4ddf-8588-42521bf9edad-dev.lovable.app/api/public/zapi-webhook
+                          </code>
+                        </div>
+                      )}
 
                     <ScrollArea className="h-[26vh] rounded-md border bg-muted/20 p-3">
                       <div className="space-y-3">
-                        {(mq.data ?? []).filter((m) => m.message_type !== "group-seed" && m.message_type !== "seed").map((m) => {
-                          const out = m.direction === "out";
-                          return (
-                            <div key={m.id} className={cn("flex", out ? "justify-end" : "justify-start")}>
-                              <div className={cn("max-w-[80%] rounded-lg p-2.5 text-sm shadow-sm", out ? "bg-[#25D366] text-white" : "bg-card")}>
-                                {!out && <div className="mb-0.5 text-[11px] font-semibold opacity-80">{m.sender_name ?? `+${m.sender_phone}`}</div>}
-                                {m.media_url && m.message_type === "image" && (
-                                  <img src={m.media_url} alt="" className="mb-1 max-h-48 rounded" />
-                                )}
-                                <p className="whitespace-pre-line">{m.body ?? `(${m.message_type ?? "mídia"})`}</p>
-                                <div className={cn("mt-1 text-[10px]", out ? "text-emerald-50/80" : "text-muted-foreground")}>{fmtTime(m.sent_at)}</div>
+                        {(mq.data ?? [])
+                          .filter(
+                            (m) => m.message_type !== "group-seed" && m.message_type !== "seed",
+                          )
+                          .map((m) => {
+                            const out = m.direction === "out";
+                            return (
+                              <div
+                                key={m.id}
+                                className={cn("flex", out ? "justify-end" : "justify-start")}
+                              >
+                                <div
+                                  className={cn(
+                                    "max-w-[80%] rounded-lg p-2.5 text-sm shadow-sm",
+                                    out ? "bg-[#25D366] text-white" : "bg-card",
+                                  )}
+                                >
+                                  {!out && (
+                                    <div className="mb-0.5 text-[11px] font-semibold opacity-80">
+                                      {m.sender_name ?? `+${m.sender_phone}`}
+                                    </div>
+                                  )}
+                                  {m.media_url && m.message_type === "image" && (
+                                    <img
+                                      src={m.media_url}
+                                      alt=""
+                                      className="mb-1 max-h-48 rounded"
+                                    />
+                                  )}
+                                  <p className="whitespace-pre-line">
+                                    {m.body ?? `(${m.message_type ?? "mídia"})`}
+                                  </p>
+                                  <div
+                                    className={cn(
+                                      "mt-1 text-[10px]",
+                                      out ? "text-emerald-50/80" : "text-muted-foreground",
+                                    )}
+                                  >
+                                    {fmtTime(m.sent_at)}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
                       </div>
                     </ScrollArea>
                     <MessageComposer
@@ -433,61 +608,131 @@ function GroupDetailPage() {
                         setSendBusy(true);
                         try {
                           if (imageDataUrl) {
-                            const r = await sendImgFn({ data: { phone: groupId, image: imageDataUrl, caption: text } });
-                            if (r.ok) toast.success("Imagem enviada"); else toast.error("Falha", { description: r.body.slice(0, 140) });
+                            const r = await sendImgFn({
+                              data: { phone: groupId, image: imageDataUrl, caption: text },
+                            });
+                            if (r.ok) toast.success("Imagem enviada");
+                            else toast.error("Falha", { description: r.body.slice(0, 140) });
                           } else {
                             const r = await sendDmFn({ data: { phone: groupId, message: text } });
-                            if (r.ok) toast.success("Mensagem enviada"); else toast.error("Falha", { description: r.body.slice(0, 140) });
+                            if (r.ok) toast.success("Mensagem enviada");
+                            else toast.error("Falha", { description: r.body.slice(0, 140) });
                           }
-                          setTimeout(() => qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }), 1500);
-                        } catch (e) { toast.error("Erro", { description: e instanceof Error ? e.message : String(e) }); }
-                        finally { setSendBusy(false); }
+                          setTimeout(
+                            () =>
+                              qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }),
+                            1500,
+                          );
+                        } catch (e) {
+                          toast.error("Erro", {
+                            description: e instanceof Error ? e.message : String(e),
+                          });
+                        } finally {
+                          setSendBusy(false);
+                        }
                       }}
                     />
-
                   </CardContent>
                 </Card>
 
                 {/* IA rápida: enquete, notícia + sugestões geradas pelo composer */}
                 <div className="space-y-4">
                   <Card>
-                    <CardHeader><CardTitle className="text-base flex items-center gap-2"><Sparkles className="h-4 w-4" />Ferramentas rápidas</CardTitle></CardHeader>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Sparkles className="h-4 w-4" />
+                        Ferramentas rápidas
+                      </CardTitle>
+                    </CardHeader>
                     <CardContent className="space-y-3">
                       <div className="grid grid-cols-2 gap-2">
-                        <Button size="sm" variant="outline" onClick={genPoll} disabled={pollBusy === "gen"}>
-                          {pollBusy === "gen" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <ListChecks className="mr-1 h-3 w-3" />} Enquete
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={genPoll}
+                          disabled={pollBusy === "gen"}
+                        >
+                          {pollBusy === "gen" ? (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          ) : (
+                            <ListChecks className="mr-1 h-3 w-3" />
+                          )}{" "}
+                          Enquete
                         </Button>
                         <Button size="sm" variant="outline" onClick={() => setNewsOpen(true)}>
                           <Newspaper className="mr-1 h-3 w-3" /> Notícia
                         </Button>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
-                        Use o botão <strong>IA</strong> no composer à esquerda para criar posts a partir de uma ideia ou gerar sugestões automáticas.
+                        Use o botão <strong>IA</strong> no composer à esquerda para criar posts a
+                        partir de uma ideia ou gerar sugestões automáticas.
                       </p>
                       {posts.length > 0 && (
                         <div className="space-y-2">
-                          <div className="text-xs font-medium text-muted-foreground">Sugestões geradas</div>
+                          <div className="text-xs font-medium text-muted-foreground">
+                            Sugestões geradas
+                          </div>
                           {posts.map((s, i) => (
                             <div key={i} className="rounded-md border p-3 text-xs space-y-2">
                               {editingIdx === i ? (
                                 <>
-                                  <Input value={s.title} onChange={(e) => updatePost(i, { title: e.target.value })} className="h-8 font-medium" />
-                                  <Textarea value={s.body} onChange={(e) => updatePost(i, { body: e.target.value })} className="min-h-[80px] text-xs" />
+                                  <Input
+                                    value={s.title}
+                                    onChange={(e) => updatePost(i, { title: e.target.value })}
+                                    className="h-8 font-medium"
+                                  />
+                                  <Textarea
+                                    value={s.body}
+                                    onChange={(e) => updatePost(i, { body: e.target.value })}
+                                    className="min-h-[80px] text-xs"
+                                  />
                                   <div className="flex justify-end gap-1">
-                                    <Button size="sm" variant="ghost" onClick={() => setEditingIdx(null)}>Pronto</Button>
-                                    <Button size="sm" onClick={() => postSuggestion(s)} disabled={posting === s.title}>
-                                      {posting === s.title ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Postar
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => setEditingIdx(null)}
+                                    >
+                                      Pronto
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={() => postSuggestion(s)}
+                                      disabled={posting === s.title}
+                                    >
+                                      {posting === s.title ? (
+                                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <Send className="mr-1 h-3 w-3" />
+                                      )}
+                                      Postar
                                     </Button>
                                   </div>
                                 </>
                               ) : (
                                 <>
                                   <div className="font-medium">{s.title}</div>
-                                  <p className="text-muted-foreground whitespace-pre-line">{s.body}</p>
+                                  <p className="text-muted-foreground whitespace-pre-line">
+                                    {s.body}
+                                  </p>
                                   <div className="flex gap-1">
-                                    <Button size="sm" variant="outline" onClick={() => setEditingIdx(i)}><Edit3 className="mr-1 h-3 w-3" /> Editar</Button>
-                                    <Button size="sm" onClick={() => postSuggestion(s)} disabled={posting === s.title}>
-                                      {posting === s.title ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Postar
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => setEditingIdx(i)}
+                                    >
+                                      <Edit3 className="mr-1 h-3 w-3" /> Editar
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={() => postSuggestion(s)}
+                                      disabled={posting === s.title}
+                                    >
+                                      {posting === s.title ? (
+                                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <Send className="mr-1 h-3 w-3" />
+                                      )}
+                                      Postar
                                     </Button>
                                   </div>
                                 </>
@@ -499,7 +744,6 @@ function GroupDetailPage() {
                     </CardContent>
                   </Card>
                 </div>
-
               </div>
             </TabsContent>
 
@@ -509,7 +753,11 @@ function GroupDetailPage() {
                   <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
                     <CardTitle className="text-base">Membros ({d.members.length})</CardTitle>
                     <Button size="sm" variant="outline" onClick={syncNames} disabled={namesBusy}>
-                      {namesBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />}
+                      {namesBusy ? (
+                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="mr-1 h-3 w-3" />
+                      )}
                       Sincronizar nomes
                     </Button>
                   </CardHeader>
@@ -517,38 +765,63 @@ function GroupDetailPage() {
                     <ScrollArea className="h-[60vh]">
                       <div className="space-y-1">
                         {d.members.map((m) => {
-                          const initials = (m.name || "?").split(/\s+/).map((s) => s[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+                          const initials = (m.name || "?")
+                            .split(/\s+/)
+                            .map((s) => s[0])
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .join("")
+                            .toUpperCase();
                           return (
-                          <div key={m.phone} className="grid grid-cols-[auto_1fr_60px_60px_130px] items-center gap-2 rounded-md border p-2 text-sm">
-                            <Avatar className="h-8 w-8">
-                              {m.avatar_url && <AvatarImage src={m.avatar_url} alt={m.name} />}
-                              <AvatarFallback className="text-[10px]">{initials || "?"}</AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                              <div className="truncate font-medium">
-                                {m.name}
-                                {m.is_admin && <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">admin</Badge>}
-                                {m.name_source !== "profile" && m.name_source !== "pushname" && (
-                                  <Badge
-                                    variant="outline"
-                                    title="Nome original do WhatsApp indisponível — mostrando fallback"
-                                    className="ml-1 h-4 px-1 text-[9px] text-amber-600 border-amber-500/40"
-                                  >
-                                    sem pushname
-                                  </Badge>
-                                )}
+                            <div
+                              key={m.phone}
+                              className="grid grid-cols-[auto_1fr_60px_60px_130px] items-center gap-2 rounded-md border p-2 text-sm"
+                            >
+                              <Avatar className="h-8 w-8">
+                                {m.avatar_url && <AvatarImage src={m.avatar_url} alt={m.name} />}
+                                <AvatarFallback className="text-[10px]">
+                                  {initials || "?"}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="truncate font-medium">
+                                  {m.name}
+                                  {m.is_admin && (
+                                    <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">
+                                      admin
+                                    </Badge>
+                                  )}
+                                  {m.name_source !== "profile" && m.name_source !== "pushname" && (
+                                    <Badge
+                                      variant="outline"
+                                      title="Nome original do WhatsApp indisponível — mostrando fallback"
+                                      className="ml-1 h-4 px-1 text-[9px] text-amber-600 border-amber-500/40"
+                                    >
+                                      sem pushname
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-muted-foreground">+{m.phone}</div>
                               </div>
-                              <div className="text-[11px] text-muted-foreground">+{m.phone}</div>
+                              <div className="text-right text-xs">
+                                <div className="font-semibold">{m.messages_count}</div>
+                                <div className="text-[10px] text-muted-foreground">msgs</div>
+                              </div>
+                              <div className="text-right text-xs">
+                                <div className="font-semibold">{m.engagement_pct}%</div>
+                                <div className="text-[10px] text-muted-foreground">eng.</div>
+                              </div>
+                              <Input
+                                type="date"
+                                defaultValue={m.birthday ?? ""}
+                                onBlur={(e) => {
+                                  const v = e.target.value;
+                                  if (v !== (m.birthday ?? ""))
+                                    saveMemberBirthday(m.phone, v || null);
+                                }}
+                                className="h-7 text-xs"
+                              />
                             </div>
-                            <div className="text-right text-xs"><div className="font-semibold">{m.messages_count}</div><div className="text-[10px] text-muted-foreground">msgs</div></div>
-                            <div className="text-right text-xs"><div className="font-semibold">{m.engagement_pct}%</div><div className="text-[10px] text-muted-foreground">eng.</div></div>
-                            <Input
-                              type="date"
-                              defaultValue={m.birthday ?? ""}
-                              onBlur={(e) => { const v = e.target.value; if (v !== (m.birthday ?? "")) saveMemberBirthday(m.phone, v || null); }}
-                              className="h-7 text-xs"
-                            />
-                          </div>
                           );
                         })}
                       </div>
@@ -558,21 +831,42 @@ function GroupDetailPage() {
 
                 <div className="space-y-4">
                   <Card>
-                    <CardHeader><CardTitle className="text-base flex items-center gap-2"><Cake className="h-4 w-4" />Aniversariantes de hoje</CardTitle></CardHeader>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Cake className="h-4 w-4" />
+                        Aniversariantes de hoje
+                      </CardTitle>
+                    </CardHeader>
                     <CardContent className="space-y-3">
-                      {d.birthdays_today.length === 0 && <p className="text-sm text-muted-foreground">Nenhum membro faz aniversário hoje.</p>}
+                      {d.birthdays_today.length === 0 && (
+                        <p className="text-sm text-muted-foreground">
+                          Nenhum membro faz aniversário hoje.
+                        </p>
+                      )}
                       {d.birthdays_today.map((m) => (
                         <div key={m.phone} className="rounded-md border p-3 space-y-2">
                           <div className="font-medium text-sm">🎉 {m.name}</div>
                           <Textarea
                             value={bdayMsg[m.phone] ?? ""}
-                            onChange={(e) => setBdayMsg((s) => ({ ...s, [m.phone]: e.target.value }))}
+                            onChange={(e) =>
+                              setBdayMsg((s) => ({ ...s, [m.phone]: e.target.value }))
+                            }
                             placeholder="Mensagem de parabéns…"
                             className="min-h-[70px] text-xs"
                           />
                           <div className="flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => genBday(m.name, m.phone)} disabled={bdayBusy === m.phone}>
-                              {bdayBusy === m.phone ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Wand2 className="mr-1 h-3 w-3" />} IA
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => genBday(m.name, m.phone)}
+                              disabled={bdayBusy === m.phone}
+                            >
+                              {bdayBusy === m.phone ? (
+                                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                              ) : (
+                                <Wand2 className="mr-1 h-3 w-3" />
+                              )}{" "}
+                              IA
                             </Button>
                             <Button size="sm" onClick={() => sendBdayDm(m.phone)}>
                               <Send className="mr-1 h-3 w-3" /> Enviar
@@ -584,22 +878,37 @@ function GroupDetailPage() {
                   </Card>
 
                   <Card>
-                    <CardHeader><CardTitle className="text-base">Boas-vindas a novos membros</CardTitle></CardHeader>
+                    <CardHeader>
+                      <CardTitle className="text-base">Boas-vindas a novos membros</CardTitle>
+                    </CardHeader>
                     <CardContent className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="welcome-sw" className="text-xs">Ativar boas-vindas automáticas</Label>
-                        <Switch id="welcome-sw" checked={welcomeEnabled} onCheckedChange={setWelcomeEnabled} />
+                        <Label htmlFor="welcome-sw" className="text-xs">
+                          Ativar boas-vindas automáticas
+                        </Label>
+                        <Switch
+                          id="welcome-sw"
+                          checked={welcomeEnabled}
+                          onCheckedChange={setWelcomeEnabled}
+                        />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs">Template (use {"{nome}"} como placeholder)</Label>
-                        <Textarea value={welcomeTemplate} onChange={(e) => setWelcomeTemplate(e.target.value)} className="min-h-[100px] text-xs" />
+                        <Label className="text-xs">
+                          Template (use {"{nome}"} como placeholder)
+                        </Label>
+                        <Textarea
+                          value={welcomeTemplate}
+                          onChange={(e) => setWelcomeTemplate(e.target.value)}
+                          className="min-h-[100px] text-xs"
+                        />
                       </div>
                       <div className="flex gap-2">
                         <Button size="sm" variant="outline" onClick={genWelcomeTpl}>
                           <Wand2 className="mr-1 h-3 w-3" /> Sugerir IA
                         </Button>
                         <Button size="sm" onClick={saveWelcome} disabled={welcomeBusy}>
-                          {welcomeBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null} Salvar
+                          {welcomeBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}{" "}
+                          Salvar
                         </Button>
                       </div>
                     </CardContent>
@@ -607,27 +916,61 @@ function GroupDetailPage() {
                 </div>
               </div>
             </TabsContent>
-
           </Tabs>
         )}
 
         <Dialog open={pollOpen} onOpenChange={setPollOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Enquete</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Enquete</DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
-              <Input value={pollQuestion} onChange={(e) => setPollQuestion(e.target.value)} placeholder="Pergunta" />
+              <Input
+                value={pollQuestion}
+                onChange={(e) => setPollQuestion(e.target.value)}
+                placeholder="Pergunta"
+              />
               {pollOptions.map((o, i) => (
                 <div key={i} className="flex gap-2">
-                  <Input value={o} onChange={(e) => setPollOptions((arr) => arr.map((x, j) => j === i ? e.target.value : x))} placeholder={`Opção ${i + 1}`} />
-                  {pollOptions.length > 2 && <Button size="icon" variant="ghost" onClick={() => setPollOptions((arr) => arr.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>}
+                  <Input
+                    value={o}
+                    onChange={(e) =>
+                      setPollOptions((arr) => arr.map((x, j) => (j === i ? e.target.value : x)))
+                    }
+                    placeholder={`Opção ${i + 1}`}
+                  />
+                  {pollOptions.length > 2 && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setPollOptions((arr) => arr.filter((_, j) => j !== i))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               ))}
-              {pollOptions.length < 12 && <Button size="sm" variant="outline" onClick={() => setPollOptions((arr) => [...arr, ""])}><Plus className="mr-1 h-3 w-3" /> opção</Button>}
+              {pollOptions.length < 12 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPollOptions((arr) => [...arr, ""])}
+                >
+                  <Plus className="mr-1 h-3 w-3" /> opção
+                </Button>
+              )}
             </div>
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setPollOpen(false)}>Cancelar</Button>
+              <Button variant="ghost" onClick={() => setPollOpen(false)}>
+                Cancelar
+              </Button>
               <Button onClick={postPoll} disabled={pollBusy === "post"}>
-                {pollBusy === "post" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Enviar
+                {pollBusy === "post" ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                ) : (
+                  <Send className="mr-1 h-3 w-3" />
+                )}
+                Enviar
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -635,26 +978,57 @@ function GroupDetailPage() {
 
         <Dialog open={newsOpen} onOpenChange={setNewsOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Transformar notícia em post</DialogTitle><DialogDescription>Tema ou URL.</DialogDescription></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Transformar notícia em post</DialogTitle>
+              <DialogDescription>Tema ou URL.</DialogDescription>
+            </DialogHeader>
             <div className="space-y-3">
               <div className="flex gap-2">
-                <Input value={newsTopic} onChange={(e) => setNewsTopic(e.target.value)} placeholder="Tema ou https://..." />
+                <Input
+                  value={newsTopic}
+                  onChange={(e) => setNewsTopic(e.target.value)}
+                  placeholder="Tema ou https://..."
+                />
                 <Button onClick={genNews} disabled={newsBusy === "gen"}>
-                  {newsBusy === "gen" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+                  {newsBusy === "gen" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Wand2 className="h-4 w-4" />
+                  )}
                 </Button>
               </div>
               {(newsTitle || newsDesc || newsUrl) && (
                 <div className="space-y-2 rounded-md border p-3">
-                  <Input value={newsTitle} onChange={(e) => setNewsTitle(e.target.value)} placeholder="Título" />
-                  <Textarea value={newsDesc} onChange={(e) => setNewsDesc(e.target.value)} className="min-h-[80px]" placeholder="Descrição" />
-                  <Input value={newsUrl} onChange={(e) => setNewsUrl(e.target.value)} placeholder="https://..." />
+                  <Input
+                    value={newsTitle}
+                    onChange={(e) => setNewsTitle(e.target.value)}
+                    placeholder="Título"
+                  />
+                  <Textarea
+                    value={newsDesc}
+                    onChange={(e) => setNewsDesc(e.target.value)}
+                    className="min-h-[80px]"
+                    placeholder="Descrição"
+                  />
+                  <Input
+                    value={newsUrl}
+                    onChange={(e) => setNewsUrl(e.target.value)}
+                    placeholder="https://..."
+                  />
                 </div>
               )}
             </div>
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setNewsOpen(false)}>Cancelar</Button>
+              <Button variant="ghost" onClick={() => setNewsOpen(false)}>
+                Cancelar
+              </Button>
               <Button onClick={postNews} disabled={newsBusy !== null || !newsTitle.trim()}>
-                {newsBusy === "post" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Postar
+                {newsBusy === "post" ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                ) : (
+                  <Send className="mr-1 h-3 w-3" />
+                )}
+                Postar
               </Button>
             </DialogFooter>
           </DialogContent>

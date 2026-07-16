@@ -30,14 +30,16 @@ const DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export const listSdrLeads = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      search: z.string().optional(),
-      sentiment: z.enum(["any", "Positivo", "Neutro", "Negativo"]).optional().default("any"),
-      /** Minimum days since last interaction; contacts more recent are skipped (anti-spam). */
-      minDaysSinceLast: z.number().int().min(0).max(365).optional().default(2),
-      /** Only include contacts that have at least this many messages in the last 30d. */
-      minMessages: z.number().int().min(0).max(1000).optional().default(1),
-    }).parse(d ?? {}),
+    z
+      .object({
+        search: z.string().optional(),
+        sentiment: z.enum(["any", "Positivo", "Neutro", "Negativo"]).optional().default("any"),
+        /** Minimum days since last interaction; contacts more recent are skipped (anti-spam). */
+        minDaysSinceLast: z.number().int().min(0).max(365).optional().default(2),
+        /** Only include contacts that have at least this many messages in the last 30d. */
+        minMessages: z.number().int().min(0).max(1000).optional().default(1),
+      })
+      .parse(d ?? {}),
   )
   .handler(async ({ data }): Promise<SdrLead[]> => {
     const sb = await admin();
@@ -48,7 +50,8 @@ export const listSdrLeads = createServerFn({ method: "POST" })
         sb.from("whatsapp_contact_aliases").select("phone, alias, avatar_url"),
         sb.from("whatsapp_group_participants").select("phone, group_id"),
         sb.from("whatsapp_groups").select("group_id, name"),
-        sb.from("whatsapp_messages")
+        sb
+          .from("whatsapp_messages")
           .select("sender_phone, sent_at, sentiment, direction")
           .neq("message_type", "group-seed")
           .gte("sent_at", since30)
@@ -60,7 +63,11 @@ export const listSdrLeads = createServerFn({ method: "POST" })
     for (const g of groups ?? []) groupNameById.set(g.group_id, g.name ?? g.group_id);
 
     const aliasMap = new Map<string, { alias: string; avatar_url: string | null }>();
-    for (const a of aliases ?? []) aliasMap.set(String(a.phone).replace(/\D/g, ""), { alias: a.alias ?? "", avatar_url: (a as { avatar_url?: string | null }).avatar_url ?? null });
+    for (const a of aliases ?? [])
+      aliasMap.set(String(a.phone).replace(/\D/g, ""), {
+        alias: a.alias ?? "",
+        avatar_url: (a as { avatar_url?: string | null }).avatar_url ?? null,
+      });
 
     const groupsByPhone = new Map<string, Set<string>>();
     for (const p of parts ?? []) {
@@ -74,7 +81,9 @@ export const listSdrLeads = createServerFn({ method: "POST" })
     type Agg = {
       count: number;
       last: string | null;
-      pos: number; neg: number; neu: number;
+      pos: number;
+      neg: number;
+      neu: number;
       hourCounts: Map<number, number>;
       dayCounts: Map<number, number>;
     };
@@ -83,8 +92,13 @@ export const listSdrLeads = createServerFn({ method: "POST" })
       const ph = String(m.sender_phone ?? "").replace(/\D/g, "");
       if (!ph) continue;
       const a = agg.get(ph) ?? {
-        count: 0, last: null, pos: 0, neg: 0, neu: 0,
-        hourCounts: new Map(), dayCounts: new Map(),
+        count: 0,
+        last: null,
+        pos: 0,
+        neg: 0,
+        neu: 0,
+        hourCounts: new Map(),
+        dayCounts: new Map(),
       };
       a.count++;
       if (!a.last || m.sent_at > a.last) a.last = m.sent_at;
@@ -98,7 +112,8 @@ export const listSdrLeads = createServerFn({ method: "POST" })
     }
 
     const autoOn = new Set<string>();
-    for (const a of autos ?? []) if (a.enabled) autoOn.add(String(a.chat_id ?? "").replace(/\D/g, ""));
+    for (const a of autos ?? [])
+      if (a.enabled) autoOn.add(String(a.chat_id ?? "").replace(/\D/g, ""));
 
     const nowMs = Date.now();
     const minLastMs = data.minDaysSinceLast * 86_400_000;
@@ -168,13 +183,18 @@ export const getSdrLeadDetail = createServerFn({ method: "POST" })
     const sb = await admin();
     const phone = data.phone.replace(/\D/g, "");
     const [{ data: msgs }, { data: alias }, { data: auto }] = await Promise.all([
-      sb.from("whatsapp_messages")
+      sb
+        .from("whatsapp_messages")
         .select("id, direction, body, sent_at, sender_name, sentiment, message_type")
         .or(`sender_phone.eq.${phone},chat_id.eq.${phone}`)
         .neq("message_type", "group-seed")
         .order("sent_at", { ascending: false })
         .limit(50),
-      sb.from("whatsapp_contact_aliases").select("alias, avatar_url").eq("phone", phone).maybeSingle(),
+      sb
+        .from("whatsapp_contact_aliases")
+        .select("alias, avatar_url")
+        .eq("phone", phone)
+        .maybeSingle(),
       sb.from("whatsapp_autopilot").select("enabled").eq("chat_id", phone).maybeSingle(),
     ]);
     return {
@@ -186,42 +206,54 @@ export const getSdrLeadDetail = createServerFn({ method: "POST" })
 
 export const suggestSdrMessage = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      phone: z.string().min(5),
-      objective: z.string().min(3).max(500),
-    }).parse(d),
+    z
+      .object({
+        phone: z.string().min(5),
+        objective: z.string().min(3).max(500),
+      })
+      .parse(d),
   )
-  .handler(async ({ data, context }): Promise<{ ok: true; message: string } | { ok: false; error: string }> => {
-    void context;
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false, error: "LOVABLE_API_KEY ausente" };
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ ok: true; message: string } | { ok: false; error: string }> => {
+      void context;
+      const key = process.env.LOVABLE_API_KEY;
+      if (!key) return { ok: false, error: "LOVABLE_API_KEY ausente" };
 
-    const sb = await admin();
-    const phone = data.phone.replace(/\D/g, "");
-    const [{ data: msgs }, { data: alias }, { data: playbook }] = await Promise.all([
-      sb.from("whatsapp_messages")
-        .select("direction, body, sender_name, sent_at")
-        .or(`sender_phone.eq.${phone},chat_id.eq.${phone}`)
-        .neq("message_type", "group-seed")
-        .order("sent_at", { ascending: false })
-        .limit(20),
-      sb.from("whatsapp_contact_aliases").select("alias").eq("phone", phone).maybeSingle(),
-      sb.from("ai_playbooks").select("instructions, tone").eq("status", "active").limit(1).maybeSingle(),
-    ]);
+      const sb = await admin();
+      const phone = data.phone.replace(/\D/g, "");
+      const [{ data: msgs }, { data: alias }, { data: playbook }] = await Promise.all([
+        sb
+          .from("whatsapp_messages")
+          .select("direction, body, sender_name, sent_at")
+          .or(`sender_phone.eq.${phone},chat_id.eq.${phone}`)
+          .neq("message_type", "group-seed")
+          .order("sent_at", { ascending: false })
+          .limit(20),
+        sb.from("whatsapp_contact_aliases").select("alias").eq("phone", phone).maybeSingle(),
+        sb
+          .from("ai_playbooks")
+          .select("instructions, tone")
+          .eq("status", "active")
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
-    const name = alias?.alias ?? `+${phone}`;
-    const history = (msgs ?? [])
-      .reverse()
-      .filter((m) => m.body)
-      .map((m) => `${m.direction === "out" ? "SDR (Azify)" : (m.sender_name ?? name)}: ${m.body}`)
-      .join("\n");
+      const name = alias?.alias ?? `+${phone}`;
+      const history = (msgs ?? [])
+        .reverse()
+        .filter((m) => m.body)
+        .map((m) => `${m.direction === "out" ? "SDR (Azify)" : (m.sender_name ?? name)}: ${m.body}`)
+        .join("\n");
 
-    const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
-    const { generateText } = await import("ai");
-    const gateway = createLovableAiGatewayProvider(key);
-    const model = gateway("google/gemini-3-flash-preview");
+      const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
+      const { generateText } = await import("ai");
+      const gateway = createLovableAiGatewayProvider(key);
+      const model = gateway("google/gemini-3-flash-preview");
 
-    const prompt = `Você é um SDR sênior da Azify (BaaS / pagamentos B2B no Brasil).
+      const prompt = `Você é um SDR sênior da Azify (BaaS / pagamentos B2B no Brasil).
 ${playbook?.instructions ? `Playbook:\n${playbook.instructions}\n` : ""}
 Objetivo desta abordagem: ${data.objective}
 Contato: ${name}
@@ -231,13 +263,14 @@ ${history || "(sem histórico)"}
 
 Escreva UMA mensagem curta (máx 4 linhas), consultiva, personalizada com o nome do contato usando o placeholder {nome} (obrigatório para o disparador substituir). Sem spam, sem preâmbulo, sem emojis exagerados. Termine com 1 pergunta aberta.`;
 
-    try {
-      const { text } = await generateText({ model, prompt, temperature: 0.5 });
-      return { ok: true, message: text.trim() };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
-    }
-  });
+      try {
+        const { text } = await generateText({ model, prompt, temperature: 0.5 });
+        return { ok: true, message: text.trim() };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    },
+  );
 
 // Regras anti-spam (config default):
 // - Janela horária: 09h–19h (Brasília) — mensagens fora da janela são reagendadas.
@@ -258,97 +291,130 @@ export const SDR_DEFAULTS = {
 
 export const enqueueSdrBroadcast = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      phones: z.array(z.string().min(5)).min(1).max(500),
-      body: z.string().min(10).max(2000),
-      scheduledAt: z.string().optional(),
-    }).parse(d),
+    z
+      .object({
+        phones: z.array(z.string().min(5)).min(1).max(500),
+        body: z.string().min(10).max(2000),
+        scheduledAt: z.string().optional(),
+      })
+      .parse(d),
   )
-  .handler(async ({ data }): Promise<{ enqueued: number; skipped: number; reasons: Record<string, number> }> => {
-    const sb = await admin();
-    // Personalização obrigatória para evitar padrão de spam.
-    if (!/\{nome\}/i.test(data.body)) {
-      throw new Error("A mensagem precisa conter {nome} para personalização (anti-spam).");
-    }
-
-    const nowIso = new Date().toISOString();
-    const cutoffReply = new Date(Date.now() - SDR_DEFAULTS.skipIfRepliedHours * 3_600_000).toISOString();
-    const cutoffBroadcast = new Date(Date.now() - SDR_DEFAULTS.skipIfBroadcastedDays * 86_400_000).toISOString();
-
-    // Contatos que já receberam disparo recente.
-    const { data: recent } = await sb.from("whatsapp_broadcasts")
-      .select("target_group_ids, created_at")
-      .gte("created_at", cutoffBroadcast);
-    const recentlyBroadcasted = new Set<string>();
-    for (const b of recent ?? []) {
-      for (const t of (b.target_group_ids as string[] | null) ?? []) recentlyBroadcasted.add(t.replace(/\D/g, ""));
-    }
-
-    // Contatos que responderam nas últimas 24h.
-    const { data: replied } = await sb.from("whatsapp_messages")
-      .select("sender_phone")
-      .eq("direction", "in")
-      .gte("sent_at", cutoffReply)
-      .not("sender_phone", "is", null);
-    const repliedRecently = new Set<string>();
-    for (const r of replied ?? []) repliedRecently.add(String(r.sender_phone ?? "").replace(/\D/g, ""));
-
-    // Aliases para personalizar {nome}.
-    const { data: aliases } = await sb.from("whatsapp_contact_aliases").select("phone, alias");
-    const aliasMap = new Map<string, string>();
-    for (const a of aliases ?? []) aliasMap.set(String(a.phone).replace(/\D/g, ""), a.alias ?? "");
-
-    let enqueued = 0;
-    let skipped = 0;
-    const reasons: Record<string, number> = { replied: 0, recent_broadcast: 0, invalid: 0 };
-
-    const baseTime = data.scheduledAt ? new Date(data.scheduledAt).getTime() : Date.now();
-    let cursor = baseTime;
-
-    // Janela horária: se cair fora, empurra para próximo dia útil às windowStartHour local.
-    function nextInWindow(t: number): number {
-      const d = new Date(t);
-      const h = d.getHours();
-      if (h < SDR_DEFAULTS.windowStartHour) {
-        d.setHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
-        return d.getTime();
+  .handler(
+    async ({
+      data,
+    }): Promise<{ enqueued: number; skipped: number; reasons: Record<string, number> }> => {
+      const sb = await admin();
+      // Personalização obrigatória para evitar padrão de spam.
+      if (!/\{nome\}/i.test(data.body)) {
+        throw new Error("A mensagem precisa conter {nome} para personalização (anti-spam).");
       }
-      if (h >= SDR_DEFAULTS.windowEndHour) {
-        d.setDate(d.getDate() + 1);
-        d.setHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
-        return d.getTime();
+
+      const nowIso = new Date().toISOString();
+      const cutoffReply = new Date(
+        Date.now() - SDR_DEFAULTS.skipIfRepliedHours * 3_600_000,
+      ).toISOString();
+      const cutoffBroadcast = new Date(
+        Date.now() - SDR_DEFAULTS.skipIfBroadcastedDays * 86_400_000,
+      ).toISOString();
+
+      // Contatos que já receberam disparo recente.
+      const { data: recent } = await sb
+        .from("whatsapp_broadcasts")
+        .select("target_group_ids, created_at")
+        .gte("created_at", cutoffBroadcast);
+      const recentlyBroadcasted = new Set<string>();
+      for (const b of recent ?? []) {
+        for (const t of (b.target_group_ids as string[] | null) ?? [])
+          recentlyBroadcasted.add(t.replace(/\D/g, ""));
       }
-      return t;
-    }
 
-    for (const raw of data.phones) {
-      const phone = raw.replace(/\D/g, "");
-      if (phone.length < 8) { skipped++; reasons.invalid++; continue; }
-      if (repliedRecently.has(phone)) { skipped++; reasons.replied++; continue; }
-      if (recentlyBroadcasted.has(phone)) { skipped++; reasons.recent_broadcast++; continue; }
+      // Contatos que responderam nas últimas 24h.
+      const { data: replied } = await sb
+        .from("whatsapp_messages")
+        .select("sender_phone")
+        .eq("direction", "in")
+        .gte("sent_at", cutoffReply)
+        .not("sender_phone", "is", null);
+      const repliedRecently = new Set<string>();
+      for (const r of replied ?? [])
+        repliedRecently.add(String(r.sender_phone ?? "").replace(/\D/g, ""));
 
-      const name = (aliasMap.get(phone) || "").split(" ")[0] || "amigo";
-      const body = data.body.replace(/\{nome\}/gi, name);
+      // Aliases para personalizar {nome}.
+      const { data: aliases } = await sb.from("whatsapp_contact_aliases").select("phone, alias");
+      const aliasMap = new Map<string, string>();
+      for (const a of aliases ?? [])
+        aliasMap.set(String(a.phone).replace(/\D/g, ""), a.alias ?? "");
 
-      cursor = nextInWindow(cursor);
-      const scheduled = new Date(cursor).toISOString();
+      let enqueued = 0;
+      let skipped = 0;
+      const reasons: Record<string, number> = { replied: 0, recent_broadcast: 0, invalid: 0 };
 
-      const { error } = await sb.from("whatsapp_broadcasts").insert({
-        target_group_ids: [phone],
-        body,
-        scheduled_at: scheduled,
-        status: "scheduled",
-        total_count: 1,
-      } as never);
-      if (error) { skipped++; continue; }
-      enqueued++;
+      const baseTime = data.scheduledAt ? new Date(data.scheduledAt).getTime() : Date.now();
+      let cursor = baseTime;
 
-      const delayMs = (SDR_DEFAULTS.minDelaySec + Math.random() * (SDR_DEFAULTS.maxDelaySec - SDR_DEFAULTS.minDelaySec)) * 1000;
-      cursor += delayMs;
-    }
+      // Janela horária: se cair fora, empurra para próximo dia útil às windowStartHour local.
+      function nextInWindow(t: number): number {
+        const d = new Date(t);
+        const h = d.getHours();
+        if (h < SDR_DEFAULTS.windowStartHour) {
+          d.setHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
+          return d.getTime();
+        }
+        if (h >= SDR_DEFAULTS.windowEndHour) {
+          d.setDate(d.getDate() + 1);
+          d.setHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
+          return d.getTime();
+        }
+        return t;
+      }
 
-    return { enqueued, skipped, reasons };
-  });
+      for (const raw of data.phones) {
+        const phone = raw.replace(/\D/g, "");
+        if (phone.length < 8) {
+          skipped++;
+          reasons.invalid++;
+          continue;
+        }
+        if (repliedRecently.has(phone)) {
+          skipped++;
+          reasons.replied++;
+          continue;
+        }
+        if (recentlyBroadcasted.has(phone)) {
+          skipped++;
+          reasons.recent_broadcast++;
+          continue;
+        }
+
+        const name = (aliasMap.get(phone) || "").split(" ")[0] || "amigo";
+        const body = data.body.replace(/\{nome\}/gi, name);
+
+        cursor = nextInWindow(cursor);
+        const scheduled = new Date(cursor).toISOString();
+
+        const { error } = await sb.from("whatsapp_broadcasts").insert({
+          target_group_ids: [phone],
+          body,
+          scheduled_at: scheduled,
+          status: "scheduled",
+          total_count: 1,
+        } as never);
+        if (error) {
+          skipped++;
+          continue;
+        }
+        enqueued++;
+
+        const delayMs =
+          (SDR_DEFAULTS.minDelaySec +
+            Math.random() * (SDR_DEFAULTS.maxDelaySec - SDR_DEFAULTS.minDelaySec)) *
+          1000;
+        cursor += delayMs;
+      }
+
+      return { enqueued, skipped, reasons };
+    },
+  );
 
 // Estatística rápida da fila SDR para o header do painel.
 export const getSdrStats = createServerFn({ method: "GET" }).handler(async () => {
@@ -365,4 +431,3 @@ export const getSdrStats = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 export const SDR_DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-

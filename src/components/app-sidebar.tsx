@@ -45,16 +45,33 @@ const ALL: Role[] = ["admin_master", "analista"];
 const ADMIN_ONLY: Role[] = ["admin_master"];
 
 const items: Item[] = [
-  { title: "Gestão de Comunidade", url: "/grupos", icon: UsersRound, group: "Marketing Hub", roles: ALL },
+  {
+    title: "Gestão de Comunidade",
+    url: "/grupos",
+    icon: UsersRound,
+    group: "Marketing Hub",
+    roles: ALL,
+  },
   { title: "Membros", url: "/membros", icon: Contact, group: "Marketing Hub", roles: ALL },
-  { title: "Playbooks IA", url: "/gcom-playbooks", icon: BookOpen, group: "Marketing Hub", roles: ALL },
+  {
+    title: "Playbooks IA",
+    url: "/gcom-playbooks",
+    icon: BookOpen,
+    group: "Marketing Hub",
+    roles: ALL,
+  },
 
   { title: "SDR / Disparos", url: "/sdr", icon: Send, group: "Vendas", roles: ALL },
 
   { title: "Usuários", url: "/usuarios", icon: Users, group: "Gestão", roles: ADMIN_ONLY },
-  { title: "Z-API & Créditos", url: "/gcom-admin", icon: Settings, group: "Gestão", roles: ADMIN_ONLY },
+  {
+    title: "Z-API & Créditos",
+    url: "/gcom-admin",
+    icon: Settings,
+    group: "Gestão",
+    roles: ADMIN_ONLY,
+  },
 ];
-
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -110,7 +127,12 @@ export function AppSidebar() {
                         <SidebarMenuItem key={item.url}>
                           <SidebarMenuButton asChild isActive={active}>
                             {item.external ? (
-                              <a href={item.url} target="_blank" rel="noreferrer" className="flex items-center gap-2">
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-2"
+                              >
                                 <item.icon className="h-4 w-4" />
                                 <span>{item.title}</span>
                               </a>

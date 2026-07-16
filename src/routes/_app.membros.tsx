@@ -9,13 +9,35 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Search, Tag, X, Plus, MessageSquare, Contact, Cake, RefreshCw, Loader2 } from "lucide-react";
+import {
+  Search,
+  Tag,
+  X,
+  Plus,
+  MessageSquare,
+  Contact,
+  Cake,
+  RefreshCw,
+  Loader2,
+} from "lucide-react";
 import { toast } from "sonner";
-import { listMembers, listAllTags, updateMemberTags, updateMemberBirthday } from "@/lib/gcom.functions";
+import {
+  listMembers,
+  listAllTags,
+  updateMemberTags,
+  updateMemberBirthday,
+} from "@/lib/gcom.functions";
 import { syncAllMemberNames } from "@/lib/community.functions";
 import { useRole } from "@/hooks/use-role";
 
@@ -23,14 +45,24 @@ export const Route = createFileRoute("/_app/membros")({
   head: () => ({
     meta: [
       { title: "Membros — Comunidade" },
-      { name: "description", content: "Todos os contatos: comunidade + participantes de grupos, com tags, aniversários e status." },
+      {
+        name: "description",
+        content:
+          "Todos os contatos: comunidade + participantes de grupos, com tags, aniversários e status.",
+      },
     ],
   }),
   component: MembrosPage,
 });
 
 function initials(name: string) {
-  return name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  return name
+    .split(" ")
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 function fmtRelative(iso: string | null) {
@@ -78,7 +110,8 @@ function MembrosPage() {
   });
 
   const bdayMut = useMutation({
-    mutationFn: (input: { phone: string; birthday: string | null }) => updateBdayFn({ data: input }),
+    mutationFn: (input: { phone: string; birthday: string | null }) =>
+      updateBdayFn({ data: input }),
     onSuccess: () => {
       toast.success("Aniversário salvo");
       qc.invalidateQueries({ queryKey: ["members"] });
@@ -90,7 +123,9 @@ function MembrosPage() {
     setSyncBusy(true);
     try {
       const r = await syncAllFn({ data: { onlyMissing: true } });
-      toast.success(`${r.updated} nomes atualizados de ${r.scanned} contatos · ${r.names_cleaned} limpezas`);
+      toast.success(
+        `${r.updated} nomes atualizados de ${r.scanned} contatos · ${r.names_cleaned} limpezas`,
+      );
       qc.invalidateQueries({ queryKey: ["members"] });
     } catch (e) {
       toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
@@ -110,23 +145,36 @@ function MembrosPage() {
 
   return (
     <>
-      <AppHeader title="Membros" subtitle="Todos os contatos — comunidade + participantes de grupos" />
+      <AppHeader
+        title="Membros"
+        subtitle="Todos os contatos — comunidade + participantes de grupos"
+      />
       <main className="flex-1 space-y-4 p-4 md:p-6">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Total exibido</CardTitle></CardHeader>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Total exibido</CardTitle>
+            </CardHeader>
             <CardContent className="text-2xl font-semibold">{total}</CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Ativos (30d)</CardTitle></CardHeader>
-            <CardContent className="text-2xl font-semibold text-emerald-600">{activeCount}</CardContent>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Ativos (30d)</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-semibold text-emerald-600">
+              {activeCount}
+            </CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Com aniversário</CardTitle></CardHeader>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Com aniversário</CardTitle>
+            </CardHeader>
             <CardContent className="text-2xl font-semibold">{withBday}</CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Tags disponíveis</CardTitle></CardHeader>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Tags disponíveis</CardTitle>
+            </CardHeader>
             <CardContent className="text-2xl font-semibold">{tagsQ.data?.length ?? 0}</CardContent>
           </Card>
         </div>
@@ -149,10 +197,16 @@ function MembrosPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Switch id="active-only" checked={activeOnly} onCheckedChange={setActiveOnly} />
-                <Label htmlFor="active-only" className="text-xs">Somente ativos</Label>
+                <Label htmlFor="active-only" className="text-xs">
+                  Somente ativos
+                </Label>
               </div>
               <Button size="sm" variant="outline" onClick={syncAll} disabled={syncBusy}>
-                {syncBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />}
+                {syncBusy ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-1 h-3 w-3" />
+                )}
                 Sincronizar nomes
               </Button>
             </div>
@@ -171,7 +225,12 @@ function MembrosPage() {
                   </Badge>
                 ))}
                 {selectedTags.length > 0 && (
-                  <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setSelectedTags([])}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 text-xs"
+                    onClick={() => setSelectedTags([])}
+                  >
                     Limpar
                   </Button>
                 )}
@@ -196,7 +255,9 @@ function MembrosPage() {
                   {membersQ.isLoading ? (
                     Array.from({ length: 6 }).map((_, i) => (
                       <TableRow key={i}>
-                        <TableCell colSpan={8}><Skeleton className="h-8 w-full" /></TableCell>
+                        <TableCell colSpan={8}>
+                          <Skeleton className="h-8 w-full" />
+                        </TableCell>
                       </TableRow>
                     ))
                   ) : members.length === 0 ? (
@@ -211,26 +272,40 @@ function MembrosPage() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <Avatar className="h-7 w-7">
-                              {m.profile_picture_url && <AvatarImage src={m.profile_picture_url} alt={m.name ?? ""} />}
-                              <AvatarFallback className="text-[10px]">{initials(m.name || "?")}</AvatarFallback>
+                              {m.profile_picture_url && (
+                                <AvatarImage src={m.profile_picture_url} alt={m.name ?? ""} />
+                              )}
+                              <AvatarFallback className="text-[10px]">
+                                {initials(m.name || "?")}
+                              </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
                               <div className="truncate font-medium">{m.name}</div>
                               {m.source === "participant" && (
-                                <div className="text-[10px] text-muted-foreground">participante de grupo</div>
+                                <div className="text-[10px] text-muted-foreground">
+                                  participante de grupo
+                                </div>
                               )}
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="tabular-nums text-sm text-muted-foreground">+{m.phone}</TableCell>
+                        <TableCell className="tabular-nums text-sm text-muted-foreground">
+                          +{m.phone}
+                        </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1 max-w-[220px]">
-                            {m.groups.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+                            {m.groups.length === 0 && (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
                             {m.groups.slice(0, 3).map((g) => (
-                              <Badge key={g} variant="outline" className="text-[10px]">{g}</Badge>
+                              <Badge key={g} variant="outline" className="text-[10px]">
+                                {g}
+                              </Badge>
                             ))}
                             {m.groups.length > 3 && (
-                              <Badge variant="outline" className="text-[10px]">+{m.groups.length - 3}</Badge>
+                              <Badge variant="outline" className="text-[10px]">
+                                +{m.groups.length - 3}
+                              </Badge>
                             )}
                           </div>
                         </TableCell>
@@ -242,7 +317,8 @@ function MembrosPage() {
                               defaultValue={m.birthday ?? ""}
                               onBlur={(e) => {
                                 const v = e.target.value || null;
-                                if (v !== (m.birthday ?? null)) bdayMut.mutate({ phone: m.phone, birthday: v });
+                                if (v !== (m.birthday ?? null))
+                                  bdayMut.mutate({ phone: m.phone, birthday: v });
                               }}
                               className="h-7 w-[140px] text-xs"
                             />
@@ -250,16 +326,24 @@ function MembrosPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
-                            {m.tags.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+                            {m.tags.length === 0 && (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
                             {m.tags.map((t) => (
-                              <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
+                              <Badge key={t} variant="secondary" className="text-[10px]">
+                                {t}
+                              </Badge>
                             ))}
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{fmtRelative(m.last_interaction_at)}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {fmtRelative(m.last_interaction_at)}
+                        </TableCell>
                         <TableCell>
                           {m.active ? (
-                            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">Ativo</Badge>
+                            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                              Ativo
+                            </Badge>
                           ) : (
                             <Badge variant="outline">Inativo</Badge>
                           )}
@@ -320,9 +404,15 @@ function TagsEditor({
   }
 
   return (
-    <Popover onOpenChange={(o) => { if (o) setTags(currentTags); }}>
+    <Popover
+      onOpenChange={(o) => {
+        if (o) setTags(currentTags);
+      }}
+    >
       <PopoverTrigger asChild>
-        <Button size="sm" variant="ghost" title="Editar tags"><Tag className="h-3.5 w-3.5" /></Button>
+        <Button size="sm" variant="ghost" title="Editar tags">
+          <Tag className="h-3.5 w-3.5" />
+        </Button>
       </PopoverTrigger>
       <PopoverContent className="w-72 space-y-3" align="end">
         <div>
@@ -347,7 +437,12 @@ function TagsEditor({
           <Input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft); } }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add(draft);
+              }
+            }}
             placeholder="nova tag"
             className="h-8 text-xs"
           />
@@ -373,7 +468,9 @@ function TagsEditor({
           </div>
         )}
         <div className="flex justify-end gap-1">
-          <Button size="sm" onClick={() => onSave(tags)}>Salvar</Button>
+          <Button size="sm" onClick={() => onSave(tags)}>
+            Salvar
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

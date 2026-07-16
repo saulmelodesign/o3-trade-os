@@ -10,14 +10,35 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
-import { Search, Send, Bot, Sparkles, Loader2, ShieldCheck, Clock, TrendingUp, MessageCircle } from "lucide-react";
+import {
+  Search,
+  Send,
+  Bot,
+  Sparkles,
+  Loader2,
+  ShieldCheck,
+  Clock,
+  TrendingUp,
+  MessageCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   listSdrLeads,
@@ -34,14 +55,24 @@ export const Route = createFileRoute("/_app/sdr")({
   head: () => ({
     meta: [
       { title: "SDR — Disparos em massa" },
-      { name: "description", content: "Ferramenta de SDR automático para WhatsApp com anti-spam, sinais do contato e sugestão de IA." },
+      {
+        name: "description",
+        content:
+          "Ferramenta de SDR automático para WhatsApp com anti-spam, sinais do contato e sugestão de IA.",
+      },
     ],
   }),
   component: SdrPage,
 });
 
 function initials(name: string) {
-  return name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  return name
+    .split(" ")
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 function fmtRelative(iso: string | null) {
   if (!iso) return "—";
@@ -93,7 +124,8 @@ function SdrPage() {
   function toggle(phone: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(phone)) next.delete(phone); else next.add(phone);
+      if (next.has(phone)) next.delete(phone);
+      else next.add(phone);
       return next;
     });
   }
@@ -104,13 +136,16 @@ function SdrPage() {
 
   async function generateSuggestion() {
     if (!objective.trim()) return toast.error("Descreva o objetivo da abordagem");
-    if (selectedArr.length === 0) return toast.error("Selecione ao menos 1 contato para gerar contexto");
+    if (selectedArr.length === 0)
+      return toast.error("Selecione ao menos 1 contato para gerar contexto");
     setSuggestBusy(true);
     try {
       const r = await suggestFn({ data: { phone: selectedArr[0].phone, objective } });
       if ("message" in r && r.ok) setMessage(r.message);
       else if ("error" in r) toast.error("IA indisponível", { description: r.error });
-    } finally { setSuggestBusy(false); }
+    } finally {
+      setSuggestBusy(false);
+    }
   }
 
   const autoMut = useMutation({
@@ -130,8 +165,17 @@ function SdrPage() {
     if (selectedArr.length === 0) return toast.error("Selecione contatos");
     setEnqueueBusy(true);
     try {
-      const r = await enqueueFn({ data: { phones: selectedArr.map((l) => l.phone), body: message } });
-      toast.success(`${r.enqueued} enfileirados · ${r.skipped} pulados (${Object.entries(r.reasons).filter(([, v]) => v > 0).map(([k, v]) => `${k}:${v}`).join(", ") || "—"})`);
+      const r = await enqueueFn({
+        data: { phones: selectedArr.map((l) => l.phone), body: message },
+      });
+      toast.success(
+        `${r.enqueued} enfileirados · ${r.skipped} pulados (${
+          Object.entries(r.reasons)
+            .filter(([, v]) => v > 0)
+            .map(([k, v]) => `${k}:${v}`)
+            .join(", ") || "—"
+        })`,
+      );
       setSelected(new Set());
       qc.invalidateQueries({ queryKey: ["sdr-stats"] });
     } catch (e) {
@@ -145,24 +189,41 @@ function SdrPage() {
 
   return (
     <>
-      <AppHeader title="SDR — Disparos em massa" subtitle="Automação com anti-spam, sinais do contato e IA" />
+      <AppHeader
+        title="SDR — Disparos em massa"
+        subtitle="Automação com anti-spam, sinais do contato e IA"
+      />
       <main className="flex-1 space-y-4 p-4 md:p-6">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Contatos elegíveis</CardTitle></CardHeader>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Contatos elegíveis</CardTitle>
+            </CardHeader>
             <CardContent className="text-2xl font-semibold">{leads.length}</CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Selecionados</CardTitle></CardHeader>
-            <CardContent className="text-2xl font-semibold text-primary">{selected.size}</CardContent>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Selecionados</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-semibold text-primary">
+              {selected.size}
+            </CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Fila pendente</CardTitle></CardHeader>
-            <CardContent className="text-2xl font-semibold">{statsQ.data?.pending ?? 0}</CardContent>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Fila pendente</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-semibold">
+              {statsQ.data?.pending ?? 0}
+            </CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Enviados 7d</CardTitle></CardHeader>
-            <CardContent className="text-2xl font-semibold text-emerald-600">{statsQ.data?.sent7d ?? 0}</CardContent>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs text-muted-foreground">Enviados 7d</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-semibold text-emerald-600">
+              {statsQ.data?.sent7d ?? 0}
+            </CardContent>
           </Card>
         </div>
 
@@ -172,9 +233,11 @@ function SdrPage() {
             <div className="space-y-1">
               <p className="font-semibold">Proteção anti-spam ativa</p>
               <p className="text-xs">
-                Janela {SDR_DEFAULTS.windowStartHour}h–{SDR_DEFAULTS.windowEndHour}h · delay {SDR_DEFAULTS.minDelaySec}-{SDR_DEFAULTS.maxDelaySec}s entre envios ·
-                pula quem respondeu nas últimas {SDR_DEFAULTS.skipIfRepliedHours}h ou recebeu disparo nos últimos {SDR_DEFAULTS.skipIfBroadcastedDays}d ·
-                personalização com {"{nome}"} obrigatória.
+                Janela {SDR_DEFAULTS.windowStartHour}h–{SDR_DEFAULTS.windowEndHour}h · delay{" "}
+                {SDR_DEFAULTS.minDelaySec}-{SDR_DEFAULTS.maxDelaySec}s entre envios · pula quem
+                respondeu nas últimas {SDR_DEFAULTS.skipIfRepliedHours}h ou recebeu disparo nos
+                últimos {SDR_DEFAULTS.skipIfBroadcastedDays}d · personalização com {"{nome}"}{" "}
+                obrigatória.
               </p>
             </div>
           </CardContent>
@@ -187,10 +250,20 @@ function SdrPage() {
               <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
                 <div className="relative md:w-64">
                   <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome ou telefone" className="pl-7 h-8" />
+                  <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Nome ou telefone"
+                    className="pl-7 h-8"
+                  />
                 </div>
-                <Select value={sentiment} onValueChange={(v) => setSentiment(v as typeof sentiment)}>
-                  <SelectTrigger className="h-8 w-[130px]"><SelectValue /></SelectTrigger>
+                <Select
+                  value={sentiment}
+                  onValueChange={(v) => setSentiment(v as typeof sentiment)}
+                >
+                  <SelectTrigger className="h-8 w-[130px]">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="any">Todos sentimentos</SelectItem>
                     <SelectItem value="Positivo">Positivo</SelectItem>
@@ -199,13 +272,31 @@ function SdrPage() {
                   </SelectContent>
                 </Select>
                 <div className="flex items-center gap-1">
-                  <Label className="text-xs text-muted-foreground whitespace-nowrap">Última msg ≥</Label>
-                  <Input type="number" min={0} max={365} value={minDaysSinceLast} onChange={(e) => setMinDays(Number(e.target.value) || 0)} className="h-8 w-14 text-xs" />
+                  <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                    Última msg ≥
+                  </Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={minDaysSinceLast}
+                    onChange={(e) => setMinDays(Number(e.target.value) || 0)}
+                    className="h-8 w-14 text-xs"
+                  />
                   <span className="text-xs text-muted-foreground">d</span>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Label className="text-xs text-muted-foreground whitespace-nowrap">Min msgs</Label>
-                  <Input type="number" min={0} max={1000} value={minMessages} onChange={(e) => setMinMessages(Number(e.target.value) || 0)} className="h-8 w-14 text-xs" />
+                  <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                    Min msgs
+                  </Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={minMessages}
+                    onChange={(e) => setMinMessages(Number(e.target.value) || 0)}
+                    className="h-8 w-14 text-xs"
+                  />
                 </div>
               </div>
             </CardHeader>
@@ -231,48 +322,90 @@ function SdrPage() {
                   <TableBody>
                     {leadsQ.isLoading ? (
                       Array.from({ length: 6 }).map((_, i) => (
-                        <TableRow key={i}><TableCell colSpan={5}><Skeleton className="h-8 w-full" /></TableCell></TableRow>
+                        <TableRow key={i}>
+                          <TableCell colSpan={5}>
+                            <Skeleton className="h-8 w-full" />
+                          </TableCell>
+                        </TableRow>
                       ))
                     ) : leads.length === 0 ? (
-                      <TableRow><TableCell colSpan={5} className="text-center text-sm text-muted-foreground">Nenhum lead com esses filtros.</TableCell></TableRow>
+                      <TableRow>
+                        <TableCell
+                          colSpan={5}
+                          className="text-center text-sm text-muted-foreground"
+                        >
+                          Nenhum lead com esses filtros.
+                        </TableCell>
+                      </TableRow>
                     ) : (
                       leads.map((l) => (
-                        <TableRow key={l.phone} className="cursor-pointer" onClick={() => setDrawer(l.phone)}>
+                        <TableRow
+                          key={l.phone}
+                          className="cursor-pointer"
+                          onClick={() => setDrawer(l.phone)}
+                        >
                           <TableCell onClick={(e) => e.stopPropagation()}>
-                            <input type="checkbox" checked={selected.has(l.phone)} onChange={() => toggle(l.phone)} />
+                            <input
+                              type="checkbox"
+                              checked={selected.has(l.phone)}
+                              onChange={() => toggle(l.phone)}
+                            />
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <Avatar className="h-7 w-7">
                                 {l.avatar_url && <AvatarImage src={l.avatar_url} alt={l.name} />}
-                                <AvatarFallback className="text-[10px]">{initials(l.name)}</AvatarFallback>
+                                <AvatarFallback className="text-[10px]">
+                                  {initials(l.name)}
+                                </AvatarFallback>
                               </Avatar>
                               <div className="min-w-0">
                                 <div className="truncate font-medium text-sm">{l.name}</div>
-                                <div className="text-[10px] text-muted-foreground">+{l.phone} · {l.messages_count} msgs</div>
+                                <div className="text-[10px] text-muted-foreground">
+                                  +{l.phone} · {l.messages_count} msgs
+                                </div>
                               </div>
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
                               {l.sentiment && (
-                                <Badge variant={l.sentiment === "Positivo" ? "default" : l.sentiment === "Negativo" ? "destructive" : "secondary"} className="text-[10px]">
+                                <Badge
+                                  variant={
+                                    l.sentiment === "Positivo"
+                                      ? "default"
+                                      : l.sentiment === "Negativo"
+                                        ? "destructive"
+                                        : "secondary"
+                                  }
+                                  className="text-[10px]"
+                                >
                                   {l.sentiment}
                                 </Badge>
                               )}
                               {l.best_hour != null && (
-                                <Badge variant="outline" className="text-[10px]"><Clock className="mr-0.5 h-2.5 w-2.5" />{l.best_hour}h</Badge>
+                                <Badge variant="outline" className="text-[10px]">
+                                  <Clock className="mr-0.5 h-2.5 w-2.5" />
+                                  {l.best_hour}h
+                                </Badge>
                               )}
                               {l.best_weekday != null && (
-                                <Badge variant="outline" className="text-[10px]"><TrendingUp className="mr-0.5 h-2.5 w-2.5" />{SDR_DAY_LABELS[l.best_weekday]}</Badge>
+                                <Badge variant="outline" className="text-[10px]">
+                                  <TrendingUp className="mr-0.5 h-2.5 w-2.5" />
+                                  {SDR_DAY_LABELS[l.best_weekday]}
+                                </Badge>
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{fmtRelative(l.last_interaction_at)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {fmtRelative(l.last_interaction_at)}
+                          </TableCell>
                           <TableCell onClick={(e) => e.stopPropagation()}>
                             <Switch
                               checked={l.autopilot_on}
-                              onCheckedChange={(v) => autoMut.mutate({ phone: l.phone, enabled: v })}
+                              onCheckedChange={(v) =>
+                                autoMut.mutate({ phone: l.phone, enabled: v })
+                              }
                             />
                           </TableCell>
                         </TableRow>
@@ -286,47 +419,102 @@ function SdrPage() {
 
           <div className="space-y-4">
             <Card>
-              <CardHeader><CardTitle className="text-base flex items-center gap-2"><Send className="h-4 w-4" /> Mensagem em massa</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Send className="h-4 w-4" /> Mensagem em massa
+                </CardTitle>
+              </CardHeader>
               <CardContent className="space-y-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Objetivo da abordagem (para IA)</Label>
-                  <Input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Ex.: reativar contatos que pararam de responder há 15 dias" className="h-8 text-xs" />
+                  <Input
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value)}
+                    placeholder="Ex.: reativar contatos que pararam de responder há 15 dias"
+                    className="h-8 text-xs"
+                  />
                 </div>
-                <Button size="sm" variant="outline" onClick={generateSuggestion} disabled={suggestBusy}>
-                  {suggestBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Sparkles className="mr-1 h-3 w-3" />}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={generateSuggestion}
+                  disabled={suggestBusy}
+                >
+                  {suggestBusy ? (
+                    <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="mr-1 h-3 w-3" />
+                  )}
                   Sugerir mensagem com IA
                 </Button>
                 <div className="space-y-1">
                   <Label className="text-xs">Mensagem (use {"{nome}"} para personalizar)</Label>
-                  <Textarea value={message} onChange={(e) => setMessage(e.target.value)} className="min-h-[140px] text-xs" />
+                  <Textarea
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    className="min-h-[140px] text-xs"
+                  />
                 </div>
                 <div className="rounded-md border bg-muted/40 p-2 text-[11px] text-muted-foreground">
-                  <p><strong>{selectedArr.length}</strong> contatos selecionados · limite {SDR_DEFAULTS.maxPerDay}/dia · janela {SDR_DEFAULTS.windowStartHour}h-{SDR_DEFAULTS.windowEndHour}h.</p>
-                  <p>Contatos que responderam nas últimas {SDR_DEFAULTS.skipIfRepliedHours}h ou receberam disparo em {SDR_DEFAULTS.skipIfBroadcastedDays}d são pulados automaticamente.</p>
+                  <p>
+                    <strong>{selectedArr.length}</strong> contatos selecionados · limite{" "}
+                    {SDR_DEFAULTS.maxPerDay}/dia · janela {SDR_DEFAULTS.windowStartHour}h-
+                    {SDR_DEFAULTS.windowEndHour}h.
+                  </p>
+                  <p>
+                    Contatos que responderam nas últimas {SDR_DEFAULTS.skipIfRepliedHours}h ou
+                    receberam disparo em {SDR_DEFAULTS.skipIfBroadcastedDays}d são pulados
+                    automaticamente.
+                  </p>
                 </div>
-                <Button className="w-full bg-[#25D366] hover:bg-[#1ebe57] text-white" onClick={enqueue} disabled={enqueueBusy || selectedArr.length === 0}>
-                  {enqueueBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}
+                <Button
+                  className="w-full bg-[#25D366] hover:bg-[#1ebe57] text-white"
+                  onClick={enqueue}
+                  disabled={enqueueBusy || selectedArr.length === 0}
+                >
+                  {enqueueBusy ? (
+                    <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                  ) : (
+                    <Send className="mr-1 h-3 w-3" />
+                  )}
                   Enfileirar disparo
                 </Button>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader><CardTitle className="text-base flex items-center gap-2"><Bot className="h-4 w-4" /> Integração HubSpot</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Bot className="h-4 w-4" /> Integração HubSpot
+                </CardTitle>
+              </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-1">
-                <p>Em breve: quando o lead responder positivamente, o SDR automático criará um <strong>negócio no HubSpot</strong> automaticamente com os dados coletados na conversa.</p>
+                <p>
+                  Em breve: quando o lead responder positivamente, o SDR automático criará um{" "}
+                  <strong>negócio no HubSpot</strong> automaticamente com os dados coletados na
+                  conversa.
+                </p>
                 <p>Aguardando conexão do conector HubSpot na próxima iteração.</p>
               </CardContent>
             </Card>
           </div>
         </div>
 
-        <Sheet open={!!drawer} onOpenChange={(o) => { if (!o) setDrawer(null); }}>
+        <Sheet
+          open={!!drawer}
+          onOpenChange={(o) => {
+            if (!o) setDrawer(null);
+          }}
+        >
           <SheetContent className="w-full sm:max-w-lg">
             <SheetHeader>
               <SheetTitle>Sinais do contato</SheetTitle>
             </SheetHeader>
-            {!detail && drawer && <div className="mt-4"><Skeleton className="h-40 w-full" /></div>}
+            {!detail && drawer && (
+              <div className="mt-4">
+                <Skeleton className="h-40 w-full" />
+              </div>
+            )}
             {detail && drawer && (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center gap-3">
@@ -347,15 +535,28 @@ function SdrPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-2 flex items-center gap-2 text-xs font-medium"><MessageCircle className="h-3.5 w-3.5" /> Histórico recente</div>
+                  <div className="mb-2 flex items-center gap-2 text-xs font-medium">
+                    <MessageCircle className="h-3.5 w-3.5" /> Histórico recente
+                  </div>
                   <div className="max-h-[55vh] space-y-2 overflow-auto rounded-md border bg-muted/20 p-2">
-                    {detail.messages.length === 0 && <p className="text-xs text-muted-foreground">Sem histórico.</p>}
+                    {detail.messages.length === 0 && (
+                      <p className="text-xs text-muted-foreground">Sem histórico.</p>
+                    )}
                     {detail.messages.map((m) => (
-                      <div key={m.id} className={`rounded-md p-2 text-xs ${m.direction === "out" ? "bg-emerald-500/10 ml-6" : "bg-card mr-6"}`}>
+                      <div
+                        key={m.id}
+                        className={`rounded-md p-2 text-xs ${m.direction === "out" ? "bg-emerald-500/10 ml-6" : "bg-card mr-6"}`}
+                      >
                         <div className="mb-0.5 text-[10px] font-semibold text-muted-foreground">
-                          {m.direction === "out" ? "SDR" : (m.sender_name ?? "Lead")} · {new Date(m.sent_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                          {m.direction === "out" ? "SDR" : (m.sender_name ?? "Lead")} ·{" "}
+                          {new Date(m.sent_at).toLocaleString("pt-BR", {
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })}
                         </div>
-                        <p className="whitespace-pre-line">{m.body ?? `(${m.message_type ?? "mídia"})`}</p>
+                        <p className="whitespace-pre-line">
+                          {m.body ?? `(${m.message_type ?? "mídia"})`}
+                        </p>
                       </div>
                     ))}
                   </div>
