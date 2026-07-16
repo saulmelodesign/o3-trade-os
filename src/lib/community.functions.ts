@@ -215,6 +215,27 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
     let updated = 0;
     let avatars = 0;
     let names_cleaned = 0;
+
+    // Fallback map: último sender_name original vindo do webhook (pushname),
+    // por telefone. Usado quando /contacts não retorna nada útil.
+    const senderNameMap = new Map<string, string>();
+    const phones = (parts ?? []).map((p) => String(p.phone).replace(/\D/g, "")).filter(Boolean);
+    if (phones.length > 0) {
+      const { data: recent } = await sb.from("whatsapp_messages")
+        .select("sender_phone, sender_name")
+        .in("sender_phone", phones)
+        .neq("message_type", "group-seed")
+        .not("sender_name", "is", null)
+        .order("sent_at", { ascending: false })
+        .limit(2000);
+      for (const r of recent ?? []) {
+        const ph = String(r.sender_phone ?? "").replace(/\D/g, "");
+        if (!ph || senderNameMap.has(ph)) continue;
+        const cleaned = stripTildePrefix((r.sender_name ?? "").trim());
+        if (cleaned && !looksLikePlaceholder(cleaned)) senderNameMap.set(ph, cleaned);
+      }
+    }
+
     for (const p of parts ?? []) {
       const phone = String(p.phone).replace(/\D/g, "");
       if (!phone) continue;
@@ -228,7 +249,12 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         const r = await getContactMetadata(phone);
         meta = r.data ?? {};
       } catch (e) { console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e); }
-      const originalName = resolveOriginalName(meta, metaNames.get(phone));
+      // Cascata: vname/pushname/notify/short → sender_name histórico → metadata do grupo.
+      const originalName =
+        resolveOriginalName(meta, null) ||
+        senderNameMap.get(phone) ||
+        metaNames.get(phone) ||
+        null;
 
       // Foto de perfil: busca quando ainda não temos OU quando refreshAvatars=true.
       let avatar_url: string | null = aliasAvatarMap.get(phone) ?? null;
@@ -249,8 +275,6 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       const hadTilde = currentRaw !== currentClean && currentRaw.length > 0;
 
       if (originalName) {
-        // Sobrescreve sempre que o valor atual é placeholder, tem "~" ou é
-        // diferente do pushname encontrado.
         if (looksLikePlaceholder(currentClean) || hadTilde || currentClean !== originalName) {
           await sb.from("whatsapp_group_participants")
             .update({ name: originalName } as never).eq("group_id", data.groupId).eq("phone", phone);
@@ -260,7 +284,6 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         await sb.from("whatsapp_contact_aliases")
           .upsert({ phone, alias: originalName, avatar_url } as never, { onConflict: "phone" });
       } else if (hadTilde) {
-        // Sem pushname mas o nome atual tem "~"; ao menos limpa o til localmente.
         const fallback = currentClean || `+${phone}`;
         await sb.from("whatsapp_group_participants")
           .update({ name: fallback } as never).eq("group_id", data.groupId).eq("phone", phone);
@@ -275,6 +298,88 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
     }
     return { updated, total: parts?.length ?? 0, avatars, names_cleaned };
   });
+
+// Sincroniza nomes de TODOS os telefones conhecidos (grupos + aliases) usando
+// sender_name histórico como fonte primária (é o pushname original que o
+// WhatsApp entrega no evento de mensagem, sempre sem "~" e sem depender da
+// agenda do dono da instância). Ideal para rodar uma vez a partir de Membros.
+export const syncAllMemberNames = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    onlyMissing: z.boolean().optional().default(true),
+  }).parse(d ?? {}))
+  .handler(async ({ data }): Promise<{ scanned: number; updated: number; names_cleaned: number }> => {
+    const sb = await admin();
+    const { getContactMetadata } = await import("./zapi.server");
+
+    // Todos os telefones únicos (participantes + aliases + senders).
+    const phones = new Set<string>();
+    const [{ data: parts }, { data: aliases }, { data: senders }] = await Promise.all([
+      sb.from("whatsapp_group_participants").select("phone, name"),
+      sb.from("whatsapp_contact_aliases").select("phone, alias"),
+      sb.from("whatsapp_messages").select("sender_phone").not("sender_phone", "is", null).limit(5000),
+    ]);
+    for (const p of parts ?? []) phones.add(String(p.phone).replace(/\D/g, ""));
+    for (const a of aliases ?? []) phones.add(String(a.phone).replace(/\D/g, ""));
+    for (const m of senders ?? []) phones.add(String(m.sender_phone ?? "").replace(/\D/g, ""));
+    phones.delete("");
+
+    // Map current alias by phone.
+    const aliasMap = new Map<string, string | null>();
+    for (const a of aliases ?? []) aliasMap.set(String(a.phone).replace(/\D/g, ""), a.alias ?? null);
+
+    // Recent sender_name per phone (last known pushname).
+    const senderNameMap = new Map<string, string>();
+    const { data: recent } = await sb.from("whatsapp_messages")
+      .select("sender_phone, sender_name")
+      .neq("message_type", "group-seed")
+      .not("sender_name", "is", null)
+      .order("sent_at", { ascending: false })
+      .limit(5000);
+    for (const r of recent ?? []) {
+      const ph = String(r.sender_phone ?? "").replace(/\D/g, "");
+      if (!ph || senderNameMap.has(ph)) continue;
+      const cleaned = stripTildePrefix((r.sender_name ?? "").trim());
+      if (cleaned && !looksLikePlaceholder(cleaned)) senderNameMap.set(ph, cleaned);
+    }
+
+    let updated = 0;
+    let names_cleaned = 0;
+    let scanned = 0;
+
+    for (const phone of phones) {
+      if (!phone) continue;
+      scanned++;
+      const current = aliasMap.get(phone) ?? null;
+      const currentClean = stripTildePrefix((current ?? "").trim());
+      const hadTilde = (current ?? "") !== currentClean && (current ?? "").length > 0;
+      const isMissing = !currentClean || looksLikePlaceholder(currentClean);
+
+      if (data.onlyMissing && !isMissing && !hadTilde) continue;
+
+      // 1) sender_name histórico
+      let best = senderNameMap.get(phone) ?? null;
+      // 2) /contacts/{phone} como reforço
+      if (!best) {
+        try {
+          const r = await getContactMetadata(phone);
+          best = resolveOriginalName(r.data ?? {}, null);
+        } catch { /* ignore */ }
+      }
+      if (!best) continue;
+      if (best !== currentClean) {
+        await sb.from("whatsapp_contact_aliases")
+          .upsert({ phone, alias: best } as never, { onConflict: "phone" });
+        // atualiza também nome em participantes de todos os grupos onde apareça
+        await sb.from("whatsapp_group_participants")
+          .update({ name: best } as never).eq("phone", phone);
+        updated++;
+        if (hadTilde) names_cleaned++;
+      }
+    }
+
+    return { scanned, updated, names_cleaned };
+  });
+
 
 // Backfill de histórico via Z-API REST (GET /chat-messages/{phone}).
 // Webhook só entrega eventos novos; este endpoint preenche o passado.
