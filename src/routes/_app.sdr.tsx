@@ -621,6 +621,74 @@ function SdrPage() {
             )}
           </SheetContent>
         </Sheet>
+
+        <Dialog open={leadOpen} onOpenChange={setLeadOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Cadastrar lead</DialogTitle>
+              <DialogDescription>
+                Adicione manualmente um contato para prospecção. Ele aparece na lista mesmo sem
+                histórico prévio no WhatsApp.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3">
+              <div className="grid gap-1">
+                <Label className="text-xs">Telefone (com DDI e DDD)</Label>
+                <Input
+                  value={leadPhone}
+                  onChange={(e) => setLeadPhone(e.target.value)}
+                  placeholder="Ex.: 5511998616880"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Nome</Label>
+                <Input
+                  value={leadName}
+                  onChange={(e) => setLeadName(e.target.value)}
+                  placeholder="Nome do lead"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Origem</Label>
+                <Input
+                  value={leadSource}
+                  onChange={(e) => setLeadSource(e.target.value)}
+                  placeholder="LinkedIn, indicação, evento…"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Tags (separadas por vírgula)</Label>
+                <Input
+                  value={leadTags}
+                  onChange={(e) => setLeadTags(e.target.value)}
+                  placeholder="fintech, quente, evento-x"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Notas</Label>
+                <Textarea
+                  value={leadNotes}
+                  onChange={(e) => setLeadNotes(e.target.value)}
+                  placeholder="Contexto do contato"
+                  className="min-h-[80px] text-xs"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setLeadOpen(false)}>
+                Cancelar
+              </Button>
+              <Button onClick={submitLead} disabled={leadBusy}>
+                {leadBusy ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                ) : (
+                  <UserPlus className="mr-1 h-3 w-3" />
+                )}
+                Salvar lead
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </>
   );
