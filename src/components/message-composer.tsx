@@ -17,10 +17,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 type SendArgs = { text: string; imageDataUrl: string | null };
+export type ComposerButton = { id: string; label: string };
 
 export function MessageComposer({
   placeholder = "Escrever mensagem…",
   onSend,
+  onSendButtons,
   onRequestSuggestions,
   suggestionsBusy = false,
   busy = false,
@@ -28,6 +30,8 @@ export function MessageComposer({
 }: {
   placeholder?: string;
   onSend: (args: SendArgs) => Promise<void> | void;
+  /** Optional: called when the user finalizes a CTA with interactive buttons from the IA dialog. */
+  onSendButtons?: (payload: { message: string; buttons: ComposerButton[] }) => Promise<void> | void;
   /** Optional: called when the user chooses "Sugestões automáticas" from the IA menu. */
   onRequestSuggestions?: () => Promise<void> | void;
   suggestionsBusy?: boolean;
@@ -199,6 +203,13 @@ export function MessageComposer({
         open={aiOpen}
         onOpenChange={setAiOpen}
         onAccept={(msg) => setText((prev) => (prev ? prev + "\n\n" + msg : msg))}
+        onAcceptButtons={
+          onSendButtons
+            ? (payload) => {
+                void onSendButtons(payload);
+              }
+            : undefined
+        }
       />
     </div>
   );

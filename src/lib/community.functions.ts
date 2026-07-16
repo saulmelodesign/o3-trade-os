@@ -389,20 +389,26 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
       .parse(d ?? {}),
   )
   .handler(
-    async ({ data }): Promise<{ scanned: number; updated: number; names_cleaned: number }> => {
+    async ({ data }): Promise<{
+      scanned: number;
+      updated: number;
+      names_cleaned: number;
+      by_source: Record<string, number>;
+    }> => {
       const sb = await admin();
-      const { getContactMetadata } = await import("./zapi.server");
+      const { getContactMetadata, getChatMetadata, getGroupMetadata } = await import("./zapi.server");
 
       // Todos os telefones únicos (participantes + aliases + senders).
       const phones = new Set<string>();
-      const [{ data: parts }, { data: aliases }, { data: senders }] = await Promise.all([
-        sb.from("whatsapp_group_participants").select("phone, name"),
+      const [{ data: parts }, { data: aliases }, { data: senders }, { data: groups }] = await Promise.all([
+        sb.from("whatsapp_group_participants").select("phone, group_id, name"),
         sb.from("whatsapp_contact_aliases").select("phone, alias"),
         sb
           .from("whatsapp_messages")
           .select("sender_phone")
           .not("sender_phone", "is", null)
           .limit(5000),
+        sb.from("whatsapp_groups").select("group_id"),
       ]);
       for (const p of parts ?? []) phones.add(String(p.phone).replace(/\D/g, ""));
       for (const a of aliases ?? []) phones.add(String(a.phone).replace(/\D/g, ""));
@@ -430,9 +436,51 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
         if (cleaned && !looksLikePlaceholder(cleaned)) senderNameMap.set(ph, cleaned);
       }
 
+      // Nomes via group-metadata (participants[].name) — cache por telefone.
+      const groupMetaNameMap = new Map<string, string>();
+      for (const g of groups ?? []) {
+        try {
+          const gm = await getGroupMetadata(String(g.group_id));
+          for (const p of gm.data?.participants ?? []) {
+            const ph = String(p.phone ?? "").replace(/\D/g, "");
+            if (!ph || groupMetaNameMap.has(ph)) continue;
+            const raw = p.name ?? p.short ?? "";
+            const cleaned = stripTildePrefix(raw);
+            if (cleaned && !looksLikePlaceholder(cleaned)) groupMetaNameMap.set(ph, cleaned);
+          }
+        } catch { /* ignore */ }
+      }
+
+      // Fallback: primeiro auto-apresentação em mensagens ("Meu nome é X", "Sou X").
+      const selfIntroMap = new Map<string, string>();
+      const { data: bodies } = await sb
+        .from("whatsapp_messages")
+        .select("sender_phone, body")
+        .eq("direction", "in")
+        .not("body", "is", null)
+        .order("sent_at", { ascending: true })
+        .limit(5000);
+      for (const b of bodies ?? []) {
+        const ph = String(b.sender_phone ?? "").replace(/\D/g, "");
+        if (!ph || selfIntroMap.has(ph)) continue;
+        const body = String(b.body ?? "").trim();
+        const m = body.match(/(?:meu nome é|sou o|sou a|me chamo|aqui é o?a?)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'\s]{1,40})/i);
+        if (m) {
+          const cleaned = stripTildePrefix(m[1].trim().split(/[\s,.!?]/).slice(0, 3).join(" "));
+          if (cleaned && !looksLikePlaceholder(cleaned)) selfIntroMap.set(ph, cleaned);
+        }
+      }
+
       let updated = 0;
       let names_cleaned = 0;
       let scanned = 0;
+      const bySource: Record<string, number> = {
+        contact_metadata: 0,
+        sender_name: 0,
+        chat_metadata: 0,
+        group_metadata: 0,
+        self_intro: 0,
+      };
 
       for (const phone of phones) {
         if (!phone) continue;
@@ -444,33 +492,60 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
 
         if (data.onlyMissing && !isMissing && !hadTilde) continue;
 
-        // 1) sender_name histórico
-        let best = senderNameMap.get(phone) ?? null;
-        // 2) /contacts/{phone} como reforço
+        // Ordem de fontes (mais confiável primeiro).
+        let best: string | null = null;
+        let source: keyof typeof bySource | null = null;
+
+        // 1) /contacts/{phone} — pushname/vname (nome original do WhatsApp).
+        try {
+          const r = await getContactMetadata(phone);
+          best = resolveOriginalName(r.data ?? {}, null);
+          if (best) source = "contact_metadata";
+        } catch { /* ignore */ }
+
+        // 2) sender_name histórico.
+        if (!best) {
+          const s = senderNameMap.get(phone);
+          if (s) { best = s; source = "sender_name"; }
+        }
+
+        // 3) /chats/{phone} — nome do chat 1:1.
         if (!best) {
           try {
-            const r = await getContactMetadata(phone);
-            best = resolveOriginalName(r.data ?? {}, null);
-          } catch {
-            /* ignore */
-          }
+            const c = await getChatMetadata(phone);
+            const raw = stripTildePrefix((c.data?.name ?? "").trim());
+            if (raw && !looksLikePlaceholder(raw)) { best = raw; source = "chat_metadata"; }
+          } catch { /* ignore */ }
         }
+
+        // 4) group-metadata participants[].
+        if (!best) {
+          const gm = groupMetaNameMap.get(phone);
+          if (gm) { best = gm; source = "group_metadata"; }
+        }
+
+        // 5) Auto-apresentação em mensagens.
+        if (!best) {
+          const si = selfIntroMap.get(phone);
+          if (si) { best = si; source = "self_intro"; }
+        }
+
         if (!best) continue;
         if (best !== currentClean) {
           await sb
             .from("whatsapp_contact_aliases")
             .upsert({ phone, alias: best } as never, { onConflict: "phone" });
-          // atualiza também nome em participantes de todos os grupos onde apareça
           await sb
             .from("whatsapp_group_participants")
             .update({ name: best } as never)
             .eq("phone", phone);
           updated++;
+          if (source) bySource[source]++;
           if (hadTilde) names_cleaned++;
         }
       }
 
-      return { scanned, updated, names_cleaned };
+      return { scanned, updated, names_cleaned, by_source: bySource };
     },
   );
 

@@ -54,7 +54,7 @@ import {
   postToGroup,
   type ContentSuggestion,
 } from "@/lib/group-ai.functions";
-import { sendWhatsappText, sendWhatsappImage } from "@/lib/whatsapp.functions";
+import { sendWhatsappText, sendWhatsappImage, sendWhatsappLink, sendWhatsappButtons } from "@/lib/whatsapp.functions";
 import { listAutopilot, setAutopilot } from "@/lib/sdr-actions.functions";
 import { MessageComposer } from "@/components/message-composer";
 
@@ -93,6 +93,8 @@ function GroupDetailPage() {
   const postFn = useServerFn(postToGroup);
   const sendDmFn = useServerFn(sendWhatsappText);
   const sendImgFn = useServerFn(sendWhatsappImage);
+  const sendLinkFn = useServerFn(sendWhatsappLink);
+  const sendButtonsFn = useServerFn(sendWhatsappButtons);
   const syncNamesFn = useServerFn(syncGroupMemberNames);
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
@@ -420,7 +422,11 @@ function GroupDetailPage() {
       if (r.ok) {
         toast.success("Enquete enviada");
         setPollOpen(false);
-      } else toast.error("Falha", { description: r.raw });
+      } else {
+        toast.error("Falha ao enviar enquete", {
+          description: r.errorMessage ?? r.raw.slice(0, 200) ?? `HTTP ${r.status}`,
+        });
+      }
     } finally {
       setPollBusy(null);
     }
@@ -604,6 +610,27 @@ function GroupDetailPage() {
                       compact
                       onRequestSuggestions={genPosts}
                       suggestionsBusy={postsBusy}
+                      onSendButtons={async ({ message, buttons }) => {
+                        setSendBusy(true);
+                        try {
+                          const r = await sendButtonsFn({
+                            data: { phone: groupId, message, buttons },
+                          });
+                          if (r.ok) toast.success("CTA com botões enviado");
+                          else toast.error("Falha", { description: r.body.slice(0, 140) });
+                          setTimeout(
+                            () =>
+                              qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }),
+                            1500,
+                          );
+                        } catch (e) {
+                          toast.error("Erro", {
+                            description: e instanceof Error ? e.message : String(e),
+                          });
+                        } finally {
+                          setSendBusy(false);
+                        }
+                      }}
                       onSend={async ({ text, imageDataUrl }) => {
                         setSendBusy(true);
                         try {
@@ -614,9 +641,35 @@ function GroupDetailPage() {
                             if (r.ok) toast.success("Imagem enviada");
                             else toast.error("Falha", { description: r.body.slice(0, 140) });
                           } else {
-                            const r = await sendDmFn({ data: { phone: groupId, message: text } });
-                            if (r.ok) toast.success("Mensagem enviada");
-                            else toast.error("Falha", { description: r.body.slice(0, 140) });
+                            // YouTube: envia com card de link (thumb) via /send-link
+                            const ytMatch = text.match(
+                              /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+                            );
+                            let sent = false;
+                            if (ytMatch) {
+                              const id = ytMatch[1];
+                              const linkUrl = `https://youtube.com/watch?v=${id}`;
+                              const r = await sendLinkFn({
+                                data: {
+                                  phone: groupId,
+                                  message: text,
+                                  linkUrl,
+                                  title: "YouTube",
+                                  description: text.slice(0, 120),
+                                  image: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
+                                  linkType: "LARGE",
+                                },
+                              });
+                              if (r.ok) {
+                                toast.success("Mensagem com prévia enviada");
+                                sent = true;
+                              }
+                            }
+                            if (!sent) {
+                              const r = await sendDmFn({ data: { phone: groupId, message: text } });
+                              if (r.ok) toast.success("Mensagem enviada");
+                              else toast.error("Falha", { description: r.body.slice(0, 140) });
+                            }
                           }
                           setTimeout(
                             () =>

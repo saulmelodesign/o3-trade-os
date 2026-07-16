@@ -77,8 +77,16 @@ export const postPollToGroup = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const z = await import("./zapi.server");
-    const res = await z.sendPoll(data.groupId, data.question, data.options);
-    return { ok: res.ok, status: res.status, raw: res.raw.slice(0, 200) };
+    // Group ids on Z-API vem em formatos variados (xxxxx-yyyy, xxxxx@g.us).
+    // O endpoint /send-poll aceita o id sem sufixo "@g.us"; strip para segurança.
+    const gid = data.groupId.replace(/@g\.us$/i, "").trim();
+    const res = await z.sendPoll(gid, data.question, data.options);
+    let errorMessage: string | null = null;
+    try {
+      const j = JSON.parse(res.raw) as { error?: string; message?: string };
+      errorMessage = j?.error ?? j?.message ?? null;
+    } catch { /* keep null */ }
+    return { ok: res.ok, status: res.status, raw: res.raw, errorMessage };
   });
 
 // AI-generated poll suggestion for a group.

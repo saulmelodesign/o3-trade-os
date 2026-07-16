@@ -131,7 +131,25 @@ export async function sendPix(
   return zapiPOST("/send-pix", { phone, ...pix });
 }
 export async function sendPoll(phone: string, name: string, options: string[]) {
-  return zapiPOST("/send-poll", { phone, name, options });
+  // Tenta o payload documentado; se a instância rejeitar (4xx/5xx), tenta com
+  // "poll: { name, options }", formato aceito por builds mais recentes.
+  const first = await zapiPOST("/send-poll", { phone, name, options });
+  if (first.ok) return first;
+  const second = await zapiPOST("/send-poll", { phone, poll: { name, options } });
+  if (second.ok) return second;
+  return first;
+}
+
+export type ZLinkPayload = {
+  message: string;
+  linkUrl: string;
+  title?: string;
+  description?: string;
+  image?: string;
+  linkType?: "LARGE" | "SMALL";
+};
+export async function sendLink(phone: string, payload: ZLinkPayload) {
+  return zapiPOST("/send-link", { phone, ...payload });
 }
 export async function markAsRead(phone: string, messageId: string) {
   return zapiPOST("/read-message", { phone, messageId });

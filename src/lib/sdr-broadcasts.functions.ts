@@ -5,6 +5,7 @@
 // intervalo aleatório e janela horária para preservar a linha (não parecer spam).
 
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { looksLikePlaceholder, stripTildePrefix } from "./community-name";
 
@@ -24,11 +25,15 @@ export type SdrLead = {
   best_hour: number | null; // 0-23
   best_weekday: number | null; // 0=Dom
   autopilot_on: boolean;
+  origin: "conversation" | "manual";
+  source: string | null;
+  tags: string[];
 };
 
 const DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export const listSdrLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z
       .object({
@@ -41,9 +46,28 @@ export const listSdrLeads = createServerFn({ method: "POST" })
       })
       .parse(d ?? {}),
   )
-  .handler(async ({ data }): Promise<SdrLead[]> => {
+  .handler(async ({ data, context }): Promise<SdrLead[]> => {
     const sb = await admin();
     const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+    // Manual leads cadastrados pelo usuário atual — merge no universo.
+    const { data: manualLeads } = await sb
+      .from("sdr_leads")
+      .select("phone, name, source, tags")
+      .eq("created_by", context.userId);
+    const manualMap = new Map<
+      string,
+      { name: string | null; source: string | null; tags: string[] }
+    >();
+    for (const m of manualLeads ?? []) {
+      const ph = String(m.phone ?? "").replace(/\D/g, "");
+      if (!ph) continue;
+      manualMap.set(ph, {
+        name: (m.name as string | null) ?? null,
+        source: (m.source as string | null) ?? null,
+        tags: ((m.tags as string[] | null) ?? []) as string[],
+      });
+    }
 
     const [{ data: aliases }, { data: parts }, { data: groups }, { data: msgs }, { data: autos }] =
       await Promise.all([
@@ -119,11 +143,12 @@ export const listSdrLeads = createServerFn({ method: "POST" })
     const minLastMs = data.minDaysSinceLast * 86_400_000;
 
     const results: SdrLead[] = [];
-    // Universo = todos os telefones em aliases + participantes + senders.
+    // Universo = todos os telefones em aliases + participantes + senders + manual leads.
     const universe = new Set<string>();
     for (const a of aliases ?? []) universe.add(String(a.phone).replace(/\D/g, ""));
     for (const p of parts ?? []) universe.add(String(p.phone ?? "").replace(/\D/g, ""));
     for (const ph of agg.keys()) universe.add(ph);
+    for (const ph of manualMap.keys()) universe.add(ph);
     universe.delete("");
 
     const s = (data.search ?? "").trim().toLowerCase();
@@ -131,15 +156,18 @@ export const listSdrLeads = createServerFn({ method: "POST" })
     for (const phone of universe) {
       const a = agg.get(phone);
       const alias = aliasMap.get(phone);
-      const rawName = stripTildePrefix(alias?.alias ?? "");
+      const manual = manualMap.get(phone) ?? null;
+      const rawName = stripTildePrefix(manual?.name ?? alias?.alias ?? "");
       const displayName = rawName && !looksLikePlaceholder(rawName) ? rawName : `+${phone}`;
       if (s && !displayName.toLowerCase().includes(s) && !phone.includes(s)) continue;
 
+      const isManual = !!manual;
       const count = a?.count ?? 0;
-      if (count < data.minMessages) continue;
+      // Manual leads sempre entram na listagem (não têm histórico ainda).
+      if (!isManual && count < data.minMessages) continue;
 
       const last = a?.last ?? null;
-      if (last && nowMs - new Date(last).getTime() < minLastMs) continue;
+      if (!isManual && last && nowMs - new Date(last).getTime() < minLastMs) continue;
 
       let sentiment: SdrLead["sentiment"] = null;
       if (a) {
@@ -170,6 +198,9 @@ export const listSdrLeads = createServerFn({ method: "POST" })
         best_hour: bestHour,
         best_weekday: bestDay,
         autopilot_on: autoOn.has(phone),
+        origin: isManual ? "manual" : "conversation",
+        source: manual?.source ?? null,
+        tags: manual?.tags ?? [],
       });
     }
 
@@ -431,3 +462,53 @@ export const getSdrStats = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 export const SDR_DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+// Cadastrar lead manualmente para prospecção (não depende de conversa anterior).
+export const createSdrLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        phone: z.string().min(8),
+        name: z.string().min(1).max(120).optional(),
+        source: z.string().max(80).optional(),
+        notes: z.string().max(2000).optional(),
+        tags: z.array(z.string().min(1).max(40)).max(20).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const sb = await admin();
+    const phone = data.phone.replace(/\D/g, "");
+    if (phone.length < 8) throw new Error("Telefone inválido");
+
+    const { data: row, error } = await sb
+      .from("sdr_leads")
+      .upsert(
+        {
+          phone,
+          name: data.name ?? null,
+          source: data.source ?? null,
+          notes: data.notes ?? null,
+          tags: data.tags ?? [],
+          created_by: context.userId,
+        } as never,
+        { onConflict: "created_by,phone" },
+      )
+      .select("id, phone, name, source, notes, tags, created_at")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+
+    // Cria alias inicial para que o nome apareça em listagens e no personalizador.
+    if (data.name) {
+      const cleaned = stripTildePrefix(data.name.trim());
+      if (cleaned && !looksLikePlaceholder(cleaned)) {
+        await sb
+          .from("whatsapp_contact_aliases")
+          .upsert({ phone, alias: cleaned } as never, { onConflict: "phone" });
+      }
+    }
+
+    return { ok: true as const, lead: row };
+  });
+

@@ -38,14 +38,24 @@ import {
   Clock,
   TrendingUp,
   MessageCircle,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   listSdrLeads,
   getSdrLeadDetail,
   suggestSdrMessage,
   enqueueSdrBroadcast,
   getSdrStats,
+  createSdrLead,
   SDR_DAY_LABELS,
   SDR_DEFAULTS,
 } from "@/lib/sdr-broadcasts.functions";
@@ -93,6 +103,47 @@ function SdrPage() {
   const enqueueFn = useServerFn(enqueueSdrBroadcast);
   const statsFn = useServerFn(getSdrStats);
   const setAutoFn = useServerFn(setAutopilot);
+  const createLeadFn = useServerFn(createSdrLead);
+
+  const [leadOpen, setLeadOpen] = useState(false);
+  const [leadPhone, setLeadPhone] = useState("");
+  const [leadName, setLeadName] = useState("");
+  const [leadSource, setLeadSource] = useState("");
+  const [leadNotes, setLeadNotes] = useState("");
+  const [leadTags, setLeadTags] = useState("");
+  const [leadBusy, setLeadBusy] = useState(false);
+
+  async function submitLead() {
+    const phone = leadPhone.replace(/\D/g, "");
+    if (phone.length < 8) return toast.error("Telefone inválido");
+    setLeadBusy(true);
+    try {
+      await createLeadFn({
+        data: {
+          phone,
+          name: leadName.trim() || undefined,
+          source: leadSource.trim() || undefined,
+          notes: leadNotes.trim() || undefined,
+          tags: leadTags
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean),
+        },
+      });
+      toast.success("Lead cadastrado");
+      setLeadOpen(false);
+      setLeadPhone("");
+      setLeadName("");
+      setLeadSource("");
+      setLeadNotes("");
+      setLeadTags("");
+      qc.invalidateQueries({ queryKey: ["sdr-leads"] });
+    } catch (e) {
+      toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setLeadBusy(false);
+    }
+  }
 
   const [search, setSearch] = useState("");
   const [sentiment, setSentiment] = useState<"any" | "Positivo" | "Neutro" | "Negativo">("any");
@@ -246,7 +297,12 @@ function SdrPage() {
         <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
           <Card>
             <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <CardTitle className="text-base">Leads</CardTitle>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base">Leads</CardTitle>
+                <Button size="sm" variant="outline" onClick={() => setLeadOpen(true)}>
+                  <UserPlus className="mr-1 h-3 w-3" /> Cadastrar lead
+                </Button>
+              </div>
               <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
                 <div className="relative md:w-64">
                   <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -565,6 +621,74 @@ function SdrPage() {
             )}
           </SheetContent>
         </Sheet>
+
+        <Dialog open={leadOpen} onOpenChange={setLeadOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Cadastrar lead</DialogTitle>
+              <DialogDescription>
+                Adicione manualmente um contato para prospecção. Ele aparece na lista mesmo sem
+                histórico prévio no WhatsApp.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3">
+              <div className="grid gap-1">
+                <Label className="text-xs">Telefone (com DDI e DDD)</Label>
+                <Input
+                  value={leadPhone}
+                  onChange={(e) => setLeadPhone(e.target.value)}
+                  placeholder="Ex.: 5511998616880"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Nome</Label>
+                <Input
+                  value={leadName}
+                  onChange={(e) => setLeadName(e.target.value)}
+                  placeholder="Nome do lead"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Origem</Label>
+                <Input
+                  value={leadSource}
+                  onChange={(e) => setLeadSource(e.target.value)}
+                  placeholder="LinkedIn, indicação, evento…"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Tags (separadas por vírgula)</Label>
+                <Input
+                  value={leadTags}
+                  onChange={(e) => setLeadTags(e.target.value)}
+                  placeholder="fintech, quente, evento-x"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label className="text-xs">Notas</Label>
+                <Textarea
+                  value={leadNotes}
+                  onChange={(e) => setLeadNotes(e.target.value)}
+                  placeholder="Contexto do contato"
+                  className="min-h-[80px] text-xs"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setLeadOpen(false)}>
+                Cancelar
+              </Button>
+              <Button onClick={submitLead} disabled={leadBusy}>
+                {leadBusy ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                ) : (
+                  <UserPlus className="mr-1 h-3 w-3" />
+                )}
+                Salvar lead
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </>
   );
