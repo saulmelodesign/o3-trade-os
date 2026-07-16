@@ -13,16 +13,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Search, Tag, X, Plus, MessageSquare, Contact } from "lucide-react";
+import { Search, Tag, X, Plus, MessageSquare, Contact, Cake, RefreshCw, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { listMembers, listAllTags, updateMemberTags } from "@/lib/gcom.functions";
+import { listMembers, listAllTags, updateMemberTags, updateMemberBirthday } from "@/lib/gcom.functions";
+import { syncAllMemberNames } from "@/lib/community.functions";
 import { useRole } from "@/hooks/use-role";
 
 export const Route = createFileRoute("/_app/membros")({
   head: () => ({
     meta: [
       { title: "Membros — Comunidade" },
-      { name: "description", content: "Lista de membros da comunidade com tags, filtros e status." },
+      { name: "description", content: "Todos os contatos: comunidade + participantes de grupos, com tags, aniversários e status." },
     ],
   }),
   component: MembrosPage,
@@ -51,10 +52,13 @@ function MembrosPage() {
   const listFn = useServerFn(listMembers);
   const tagsFn = useServerFn(listAllTags);
   const updateFn = useServerFn(updateMemberTags);
+  const updateBdayFn = useServerFn(updateMemberBirthday);
+  const syncAllFn = useServerFn(syncAllMemberNames);
 
   const [search, setSearch] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [activeOnly, setActiveOnly] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
 
   const membersQ = useQuery({
     queryKey: ["members", search, selectedTags, activeOnly],
@@ -73,9 +77,32 @@ function MembrosPage() {
     onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
   });
 
+  const bdayMut = useMutation({
+    mutationFn: (input: { phone: string; birthday: string | null }) => updateBdayFn({ data: input }),
+    onSuccess: () => {
+      toast.success("Aniversário salvo");
+      qc.invalidateQueries({ queryKey: ["members"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar aniversário"),
+  });
+
+  async function syncAll() {
+    setSyncBusy(true);
+    try {
+      const r = await syncAllFn({ data: { onlyMissing: true } });
+      toast.success(`${r.updated} nomes atualizados de ${r.scanned} contatos · ${r.names_cleaned} limpezas`);
+      qc.invalidateQueries({ queryKey: ["members"] });
+    } catch (e) {
+      toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setSyncBusy(false);
+    }
+  }
+
   const members = membersQ.data ?? [];
   const total = members.length;
   const activeCount = members.filter((m) => m.active).length;
+  const withBday = members.filter((m) => m.birthday).length;
 
   function toggleTagFilter(t: string) {
     setSelectedTags((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
@@ -83,9 +110,9 @@ function MembrosPage() {
 
   return (
     <>
-      <AppHeader title="Membros" subtitle="Base ativa da comunidade — tags, filtros e status" />
+      <AppHeader title="Membros" subtitle="Todos os contatos — comunidade + participantes de grupos" />
       <main className="flex-1 space-y-4 p-4 md:p-6">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Total exibido</CardTitle></CardHeader>
             <CardContent className="text-2xl font-semibold">{total}</CardContent>
@@ -93,6 +120,10 @@ function MembrosPage() {
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Ativos (30d)</CardTitle></CardHeader>
             <CardContent className="text-2xl font-semibold text-emerald-600">{activeCount}</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Com aniversário</CardTitle></CardHeader>
+            <CardContent className="text-2xl font-semibold">{withBday}</CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Tags disponíveis</CardTitle></CardHeader>
@@ -120,6 +151,10 @@ function MembrosPage() {
                 <Switch id="active-only" checked={activeOnly} onCheckedChange={setActiveOnly} />
                 <Label htmlFor="active-only" className="text-xs">Somente ativos</Label>
               </div>
+              <Button size="sm" variant="outline" onClick={syncAll} disabled={syncBusy}>
+                {syncBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />}
+                Sincronizar nomes
+              </Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -149,6 +184,8 @@ function MembrosPage() {
                   <TableRow>
                     <TableHead>Membro</TableHead>
                     <TableHead>Telefone</TableHead>
+                    <TableHead>Grupos</TableHead>
+                    <TableHead>Aniversário</TableHead>
                     <TableHead>Tags</TableHead>
                     <TableHead>Última interação</TableHead>
                     <TableHead>Status</TableHead>
@@ -159,28 +196,58 @@ function MembrosPage() {
                   {membersQ.isLoading ? (
                     Array.from({ length: 6 }).map((_, i) => (
                       <TableRow key={i}>
-                        <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
+                        <TableCell colSpan={8}><Skeleton className="h-8 w-full" /></TableCell>
                       </TableRow>
                     ))
                   ) : members.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
                         Nenhum membro encontrado.
                       </TableCell>
                     </TableRow>
                   ) : (
                     members.map((m) => (
-                      <TableRow key={m.id}>
+                      <TableRow key={m.phone}>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <Avatar className="h-7 w-7">
                               {m.profile_picture_url && <AvatarImage src={m.profile_picture_url} alt={m.name ?? ""} />}
                               <AvatarFallback className="text-[10px]">{initials(m.name || "?")}</AvatarFallback>
                             </Avatar>
-                            <span className="font-medium">{m.name}</span>
+                            <div className="min-w-0">
+                              <div className="truncate font-medium">{m.name}</div>
+                              {m.source === "participant" && (
+                                <div className="text-[10px] text-muted-foreground">participante de grupo</div>
+                              )}
+                            </div>
                           </div>
                         </TableCell>
-                        <TableCell className="tabular-nums text-sm text-muted-foreground">{m.phone || "—"}</TableCell>
+                        <TableCell className="tabular-nums text-sm text-muted-foreground">+{m.phone}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1 max-w-[220px]">
+                            {m.groups.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+                            {m.groups.slice(0, 3).map((g) => (
+                              <Badge key={g} variant="outline" className="text-[10px]">{g}</Badge>
+                            ))}
+                            {m.groups.length > 3 && (
+                              <Badge variant="outline" className="text-[10px]">+{m.groups.length - 3}</Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Cake className="h-3 w-3 text-muted-foreground" />
+                            <Input
+                              type="date"
+                              defaultValue={m.birthday ?? ""}
+                              onBlur={(e) => {
+                                const v = e.target.value || null;
+                                if (v !== (m.birthday ?? null)) bdayMut.mutate({ phone: m.phone, birthday: v });
+                              }}
+                              className="h-7 w-[140px] text-xs"
+                            />
+                          </div>
+                        </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
                             {m.tags.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
@@ -199,7 +266,7 @@ function MembrosPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            {canEditTags && (
+                            {canEditTags && m.source === "gcom" && (
                               <TagsEditor
                                 memberId={m.id}
                                 currentTags={m.tags}
@@ -208,7 +275,7 @@ function MembrosPage() {
                               />
                             )}
                             <Button asChild size="sm" variant="ghost">
-                              <Link to="/grupos" title="Ver conversas (em breve, 1:1)">
+                              <Link to="/grupos" title="Ver conversas">
                                 <MessageSquare className="h-3.5 w-3.5" />
                               </Link>
                             </Button>
