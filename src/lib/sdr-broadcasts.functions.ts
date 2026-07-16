@@ -462,3 +462,53 @@ export const getSdrStats = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 export const SDR_DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+// Cadastrar lead manualmente para prospecção (não depende de conversa anterior).
+export const createSdrLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        phone: z.string().min(8),
+        name: z.string().min(1).max(120).optional(),
+        source: z.string().max(80).optional(),
+        notes: z.string().max(2000).optional(),
+        tags: z.array(z.string().min(1).max(40)).max(20).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const sb = await admin();
+    const phone = data.phone.replace(/\D/g, "");
+    if (phone.length < 8) throw new Error("Telefone inválido");
+
+    const { data: row, error } = await sb
+      .from("sdr_leads")
+      .upsert(
+        {
+          phone,
+          name: data.name ?? null,
+          source: data.source ?? null,
+          notes: data.notes ?? null,
+          tags: data.tags ?? [],
+          created_by: context.userId,
+        } as never,
+        { onConflict: "created_by,phone" },
+      )
+      .select("id, phone, name, source, notes, tags, created_at")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+
+    // Cria alias inicial para que o nome apareça em listagens e no personalizador.
+    if (data.name) {
+      const cleaned = stripTildePrefix(data.name.trim());
+      if (cleaned && !looksLikePlaceholder(cleaned)) {
+        await sb
+          .from("whatsapp_contact_aliases")
+          .upsert({ phone, alias: cleaned } as never, { onConflict: "phone" });
+      }
+    }
+
+    return { ok: true as const, lead: row };
+  });
+
