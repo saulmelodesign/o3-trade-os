@@ -789,6 +789,42 @@ export type Database = {
         }
         Relationships: []
       }
+      sdr_leads: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string | null
+          notes: string | null
+          phone: string
+          source: string | null
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string | null
+          notes?: string | null
+          phone: string
+          source?: string | null
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string | null
+          notes?: string | null
+          phone?: string
+          source?: string | null
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       seasonal_dates: {
         Row: {
           category: string | null
