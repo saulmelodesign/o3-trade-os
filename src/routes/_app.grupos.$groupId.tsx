@@ -610,6 +610,27 @@ function GroupDetailPage() {
                       compact
                       onRequestSuggestions={genPosts}
                       suggestionsBusy={postsBusy}
+                      onSendButtons={async ({ message, buttons }) => {
+                        setSendBusy(true);
+                        try {
+                          const r = await sendButtonsFn({
+                            data: { phone: groupId, message, buttons },
+                          });
+                          if (r.ok) toast.success("CTA com botões enviado");
+                          else toast.error("Falha", { description: r.body.slice(0, 140) });
+                          setTimeout(
+                            () =>
+                              qc.invalidateQueries({ queryKey: ["wa", "group-messages", groupId] }),
+                            1500,
+                          );
+                        } catch (e) {
+                          toast.error("Erro", {
+                            description: e instanceof Error ? e.message : String(e),
+                          });
+                        } finally {
+                          setSendBusy(false);
+                        }
+                      }}
                       onSend={async ({ text, imageDataUrl }) => {
                         setSendBusy(true);
                         try {
