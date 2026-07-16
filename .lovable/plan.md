@@ -1,76 +1,68 @@
-# Plano
+# Plano de correções e melhorias
 
-## 1. Composer do grupo (aba Histórico & IA)
+## 1. YouTube: thumbnail na mensagem enviada
+**Arquivos:** `src/lib/zapi.server.ts`, `src/lib/whatsapp.functions.ts`, `src/routes/_app.grupos.$groupId.tsx`
 
-**Arquivo:** `src/components/message-composer.tsx` e `src/routes/_app.grupos.$groupId.tsx`
+Hoje o composer só chama `sendWhatsappText`, então o WhatsApp gera (ou não) a prévia sozinho — em grupos essa prévia raramente aparece.
 
-- Unificar em um único botão "IA" (dropdown/menu) no lado esquerdo do composer, agrupando:
-  - **Criar a partir de uma ideia** (fluxo atual `genIdea`)
-  - **Sugestões automáticas** (fluxo atual `genPosts` — 3 posts sugeridos)
-  - Manter também: anexar imagem
-- Remover botões separados "Criar com IA" / "Sugestões" que hoje ficam duplicados no card lateral e no composer.
-- Aumentar em 50% a altura da textarea "escrever para o grupo" (de `min-h-[80px]` → `min-h-[120px]`; versão compact `60→90`).
+- Adicionar helper `sendLink(phone, { message, linkUrl, title, description, image, linkType })` mapeando para o endpoint Z-API `/send-link` (envia texto + card de link com thumb).
+- Nova server-fn `sendWhatsappLink` em `whatsapp.functions.ts`.
+- No composer do grupo (`onSend` de `_app.grupos.$groupId.tsx`): detectar link do YouTube com o mesmo regex já usado em `youtube-preview.tsx`. Se houver e não houver imagem anexada, chamar `sendWhatsappLink` com `image = https://img.youtube.com/vi/{id}/hqdefault.jpg`, `title = "YouTube"`, `linkUrl = https://youtube.com/watch?v={id}`, `message = text`. Se `sendLink` falhar (não suportado pela instância), fallback para `sendText`.
 
-## 2. Aniversários unificados em Membros
+## 2. Enquete: "Enviar" não posta no grupo
+**Arquivos:** `src/lib/group-ai.functions.ts`, `src/routes/_app.grupos.$groupId.tsx`
 
-**Arquivos:** `src/lib/gcom.functions.ts`, `src/routes/_app.membros.tsx`, `src/routes/_app.grupos.$groupId.tsx`, `src/lib/community.functions.ts`
+`postPollToGroup` hoje passa `groupId` direto para `sendPoll` sem normalização e devolve `raw` truncado; se a Z-API rejeita, o usuário só vê um toast "Falha" sem detalhes.
 
-- Expor `birthday` no retorno de `listMembers` (join com `community_member_profile`).
-- Adicionar coluna "Aniversário" na tabela de Membros com editor inline (mesmo Popover pattern de Tags → input `type="date"` + botão salvar). Nova server fn `updateMemberBirthday({ phone, birthday })` gravando em `community_member_profile` (upsert).
-- Dentro do grupo (`/grupos/$groupId`): o campo aniversário passa a ser **somente leitura**, exibindo o valor vindo de `community_member_profile` (fonte única). Botão "Editar" leva para `/membros?search={phone}`. A geração da mensagem de parabéns e o envio DM permanecem no grupo.
+- Em `sendPoll` (`zapi.server.ts`): payload correto Z-API é `{ phone, poll: { name, options } }` em alguns builds — atualizar para o payload documentado (`phone`, `name`, `options`) mas também aceitar `pollMessage` como fallback quando `status !== 2xx` (dois formatos conhecidos).
+- Em `postPollToGroup`: normalizar `groupId` (aceitar tanto `xxxxx-yyyy` quanto `xxxxx@g.us`), retornar `status`, `raw` completo e `errorMessage` extraído do JSON quando presente.
+- No dialog de enquete: mostrar toast com o erro extraído (`r.errorMessage ?? r.raw`) para diagnóstico. Se `status === 200` mas `ok === false`, tratar como sucesso silencioso e invalidar o feed.
 
-## 3. Listar TODOS os membros de todos os grupos
+## 3. Participantes sem nome
+**Arquivos:** `src/lib/community.functions.ts`, `src/lib/whatsapp-normalize.server.ts`, `src/lib/gcom.functions.ts`
 
-**Arquivo:** `src/lib/gcom.functions.ts` (função `listMembers`)
+Alguns membros ficam com fallback `+55…` porque nenhuma das fontes já lidas retornou nome.
 
-- Hoje `listMembers` lê `gcom_members`. Vamos expandir para incluir também linhas de `whatsapp_group_participants` (deduplicando por telefone), enriquecendo nome/foto via `whatsapp_contact_aliases` e resolvendo com `resolveDisplayName` (mesma lógica anti-tilde já usada nos grupos).
-- Campos adicionais expostos: `groups: string[]` (nomes dos grupos onde aparece) — mostrado como badges na tabela.
+Adicionar mais fontes ao `syncAllMemberNames` na ordem:
+1. `getContactMetadata(phone)` → `pushname / notify / vname / short` (nova rota).
+2. `senderName` mais recente em `whatsapp_messages` (já existe).
+3. `getChatMetadata(phone)` → `name` (aliás por chat 1:1).
+4. `getGroupMetadata(groupId).participants[]` → `name / short` (já existe).
+5. Novo fallback: primeiro `body` de mensagem do próprio contato em `whatsapp_messages` quando começa por `"Meu nome é …"` / `"Sou …"` (regex simples, opcional/soft).
 
-## 4. Sincronização de nomes — alternativa robusta
+Todas passam por `stripTildePrefix` + `looksLikePlaceholder` antes de persistir em `whatsapp_contact_aliases`. Log de contagem por fonte no retorno para diagnóstico na UI de Membros.
 
-**Arquivos:** `src/lib/community.functions.ts` (`syncGroupMemberNames`), `src/lib/zapi.server.ts`
+## 4. SDR: cadastrar leads
+**Arquivos:** migração nova, `src/lib/sdr-broadcasts.functions.ts`, `src/routes/_app.sdr.tsx`
 
-Atual: `/contacts/{phone}` + fallback pushname. Alguns nomes ainda não são obtidos. Alternativas a somar (cascata):
+Hoje `listSdrLeads` só devolve quem já apareceu em `whatsapp_messages`. Para prospecção externa é preciso poder cadastrar.
 
-1. **`/chat-metadata/{phone}`** e **`/profile/{phone}`** da Z-API (retornam `pushname` mesmo quando o `/contacts` não tem o contato salvo).
-2. Recuperar `senderName` das últimas mensagens desse telefone em `whatsapp_messages` (é o pushname que o WhatsApp entrega no evento de mensagem — sempre original, nunca da agenda).
-3. Se ainda vazio, tentar `/group-metadata/{groupId}` (já usado) mas priorizar o participante `.notify` / `.pushname` (Z-API retorna ambos em versões novas).
-4. Novo botão na página de Membros: "Sincronizar todos" — roda o passo (2) em lote para todos os telefones sem nome ou com nome placeholder.
+- Migração: tabela `public.sdr_leads` (`id uuid pk`, `phone text unique`, `name text`, `source text`, `notes text`, `tags text[]`, `created_by uuid`, `created_at timestamptz`). GRANT + RLS por `auth.uid()`.
+- Nova server-fn `createSdrLead({ phone, name, source?, notes?, tags? })` — normaliza telefone, insere/upsert em `sdr_leads`, cria alias em `whatsapp_contact_aliases` se ainda não existir e retorna a linha.
+- `listSdrLeads`: fazer UNION entre leads originados de conversa e `sdr_leads` (marcar `origin: "conversation" | "manual"`), respeitando os filtros.
+- UI: botão "Cadastrar lead" no header da tabela abre `Dialog` com campos telefone, nome, origem, notas, tags; ao salvar, refetch da lista.
 
-Todas as fontes passam por `stripTildePrefix` + `looksLikePlaceholder` antes de gravar.
+## 5. Chamada para ação → botão interativo
+**Arquivos:** `src/components/create-with-ai-dialog.tsx`, `src/routes/_app.grupos.$groupId.tsx`, `src/lib/gcom.functions.ts`
 
-## 5. Nova seção: SDR — Disparos em massa
+Hoje o tipo "cta" gera só texto. Precisa gerar mensagem + 1-3 botões e enviar via Z-API `/send-button-list` (já implementado em `sendWhatsappButtons`).
 
-**Nova rota:** `src/routes/_app.sdr.tsx` (item novo no sidebar "SDR / Disparos")
-**Novas server fns:** `src/lib/sdr-broadcasts.functions.ts`
-**Schema:** aproveitar `whatsapp_broadcasts` (já existe) + nova tabela `sdr_leads` (opcional; usa `whatsapp_messages` + `whatsapp_contact_aliases` para a lista de contatos).
-
-Fluxo/telas:
-
-- **Seleção de destinatários:** filtros por tag, grupo, sentimento (`whatsapp_messages.sentiment`), horário mais ativo do contato, dias da semana ativos, última interação. Preview de contagem.
-- **Painel de sinais por contato** (drawer ao clicar): histórico de conversa (`whatsapp_messages`), sentimento predominante, horário/dia mais ativos (agregado das mensagens), piloto automático on/off (linka `whatsapp_autopilot`).
-- **Compositor com IA:** botão "Sugerir mensagem" que chama `generateCached` usando o playbook ativo + sinais do lead.
-- **Anti-spam / preservação da linha:**
-  - Rate limit: máx N mensagens por hora (config em `workspace_settings`, default 30).
-  - Delay aleatório entre envios (8–25s).
-  - Janela horária permitida (default 09h–19h horário Brasil, configurável).
-  - Skip automático de contatos que responderam nas últimas 24h ou que já receberam broadcast nos últimos 7 dias.
-  - Personalização obrigatória: mensagem deve conter `{nome}` (validação no submit) para não parecer template.
-  - Máx 2 broadcasts pendentes por dia por instância.
-- **Execução:** enfileira em `whatsapp_broadcasts` (status `queued`) e o cron existente `api/public/hooks/run-broadcasts` faz o disparo respeitando os limites acima. O piloto automático continua respondendo às respostas.
-- **Ganchos HubSpot (preparação, sem implementar agora):** deixar campos `crm_deal_id nullable`, `crm_status text` em `whatsapp_broadcasts` (via migração) e um TODO no fluxo pós-resposta para criar o negócio via connector HubSpot.
-
-## Ordem de implementação
-
-1. Migração: coluna `crm_deal_id`, `crm_status` em `whatsapp_broadcasts` + verificar grants.
-2. Composer unificado (rápido).
-3. `listMembers` estendido + coluna aniversário.
-4. Sync de nomes com fallbacks adicionais + botão global em Membros.
-5. Rota SDR completa (server fns + UI + anti-spam).
+- Em `generateCommunityMessage` (`gcom.functions.ts`): quando `tipo === "cta"`, alterar o prompt para responder JSON `{ "message": "...", "buttons": [{"label":"...","id":"..."}] }` (1-3 botões, labels ≤ 20 chars). Guardar a versão estruturada e devolver junto com `text` (representação textual usada como fallback e para exibir no dialog).
+- `CreateWithAIDialog`: quando `tipo === "cta"` e a resposta traz `buttons`, mostrar preview editável do texto + lista de botões (label + id) com add/remove (máx 3). O `onAccept` do CTA passa `{ text, buttons }` em vez de string; assinatura atualizada para `(payload: string | { text: string; buttons: {id:string;label:string}[] })`.
+- No route do grupo: quando `onAccept` recebe payload com `buttons`, em vez de anexar ao textarea, abrir um mini-dialog "Enviar como botão interativo" que chama `sendWhatsappButtons({ phone: groupId, message, buttons })`. Se o usuário preferir texto puro, mantém o comportamento antigo.
+- No composer, seguir suportando só texto/imagem — a rota de CTA→botão fica no dialog para deixar explícito que é um envio especial.
 
 ## Detalhes técnicos
 
-- Todas as server fns novas usam `createServerFn` com validação Zod-like manual (padrão do projeto).
-- Sem novos secrets: usa Z-API e Lovable AI já configurados.
-- HubSpot fica como TODO (comentário) — não instalar connector nesta iteração.
-- Testes: adicionar cases em `community-name.test.ts` para novos placeholders detectados, e um teste de `listMembers` deduplicando por telefone entre `gcom_members` e `whatsapp_group_participants`.
+- Z-API `/send-link`: `POST /send-link` body `{ phone, message, image, linkUrl, title, description, linkType?: "large" | "small" }`.
+- Z-API enquete: já usa `/send-poll`; formato validado é `{ phone, name, options }` mas algumas instâncias exigem `{ phone, poll: { name, options } }`. Implementar retry no segundo formato quando o primeiro devolver 4xx.
+- Migração `sdr_leads`: `CREATE TABLE` + `GRANT SELECT,INSERT,UPDATE,DELETE ON public.sdr_leads TO authenticated`, `GRANT ALL ... TO service_role`, RLS `auth.uid() = created_by`.
+- Nada muda no `_authenticated` gate; todas as server-fns novas usam `requireSupabaseAuth`.
+
+## Validação
+
+- Enviar mensagem contendo `https://youtu.be/xxxx` no grupo → verificar no WhatsApp que aparece card com thumb.
+- Clicar em "Enquete → Enviar" e conferir toast com detalhe do erro se falhar, ou aparição da enquete no grupo.
+- Executar "Sincronizar nomes" em Membros e verificar que contagem de nomes atualizados é > 0 e que os `+55...` diminuem.
+- SDR → "Cadastrar lead" cria e lista imediatamente.
+- Criar com IA → "Chamada para ação" → confirmar botões → enviar → verificar botões interativos no grupo.
