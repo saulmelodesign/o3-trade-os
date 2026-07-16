@@ -657,6 +657,41 @@ export const generateCommunityMessage = createServerFn({ method: "POST" })
         playbookBlock = `\n\nPlaybook: ${pb.name}\nObjetivo: ${pb.objective ?? ""}\nTom: ${pb.tone ?? ""}\nInstruções: ${pb.instructions ?? ""}`;
       }
     }
+
+    // CTA: retornamos texto + botões interativos (1 a 3) para envio via /send-button-list.
+    if (data.tipo === "cta") {
+      const system =
+        "Você cria chamadas para ação (CTA) para grupos de WhatsApp. Português do Brasil, direto, sem emojis excessivos, sem preâmbulo. Responda APENAS um JSON válido no formato: {\"message\":\"texto curto (até 3 linhas)\",\"buttons\":[{\"id\":\"kebab-case\",\"label\":\"até 20 chars\"}]}. Entre 1 e 3 botões.";
+      const prompt = `Crie um CTA para: ${data.ideia}${playbookBlock}`;
+      const { generateCached } = await import("@/lib/ai.server");
+      const result = await generateCached({
+        userId: context.userId,
+        prompt,
+        system,
+        generationType: `community_msg:cta`,
+        sourceType: data.playbookId ? "playbook" : undefined,
+        sourceId: data.playbookId ?? undefined,
+      });
+      let message = result.text.trim();
+      let buttons: { id: string; label: string }[] = [];
+      try {
+        const jsonStr = result.text.match(/\{[\s\S]*\}/)?.[0] ?? "{}";
+        const parsed = JSON.parse(jsonStr) as { message?: string; buttons?: { id?: string; label?: string }[] };
+        if (parsed.message) message = parsed.message.trim();
+        buttons = (parsed.buttons ?? [])
+          .filter((b) => b && b.label)
+          .slice(0, 3)
+          .map((b, i) => ({
+            id: (b.id ?? `btn-${i + 1}`).slice(0, 40),
+            label: (b.label ?? "").slice(0, 20),
+          }));
+      } catch { /* fallback: keep raw text, empty buttons */ }
+      const text = buttons.length
+        ? `${message}\n\n${buttons.map((b, i) => `[${i + 1}] ${b.label}`).join("  ")}`
+        : message;
+      return { text, message, buttons, cached: result.cached, credits_used: result.cached ? 0 : 1 };
+    }
+
     const system =
       "Você escreve mensagens curtas para comunidades no WhatsApp. Português do Brasil, direto, sem emojis excessivos, sem preâmbulo. Responda apenas com o texto final da mensagem.";
     const prompt = `Formato: ${TYPE_LABEL[data.tipo]}.\nIdeia inicial: ${data.ideia}${playbookBlock}\n\nEscreva a mensagem final.`;
@@ -670,5 +705,11 @@ export const generateCommunityMessage = createServerFn({ method: "POST" })
       sourceType: data.playbookId ? "playbook" : undefined,
       sourceId: data.playbookId ?? undefined,
     });
-    return { text: result.text, cached: result.cached, credits_used: result.cached ? 0 : 1 };
+    return {
+      text: result.text,
+      message: result.text,
+      buttons: [] as { id: string; label: string }[],
+      cached: result.cached,
+      credits_used: result.cached ? 0 : 1,
+    };
   });
