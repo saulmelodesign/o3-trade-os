@@ -102,6 +102,47 @@ function SdrPage() {
   const enqueueFn = useServerFn(enqueueSdrBroadcast);
   const statsFn = useServerFn(getSdrStats);
   const setAutoFn = useServerFn(setAutopilot);
+  const createLeadFn = useServerFn(createSdrLead);
+
+  const [leadOpen, setLeadOpen] = useState(false);
+  const [leadPhone, setLeadPhone] = useState("");
+  const [leadName, setLeadName] = useState("");
+  const [leadSource, setLeadSource] = useState("");
+  const [leadNotes, setLeadNotes] = useState("");
+  const [leadTags, setLeadTags] = useState("");
+  const [leadBusy, setLeadBusy] = useState(false);
+
+  async function submitLead() {
+    const phone = leadPhone.replace(/\D/g, "");
+    if (phone.length < 8) return toast.error("Telefone inválido");
+    setLeadBusy(true);
+    try {
+      await createLeadFn({
+        data: {
+          phone,
+          name: leadName.trim() || undefined,
+          source: leadSource.trim() || undefined,
+          notes: leadNotes.trim() || undefined,
+          tags: leadTags
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean),
+        },
+      });
+      toast.success("Lead cadastrado");
+      setLeadOpen(false);
+      setLeadPhone("");
+      setLeadName("");
+      setLeadSource("");
+      setLeadNotes("");
+      setLeadTags("");
+      qc.invalidateQueries({ queryKey: ["sdr-leads"] });
+    } catch (e) {
+      toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setLeadBusy(false);
+    }
+  }
 
   const [search, setSearch] = useState("");
   const [sentiment, setSentiment] = useState<"any" | "Positivo" | "Neutro" | "Negativo">("any");
