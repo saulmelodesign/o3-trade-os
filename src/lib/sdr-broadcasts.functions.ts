@@ -33,6 +33,7 @@ export type SdrLead = {
 const DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export const listSdrLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z
       .object({
@@ -45,9 +46,28 @@ export const listSdrLeads = createServerFn({ method: "POST" })
       })
       .parse(d ?? {}),
   )
-  .handler(async ({ data }): Promise<SdrLead[]> => {
+  .handler(async ({ data, context }): Promise<SdrLead[]> => {
     const sb = await admin();
     const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+    // Manual leads cadastrados pelo usuário atual — merge no universo.
+    const { data: manualLeads } = await sb
+      .from("sdr_leads")
+      .select("phone, name, source, tags")
+      .eq("created_by", context.userId);
+    const manualMap = new Map<
+      string,
+      { name: string | null; source: string | null; tags: string[] }
+    >();
+    for (const m of manualLeads ?? []) {
+      const ph = String(m.phone ?? "").replace(/\D/g, "");
+      if (!ph) continue;
+      manualMap.set(ph, {
+        name: (m.name as string | null) ?? null,
+        source: (m.source as string | null) ?? null,
+        tags: ((m.tags as string[] | null) ?? []) as string[],
+      });
+    }
 
     const [{ data: aliases }, { data: parts }, { data: groups }, { data: msgs }, { data: autos }] =
       await Promise.all([
