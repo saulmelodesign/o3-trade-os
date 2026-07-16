@@ -49,9 +49,12 @@ const items: Item[] = [
   { title: "Membros", url: "/membros", icon: Contact, group: "Marketing Hub", roles: ALL },
   { title: "Playbooks IA", url: "/gcom-playbooks", icon: BookOpen, group: "Marketing Hub", roles: ALL },
 
+  { title: "SDR / Disparos", url: "/sdr", icon: Send, group: "Vendas", roles: ALL },
+
   { title: "Usuários", url: "/usuarios", icon: Users, group: "Gestão", roles: ADMIN_ONLY },
   { title: "Z-API & Créditos", url: "/gcom-admin", icon: Settings, group: "Gestão", roles: ADMIN_ONLY },
 ];
+
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
