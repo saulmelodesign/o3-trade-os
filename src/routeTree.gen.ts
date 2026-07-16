@@ -13,6 +13,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
+import { Route as AppSdrRouteImport } from './routes/_app.sdr'
 import { Route as AppMembrosRouteImport } from './routes/_app.membros'
 import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
 import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
@@ -38,6 +39,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppUsuariosRoute = AppUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSdrRoute = AppSdrRouteImport.update({
+  id: '/sdr',
+  path: '/sdr',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMembrosRoute = AppMembrosRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/membros': typeof AppMembrosRoute
+  '/sdr': typeof AppSdrRoute
   '/usuarios': typeof AppUsuariosRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/membros': typeof AppMembrosRoute
+  '/sdr': typeof AppSdrRoute
   '/usuarios': typeof AppUsuariosRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   '/_app/gcom-admin': typeof AppGcomAdminRoute
   '/_app/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/_app/membros': typeof AppMembrosRoute
+  '/_app/sdr': typeof AppSdrRoute
   '/_app/usuarios': typeof AppUsuariosRoute
   '/_app/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
@@ -123,6 +132,7 @@ export interface FileRouteTypes {
     | '/gcom-admin'
     | '/gcom-playbooks'
     | '/membros'
+    | '/sdr'
     | '/usuarios'
     | '/grupos/$groupId'
     | '/api/public/zapi-webhook'
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
     | '/gcom-admin'
     | '/gcom-playbooks'
     | '/membros'
+    | '/sdr'
     | '/usuarios'
     | '/grupos/$groupId'
     | '/api/public/zapi-webhook'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '/_app/gcom-admin'
     | '/_app/gcom-playbooks'
     | '/_app/membros'
+    | '/_app/sdr'
     | '/_app/usuarios'
     | '/_app/grupos/$groupId'
     | '/api/public/zapi-webhook'
@@ -191,6 +203,13 @@ declare module '@tanstack/react-router' {
       path: '/usuarios'
       fullPath: '/usuarios'
       preLoaderRoute: typeof AppUsuariosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/sdr': {
+      id: '/_app/sdr'
+      path: '/sdr'
+      fullPath: '/sdr'
+      preLoaderRoute: typeof AppSdrRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/membros': {
@@ -249,6 +268,7 @@ interface AppRouteChildren {
   AppGcomAdminRoute: typeof AppGcomAdminRoute
   AppGcomPlaybooksRoute: typeof AppGcomPlaybooksRoute
   AppMembrosRoute: typeof AppMembrosRoute
+  AppSdrRoute: typeof AppSdrRoute
   AppUsuariosRoute: typeof AppUsuariosRoute
   AppGruposGroupIdRoute: typeof AppGruposGroupIdRoute
   AppGruposIndexRoute: typeof AppGruposIndexRoute
@@ -258,6 +278,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppGcomAdminRoute: AppGcomAdminRoute,
   AppGcomPlaybooksRoute: AppGcomPlaybooksRoute,
   AppMembrosRoute: AppMembrosRoute,
+  AppSdrRoute: AppSdrRoute,
   AppUsuariosRoute: AppUsuariosRoute,
   AppGruposGroupIdRoute: AppGruposGroupIdRoute,
   AppGruposIndexRoute: AppGruposIndexRoute,
@@ -275,13 +296,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
