@@ -109,6 +109,30 @@ export const sendWhatsappPoll = createServerFn({ method: "POST" })
     return { ok: res.ok, status: res.status, body: res.raw };
   });
 
+const linkSchema = z.object({
+  phone: z.string().min(8),
+  message: z.string().min(1),
+  linkUrl: z.string().url(),
+  title: z.string().optional(),
+  description: z.string().optional(),
+  image: z.string().url().optional(),
+  linkType: z.enum(["LARGE", "SMALL"]).optional(),
+});
+export const sendWhatsappLink = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => linkSchema.parse(d))
+  .handler(async ({ data }) => {
+    const z = await zapi();
+    const res = await z.sendLink(normalizePhone(data.phone), {
+      message: data.message,
+      linkUrl: data.linkUrl,
+      title: data.title,
+      description: data.description,
+      image: data.image,
+      linkType: data.linkType,
+    });
+    return { ok: res.ok, status: res.status, body: res.raw };
+  });
+
 const docSchema = z.object({
   phone: z.string().min(8),
   documentBase64: z.string().min(20),
