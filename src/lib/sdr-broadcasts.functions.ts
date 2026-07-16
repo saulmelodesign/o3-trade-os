@@ -5,6 +5,7 @@
 // intervalo aleatório e janela horária para preservar a linha (não parecer spam).
 
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { looksLikePlaceholder, stripTildePrefix } from "./community-name";
 
@@ -24,6 +25,9 @@ export type SdrLead = {
   best_hour: number | null; // 0-23
   best_weekday: number | null; // 0=Dom
   autopilot_on: boolean;
+  origin: "conversation" | "manual";
+  source: string | null;
+  tags: string[];
 };
 
 const DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
