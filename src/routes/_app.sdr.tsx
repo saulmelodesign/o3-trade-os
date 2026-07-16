@@ -296,7 +296,12 @@ function SdrPage() {
         <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
           <Card>
             <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <CardTitle className="text-base">Leads</CardTitle>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base">Leads</CardTitle>
+                <Button size="sm" variant="outline" onClick={() => setLeadOpen(true)}>
+                  <UserPlus className="mr-1 h-3 w-3" /> Cadastrar lead
+                </Button>
+              </div>
               <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
                 <div className="relative md:w-64">
                   <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
