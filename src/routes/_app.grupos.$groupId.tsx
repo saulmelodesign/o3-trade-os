@@ -448,63 +448,58 @@ function GroupDetailPage() {
                   </CardContent>
                 </Card>
 
-                {/* IA: ideia + sugestões (lado direito) */}
+                {/* IA rápida: enquete, notícia + sugestões geradas pelo composer */}
                 <div className="space-y-4">
                   <Card>
-                    <CardHeader><CardTitle className="text-base flex items-center gap-2"><Wand2 className="h-4 w-4" />Criar a partir de uma ideia</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base flex items-center gap-2"><Sparkles className="h-4 w-4" />Ferramentas rápidas</CardTitle></CardHeader>
                     <CardContent className="space-y-3">
-                      <Textarea value={ideaText} onChange={(e) => setIdeaText(e.target.value)} placeholder="Ex.: anunciar webinar de PIX internacional na próxima quinta…" className="min-h-[80px] text-xs" />
-                      <Button size="sm" onClick={genIdea} disabled={ideaBusy}>
-                        {ideaBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Wand2 className="mr-1 h-3 w-3" />} Gerar post
-                      </Button>
-                      {ideaResult && (
-                        <div className="space-y-2 rounded-md border p-3">
-                          <Input value={ideaResult.title} onChange={(e) => setIdeaResult({ ...ideaResult, title: e.target.value })} className="h-8 font-medium" />
-                          <Textarea value={ideaResult.body} onChange={(e) => setIdeaResult({ ...ideaResult, body: e.target.value })} className="min-h-[100px] text-xs" />
-                          <Button size="sm" onClick={postIdea}><Send className="mr-1 h-3 w-3" /> Postar no grupo</Button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button size="sm" variant="outline" onClick={genPoll} disabled={pollBusy === "gen"}>
+                          {pollBusy === "gen" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <ListChecks className="mr-1 h-3 w-3" />} Enquete
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setNewsOpen(true)}>
+                          <Newspaper className="mr-1 h-3 w-3" /> Notícia
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Use o botão <strong>IA</strong> no composer à esquerda para criar posts a partir de uma ideia ou gerar sugestões automáticas.
+                      </p>
+                      {posts.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-xs font-medium text-muted-foreground">Sugestões geradas</div>
+                          {posts.map((s, i) => (
+                            <div key={i} className="rounded-md border p-3 text-xs space-y-2">
+                              {editingIdx === i ? (
+                                <>
+                                  <Input value={s.title} onChange={(e) => updatePost(i, { title: e.target.value })} className="h-8 font-medium" />
+                                  <Textarea value={s.body} onChange={(e) => updatePost(i, { body: e.target.value })} className="min-h-[80px] text-xs" />
+                                  <div className="flex justify-end gap-1">
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingIdx(null)}>Pronto</Button>
+                                    <Button size="sm" onClick={() => postSuggestion(s)} disabled={posting === s.title}>
+                                      {posting === s.title ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Postar
+                                    </Button>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="font-medium">{s.title}</div>
+                                  <p className="text-muted-foreground whitespace-pre-line">{s.body}</p>
+                                  <div className="flex gap-1">
+                                    <Button size="sm" variant="outline" onClick={() => setEditingIdx(i)}><Edit3 className="mr-1 h-3 w-3" /> Editar</Button>
+                                    <Button size="sm" onClick={() => postSuggestion(s)} disabled={posting === s.title}>
+                                      {posting === s.title ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Postar
+                                    </Button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          ))}
                         </div>
                       )}
                     </CardContent>
                   </Card>
-
-                  <Card>
-                    <CardHeader><CardTitle className="text-base flex items-center gap-2"><Sparkles className="h-4 w-4" />Sugestões</CardTitle></CardHeader>
-                    <CardContent className="space-y-2">
-                      <div className="grid grid-cols-3 gap-2">
-                        <Button size="sm" variant="outline" onClick={genPosts} disabled={postsBusy}>{postsBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />} Posts</Button>
-                        <Button size="sm" variant="outline" onClick={genPoll} disabled={pollBusy === "gen"}>{pollBusy === "gen" ? <Loader2 className="h-3 w-3 animate-spin" /> : <ListChecks className="h-3 w-3" />} Enquete</Button>
-                        <Button size="sm" variant="outline" onClick={() => setNewsOpen(true)}><Newspaper className="h-3 w-3" /> Notícia</Button>
-                      </div>
-                      {posts.map((s, i) => (
-                        <div key={i} className="rounded-md border p-3 text-xs space-y-2">
-                          {editingIdx === i ? (
-                            <>
-                              <Input value={s.title} onChange={(e) => updatePost(i, { title: e.target.value })} className="h-8 font-medium" />
-                              <Textarea value={s.body} onChange={(e) => updatePost(i, { body: e.target.value })} className="min-h-[80px] text-xs" />
-                              <div className="flex justify-end gap-1">
-                                <Button size="sm" variant="ghost" onClick={() => setEditingIdx(null)}>Pronto</Button>
-                                <Button size="sm" onClick={() => postSuggestion(s)} disabled={posting === s.title}>
-                                  {posting === s.title ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Postar
-                                </Button>
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div className="font-medium">{s.title}</div>
-                              <p className="text-muted-foreground whitespace-pre-line">{s.body}</p>
-                              <div className="flex gap-1">
-                                <Button size="sm" variant="outline" onClick={() => setEditingIdx(i)}><Edit3 className="mr-1 h-3 w-3" /> Editar</Button>
-                                <Button size="sm" onClick={() => postSuggestion(s)} disabled={posting === s.title}>
-                                  {posting === s.title ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}Postar
-                                </Button>
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
                 </div>
+
               </div>
             </TabsContent>
 
