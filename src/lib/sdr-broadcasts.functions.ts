@@ -143,11 +143,12 @@ export const listSdrLeads = createServerFn({ method: "POST" })
     const minLastMs = data.minDaysSinceLast * 86_400_000;
 
     const results: SdrLead[] = [];
-    // Universo = todos os telefones em aliases + participantes + senders.
+    // Universo = todos os telefones em aliases + participantes + senders + manual leads.
     const universe = new Set<string>();
     for (const a of aliases ?? []) universe.add(String(a.phone).replace(/\D/g, ""));
     for (const p of parts ?? []) universe.add(String(p.phone ?? "").replace(/\D/g, ""));
     for (const ph of agg.keys()) universe.add(ph);
+    for (const ph of manualMap.keys()) universe.add(ph);
     universe.delete("");
 
     const s = (data.search ?? "").trim().toLowerCase();
@@ -155,15 +156,18 @@ export const listSdrLeads = createServerFn({ method: "POST" })
     for (const phone of universe) {
       const a = agg.get(phone);
       const alias = aliasMap.get(phone);
-      const rawName = stripTildePrefix(alias?.alias ?? "");
+      const manual = manualMap.get(phone) ?? null;
+      const rawName = stripTildePrefix(manual?.name ?? alias?.alias ?? "");
       const displayName = rawName && !looksLikePlaceholder(rawName) ? rawName : `+${phone}`;
       if (s && !displayName.toLowerCase().includes(s) && !phone.includes(s)) continue;
 
+      const isManual = !!manual;
       const count = a?.count ?? 0;
-      if (count < data.minMessages) continue;
+      // Manual leads sempre entram na listagem (não têm histórico ainda).
+      if (!isManual && count < data.minMessages) continue;
 
       const last = a?.last ?? null;
-      if (last && nowMs - new Date(last).getTime() < minLastMs) continue;
+      if (!isManual && last && nowMs - new Date(last).getTime() < minLastMs) continue;
 
       let sentiment: SdrLead["sentiment"] = null;
       if (a) {
@@ -194,6 +198,9 @@ export const listSdrLeads = createServerFn({ method: "POST" })
         best_hour: bestHour,
         best_weekday: bestDay,
         autopilot_on: autoOn.has(phone),
+        origin: isManual ? "manual" : "conversation",
+        source: manual?.source ?? null,
+        tags: manual?.tags ?? [],
       });
     }
 
