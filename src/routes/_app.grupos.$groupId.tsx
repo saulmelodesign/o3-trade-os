@@ -54,7 +54,7 @@ import {
   postToGroup,
   type ContentSuggestion,
 } from "@/lib/group-ai.functions";
-import { sendWhatsappText, sendWhatsappImage } from "@/lib/whatsapp.functions";
+import { sendWhatsappText, sendWhatsappImage, sendWhatsappLink, sendWhatsappButtons } from "@/lib/whatsapp.functions";
 import { listAutopilot, setAutopilot } from "@/lib/sdr-actions.functions";
 import { MessageComposer } from "@/components/message-composer";
 
@@ -420,7 +420,11 @@ function GroupDetailPage() {
       if (r.ok) {
         toast.success("Enquete enviada");
         setPollOpen(false);
-      } else toast.error("Falha", { description: r.raw });
+      } else {
+        toast.error("Falha ao enviar enquete", {
+          description: r.errorMessage ?? r.raw.slice(0, 200) ?? `HTTP ${r.status}`,
+        });
+      }
     } finally {
       setPollBusy(null);
     }
