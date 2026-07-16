@@ -259,7 +259,10 @@ export const getCreditsSummary = createServerFn({ method: "GET" })
     };
   });
 
-// ---------- Members (comunidade) ----------
+// ---------- Members (comunidade + participantes de grupos) ----------
+// Retorna TODOS os telefones conhecidos: (1) registros em gcom_members
+// mais (2) participantes de whatsapp_group_participants, deduplicados por
+// telefone e enriquecidos com alias/foto/aniversário do WhatsApp.
 export const listMembers = createServerFn({ method: "POST" })
   .middleware([previewAdminAuth])
   .inputValidator((d: unknown) =>
@@ -273,49 +276,175 @@ export const listMembers = createServerFn({ method: "POST" })
     const sb = await admin();
     const activeThreshold = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
+    // 1) Membros oficiais (gcom_members)
     let q = sb.from("gcom_members")
       .select("id, name, phone, profile_picture_url, status")
       .order("name", { ascending: true })
-      .limit(200);
+      .limit(500);
     if (data.search && data.search.trim()) {
       const s = data.search.trim();
       q = q.or(`name.ilike.%${s}%,phone.ilike.%${s}%`);
     }
-    const { data: members, error } = await q;
-    if (error) throw new Error(error.message);
+    const { data: officialMembers } = await q;
 
-    const ids = (members ?? []).map((m) => m.id);
-    let links: Array<{ member_id: string; tags: string[] | null; last_interaction_at: string | null }> = [];
-    if (ids.length > 0) {
-      const { data: rows } = await sb.from("community_members")
-        .select("member_id, tags, last_interaction_at").in("member_id", ids);
-      links = rows ?? [];
+    // 2) Participantes de grupos + aliases
+    const [{ data: parts }, { data: aliases }, { data: groupsRows }, { data: profiles }] = await Promise.all([
+      sb.from("whatsapp_group_participants").select("phone, name, group_id, is_admin"),
+      sb.from("whatsapp_contact_aliases").select("phone, alias, avatar_url"),
+      sb.from("whatsapp_groups").select("group_id, name"),
+      sb.from("community_member_profile").select("phone, birthday, display_name"),
+    ]);
+
+    const groupNameById = new Map<string, string>();
+    for (const g of groupsRows ?? []) groupNameById.set(g.group_id, g.name ?? g.group_id);
+
+    const aliasMap = new Map<string, { alias: string; avatar_url: string | null }>();
+    for (const a of aliases ?? []) aliasMap.set(String(a.phone).replace(/\D/g, ""), { alias: a.alias ?? "", avatar_url: (a as { avatar_url?: string | null }).avatar_url ?? null });
+
+    const profMap = new Map<string, { birthday: string | null; display_name: string | null }>();
+    for (const p of profiles ?? []) profMap.set(String(p.phone).replace(/\D/g, ""), { birthday: p.birthday, display_name: p.display_name });
+
+    type MemberRow = {
+      id: string;
+      name: string;
+      phone: string;
+      profile_picture_url: string | null;
+      status: string;
+      tags: string[];
+      last_interaction_at: string | null;
+      active: boolean;
+      birthday: string | null;
+      groups: string[];
+      source: "gcom" | "participant";
+    };
+
+    const byPhone = new Map<string, MemberRow>();
+
+    // gcom_members primeiro (têm id UUID real, usado para tags).
+    for (const m of officialMembers ?? []) {
+      const phone = String(m.phone ?? "").replace(/\D/g, "");
+      if (!phone) continue;
+      const prof = profMap.get(phone);
+      const alias = aliasMap.get(phone);
+      byPhone.set(phone, {
+        id: m.id,
+        name: prof?.display_name ?? m.name ?? alias?.alias ?? `+${phone}`,
+        phone,
+        profile_picture_url: m.profile_picture_url ?? alias?.avatar_url ?? null,
+        status: m.status ?? "active",
+        tags: [],
+        last_interaction_at: null,
+        active: false,
+        birthday: prof?.birthday ?? null,
+        groups: [],
+        source: "gcom",
+      });
     }
-    // Consolida tags e última interação por member (uma linha por membro).
-    const byMember = new Map<string, { tags: Set<string>; last: string | null }>();
-    for (const l of links) {
-      const cur = byMember.get(l.member_id) ?? { tags: new Set<string>(), last: null };
-      for (const t of l.tags ?? []) cur.tags.add(t);
-      if (l.last_interaction_at && (!cur.last || l.last_interaction_at > cur.last)) {
-        cur.last = l.last_interaction_at;
+
+    // Participantes de grupos (deduplicado por phone).
+    const s = (data.search ?? "").trim().toLowerCase();
+    for (const p of parts ?? []) {
+      const phone = String(p.phone ?? "").replace(/\D/g, "");
+      if (!phone) continue;
+      const groupName = groupNameById.get(p.group_id ?? "") ?? p.group_id ?? "";
+      const existing = byPhone.get(phone);
+      if (existing) {
+        if (groupName && !existing.groups.includes(groupName)) existing.groups.push(groupName);
+        continue;
       }
-      byMember.set(l.member_id, cur);
+      const prof = profMap.get(phone);
+      const alias = aliasMap.get(phone);
+      const rawName = prof?.display_name ?? alias?.alias ?? p.name ?? "";
+      const displayName = rawName || `+${phone}`;
+      // aplica busca (nome ou telefone)
+      if (s && !displayName.toLowerCase().includes(s) && !phone.includes(s)) continue;
+      byPhone.set(phone, {
+        id: `wa:${phone}`,
+        name: displayName,
+        phone,
+        profile_picture_url: alias?.avatar_url ?? null,
+        status: "active",
+        tags: [],
+        last_interaction_at: null,
+        active: false,
+        birthday: prof?.birthday ?? null,
+        groups: groupName ? [groupName] : [],
+        source: "participant",
+      });
     }
 
-    let result = (members ?? []).map((m) => {
-      const agg = byMember.get(m.id);
-      const tags = agg ? Array.from(agg.tags) : [];
-      const last_interaction_at = agg?.last ?? null;
-      const active = !!last_interaction_at && last_interaction_at >= activeThreshold;
-      return { ...m, tags, last_interaction_at, active };
-    });
+    // Tags e última interação — apenas para gcom_members (têm UUID).
+    const gcomIds = Array.from(byPhone.values()).filter((r) => r.source === "gcom").map((r) => r.id);
+    if (gcomIds.length > 0) {
+      const { data: rows } = await sb.from("community_members")
+        .select("member_id, tags, last_interaction_at").in("member_id", gcomIds);
+      const byMember = new Map<string, { tags: Set<string>; last: string | null }>();
+      for (const l of rows ?? []) {
+        const cur = byMember.get(l.member_id) ?? { tags: new Set<string>(), last: null };
+        for (const t of l.tags ?? []) cur.tags.add(t);
+        if (l.last_interaction_at && (!cur.last || l.last_interaction_at > cur.last)) cur.last = l.last_interaction_at;
+        byMember.set(l.member_id, cur);
+      }
+      for (const row of byPhone.values()) {
+        if (row.source !== "gcom") continue;
+        const agg = byMember.get(row.id);
+        row.tags = agg ? Array.from(agg.tags) : [];
+        row.last_interaction_at = agg?.last ?? null;
+        row.active = !!row.last_interaction_at && row.last_interaction_at >= activeThreshold;
+      }
+    }
 
+    // Última interação via whatsapp_messages para participantes.
+    const partPhones = Array.from(byPhone.values()).filter((r) => r.source === "participant").map((r) => r.phone);
+    if (partPhones.length > 0) {
+      const { data: lastMsgs } = await sb.from("whatsapp_messages")
+        .select("sender_phone, sent_at")
+        .in("sender_phone", partPhones)
+        .neq("message_type", "group-seed")
+        .order("sent_at", { ascending: false })
+        .limit(5000);
+      const lastMap = new Map<string, string>();
+      for (const r of lastMsgs ?? []) {
+        const ph = String(r.sender_phone ?? "").replace(/\D/g, "");
+        if (!ph || lastMap.has(ph)) continue;
+        lastMap.set(ph, r.sent_at);
+      }
+      for (const row of byPhone.values()) {
+        if (row.source !== "participant") continue;
+        const last = lastMap.get(row.phone) ?? null;
+        row.last_interaction_at = last;
+        row.active = !!last && last >= activeThreshold;
+      }
+    }
+
+    let result = Array.from(byPhone.values());
     if (data.tags && data.tags.length > 0) {
       result = result.filter((m) => data.tags!.every((t) => m.tags.includes(t)));
     }
     if (data.activeOnly) result = result.filter((m) => m.active);
+    result.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     return result;
   });
+
+export const updateMemberBirthday = createServerFn({ method: "POST" })
+  .middleware([previewAdminAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      phone: z.string().min(5),
+      birthday: z.string().nullable(),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const sb = await admin();
+    const phone = data.phone.replace(/\D/g, "");
+    const { error } = await sb.from("community_member_profile").upsert({
+      phone,
+      birthday: data.birthday,
+    } as never, { onConflict: "phone" });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 
 export const listAllTags = createServerFn({ method: "GET" })
   .middleware([previewAdminAuth])
