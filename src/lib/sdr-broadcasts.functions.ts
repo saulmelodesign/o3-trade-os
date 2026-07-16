@@ -361,6 +361,8 @@ export const getSdrStats = createServerFn({ method: "GET" }).handler(async () =>
   return {
     pending: pending?.length ?? 0,
     sent7d: (sent ?? []).reduce((acc, r) => acc + ((r.sent_count as number | null) ?? 0), 0),
-    dayLabel: (i: number) => DAY_LABELS[i] ?? "—",
   };
 });
+
+export const SDR_DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
