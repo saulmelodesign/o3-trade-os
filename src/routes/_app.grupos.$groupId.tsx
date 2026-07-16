@@ -620,9 +620,35 @@ function GroupDetailPage() {
                             if (r.ok) toast.success("Imagem enviada");
                             else toast.error("Falha", { description: r.body.slice(0, 140) });
                           } else {
-                            const r = await sendDmFn({ data: { phone: groupId, message: text } });
-                            if (r.ok) toast.success("Mensagem enviada");
-                            else toast.error("Falha", { description: r.body.slice(0, 140) });
+                            // YouTube: envia com card de link (thumb) via /send-link
+                            const ytMatch = text.match(
+                              /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+                            );
+                            let sent = false;
+                            if (ytMatch) {
+                              const id = ytMatch[1];
+                              const linkUrl = `https://youtube.com/watch?v=${id}`;
+                              const r = await sendLinkFn({
+                                data: {
+                                  phone: groupId,
+                                  message: text,
+                                  linkUrl,
+                                  title: "YouTube",
+                                  description: text.slice(0, 120),
+                                  image: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
+                                  linkType: "LARGE",
+                                },
+                              });
+                              if (r.ok) {
+                                toast.success("Mensagem com prévia enviada");
+                                sent = true;
+                              }
+                            }
+                            if (!sent) {
+                              const r = await sendDmFn({ data: { phone: groupId, message: text } });
+                              if (r.ok) toast.success("Mensagem enviada");
+                              else toast.error("Falha", { description: r.body.slice(0, 140) });
+                            }
                           }
                           setTimeout(
                             () =>
