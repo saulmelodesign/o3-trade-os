@@ -93,6 +93,8 @@ function GroupDetailPage() {
   const postFn = useServerFn(postToGroup);
   const sendDmFn = useServerFn(sendWhatsappText);
   const sendImgFn = useServerFn(sendWhatsappImage);
+  const sendLinkFn = useServerFn(sendWhatsappLink);
+  const sendButtonsFn = useServerFn(sendWhatsappButtons);
   const syncNamesFn = useServerFn(syncGroupMemberNames);
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
