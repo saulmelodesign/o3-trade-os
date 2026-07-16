@@ -427,6 +427,8 @@ function GroupDetailPage() {
                       placeholder="Escrever para o grupo…"
                       busy={sendBusy}
                       compact
+                      onRequestSuggestions={genPosts}
+                      suggestionsBusy={postsBusy}
                       onSend={async ({ text, imageDataUrl }) => {
                         setSendBusy(true);
                         try {
@@ -442,6 +444,7 @@ function GroupDetailPage() {
                         finally { setSendBusy(false); }
                       }}
                     />
+
                   </CardContent>
                 </Card>
 
