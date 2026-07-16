@@ -41,11 +41,20 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   listSdrLeads,
   getSdrLeadDetail,
   suggestSdrMessage,
   enqueueSdrBroadcast,
   getSdrStats,
+  createSdrLead,
   SDR_DAY_LABELS,
   SDR_DEFAULTS,
 } from "@/lib/sdr-broadcasts.functions";
