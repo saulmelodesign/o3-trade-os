@@ -1,41 +1,51 @@
-## Plano: fazer os nomes dos membros carregarem de forma confiável
+## Diagnóstico confirmado
 
-### Diagnóstico confirmado
-- O grupo atual tem 20 participantes.
-- A tabela de aliases tem avatar para todos, mas 19 aliases ainda estão como telefone (`+55...`).
-- Não há `sender_name` histórico salvo para esses participantes neste grupo, então a tela não tem fonte real de nome para exibir.
-- O botão/auto-sync atual depende demais de histórico já existente e, quando não encontra nome, grava fallback como telefone — isso mantém a UI “sem nome”.
+A leitura do banco mostrou que o problema não é só visual:
 
-### O que vou implementar
-1. **Não salvar telefone como alias de nome**
-   - Ajustar a sincronização para não persistir `+55...` em `whatsapp_contact_aliases.alias` quando o nome real não foi encontrado.
-   - Manter telefone apenas como fallback visual calculado na tela.
+- Existem **143 participantes** em grupos.
+- **0 participantes** têm nome confiável salvo em `whatsapp_group_participants` pela regra atual.
+- Existem **93 aliases**, mas só **1 alias** tem nome confiável.
+- Só há **8 mensagens** com `sender_name` salvo.
+- Os eventos brutos atuais não têm campos como `senderName`, `notifyName` ou `pushName`.
 
-2. **Sincronização definitiva via lista de contatos da Z-API**
-   - Criar/ajustar uma função server-side que percorre `listContacts(page, pageSize)` e monta um índice de `vname → pushname/notify → short`, ignorando `name` da agenda do dispositivo.
-   - Usar esse índice para preencher aliases dos participantes por telefone.
-   - Atualizar `whatsapp_group_participants.name` só quando encontrar nome original válido.
+Ou seja: para a maioria dos membros, a instância/API ainda está retornando apenas telefone ou vazio. A correção precisa deixar a sincronização mais agressiva e também permitir uma captura confirmável quando a API entregar novos nomes.
 
-3. **Melhorar a busca por histórico do grupo**
-   - Ao coletar mensagens recentes via `fetchChatMessages`, aceitar variações de campo comuns da Z-API (`participantPhone`, `senderPhone`, `phone`, etc.).
-   - Só usar `senderName` quando for de mensagem recebida/no grupo e não parecer placeholder.
+## Plano de implementação
 
-4. **Preservar nomes manuais e nomes confiáveis**
-   - Não sobrescrever aliases marcados como `manual`.
-   - Marcar nomes obtidos por fonte confiável com `name_source` (`pushname`, `contact_metadata`, `sender_name`).
+1. **Corrigir a regra de detecção de nomes no banco/app**
+   - Ajustar a lógica que hoje está classificando todos os participantes como “sem nome”.
+   - Garantir que nomes já válidos não sejam tratados como telefone por engano.
+   - Manter a limpeza de `~ Nome` para exibir apenas `Nome`.
 
-5. **UI com status claro**
-   - Ajustar o botão “Buscar nomes ausentes” para rodar a nova sincronização mais forte.
-   - Mostrar resultado real: quantos contatos foram consultados, quantos nomes encontrados e quantos membros ainda ficaram sem nome original.
+2. **Adicionar sincronização por fonte externa em lote**
+   - Implementar um fluxo que consulte todas as fontes disponíveis da Z-API para cada grupo:
+     - metadata completo do grupo;
+     - metadata leve do grupo;
+     - lista de contatos;
+     - metadata individual do contato;
+     - metadata do chat;
+     - histórico de mensagens quando a instância permitir.
+   - Consolidar os resultados em uma cascata única, sem sobrescrever nomes manuais.
 
-6. **Testes de regressão**
-   - Adicionar/ajustar testes para garantir que:
-     - `name` da agenda do dispositivo não ganha prioridade.
-     - telefone não é salvo como alias de nome.
-     - `~ Enzo` vira `Enzo`.
-     - contatos vindos da listagem paginada preenchem membros sem nome.
+3. **Capturar nomes automaticamente em novas mensagens**
+   - Fortalecer o webhook para detectar mais formatos de payload da Z-API.
+   - Quando uma nova mensagem de grupo chegar com nome do remetente, salvar imediatamente em:
+     - `whatsapp_messages.sender_name`;
+     - `whatsapp_contact_aliases.alias`;
+     - `whatsapp_group_participants.name`.
 
-### Resultado esperado
-- Ao abrir `/grupos/120363419034872636-group` ou clicar em “Buscar nomes ausentes”, o sistema tentará resolver nomes por todas as fontes disponíveis da Z-API antes de exibir fallback.
-- Quando a Z-API não fornecer `pushname/vname/notify/short` para um telefone, a tela ainda exibirá telefone como fallback, mas sem tratar isso como “nome salvo”.
-- Fotos já carregadas serão preservadas.
+4. **Criar fallback operacional para casos em que a API não entrega nome**
+   - Para números que continuarem sem pushname/vname/notify, exibir fallback claro e estável, sem parecer que a sincronização falhou silenciosamente.
+   - Manter edição manual do nome na aba **Membros** como fonte prioritária (`manual`) para esses casos.
+
+5. **Adicionar diagnóstico visível no botão de sincronização**
+   - Ao clicar em sincronizar, mostrar quantos participantes foram:
+     - encontrados com nome original;
+     - atualizados;
+     - ainda sem nome porque a API não retornou nome.
+   - Isso evita a sensação de “não fez nada” quando a API realmente não entrega os dados.
+
+6. **Validar com dados reais e testes**
+   - Rodar testes da resolução de nomes.
+   - Consultar novamente o banco depois da implementação para confirmar aumento de nomes salvos quando houver dados disponíveis.
+   - Confirmar que nomes manuais e nomes originais não são substituídos por nomes da agenda ou telefones.
