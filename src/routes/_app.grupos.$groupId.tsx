@@ -86,6 +86,25 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+function formatNameSources(stats?: Record<string, number>) {
+  const labels: Record<string, string> = {
+    group_history: "histórico do grupo",
+    webhook: "mensagens novas",
+    contact_list: "lista de contatos",
+    contact_metadata: "metadados do contato",
+    chat_list: "lista de chats",
+    chat_metadata: "metadados do chat",
+    wapi: "W-API",
+    group_metadata: "metadata do grupo",
+    tilde: "limpeza ~",
+    manual: "manual",
+  };
+  return Object.entries(stats ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => `${count} ${labels[key] ?? key}`)
+    .join(" · ");
+}
+
 export const Route = createFileRoute("/_app/grupos/$groupId")({
   head: () => ({ meta: [{ title: "Grupo — Gestão de Comunidade" }] }),
   component: GroupDetailPage,
