@@ -20,11 +20,19 @@ type AliasRow = {
   alias: string | null;
   avatar_url?: string | null;
   name_source?: string | null;
+  lid?: string | null;
 };
 
 type ContactListStats = {
   names: Map<string, string>;
+  lids: Map<string, string>;
   contactsScanned: number;
+};
+
+type ParticipantNameStats = {
+  names: Map<string, string>;
+  lids: Map<string, string>;
+  scanned: number;
 };
 
 function phoneDigits(value: unknown): string {
@@ -34,6 +42,82 @@ function phoneDigits(value: unknown): string {
 function usableName(value: string | null | undefined): string | null {
   const cleaned = stripTildePrefix((value ?? "").trim());
   return cleaned && !looksLikePlaceholder(cleaned) ? cleaned : null;
+}
+
+function normalizeLid(value: unknown): string | null {
+  const s = String(value ?? "").trim();
+  return s.endsWith("@lid") ? s : null;
+}
+
+function objectArray(payload: unknown): Record<string, unknown>[] {
+  const obj = payload && !Array.isArray(payload) && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+  const nestedData = obj?.data && !Array.isArray(obj.data) && typeof obj.data === "object" ? (obj.data as Record<string, unknown>) : null;
+  const arr = Array.isArray(payload)
+    ? payload
+    : Array.isArray(obj?.participants)
+      ? obj.participants
+      : Array.isArray(obj?.contacts)
+        ? obj.contacts
+        : Array.isArray(obj?.items)
+          ? obj.items
+          : Array.isArray(obj?.results)
+            ? obj.results
+            : Array.isArray(obj?.data)
+              ? obj.data
+              : Array.isArray(nestedData?.participants)
+                ? nestedData.participants
+                : [];
+  return arr.filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item));
+}
+
+function recordPhone(record: Record<string, unknown>): string {
+  return phoneDigits(record.phone ?? record.phoneNumber ?? record.number ?? record.id ?? record.participant ?? record.jid);
+}
+
+function recordLid(record: Record<string, unknown>): string | null {
+  return normalizeLid(record.lid ?? record.senderLid ?? record.participantLid ?? record.chatLid ?? record.contactLid);
+}
+
+function recordName(record: Record<string, unknown>, includeDisplayName = false): string | null {
+  return (
+    usableName(record.vname as string | null | undefined) ||
+    usableName((record.pushname ?? record.pushName) as string | null | undefined) ||
+    usableName((record.notify ?? record.notifyName) as string | null | undefined) ||
+    usableName(record.short as string | null | undefined) ||
+    (includeDisplayName
+      ? usableName((record.name ?? record.displayName ?? record.formattedName) as string | null | undefined)
+      : null)
+  );
+}
+
+function lidToPhoneMap(phoneToLid: Map<string, string>) {
+  const lidToPhone = new Map<string, string>();
+  for (const [phone, lid] of phoneToLid) lidToPhone.set(lid, phone);
+  return lidToPhone;
+}
+
+function collectParticipantNames(
+  rows: Record<string, unknown>[],
+  targetPhones: Set<string>,
+  phoneToLid: Map<string, string>,
+  includeDisplayName = false,
+): ParticipantNameStats {
+  const names = new Map<string, string>();
+  const lids = new Map<string, string>();
+  const lidToPhone = lidToPhoneMap(phoneToLid);
+
+  for (const row of rows) {
+    const rawPhone = recordPhone(row);
+    const lid = recordLid(row);
+    const phone = rawPhone && targetPhones.has(rawPhone) ? rawPhone : lid ? lidToPhone.get(lid) ?? "" : "";
+    if (!phone || !targetPhones.has(phone)) continue;
+    if (lid) lids.set(phone, lid);
+    if (names.has(phone)) continue;
+    const name = recordName(row, includeDisplayName);
+    if (name) names.set(phone, name);
+  }
+
+  return { names, lids, scanned: rows.length };
 }
 
 function getHistorySenderPhone(message: Record<string, unknown>, groupId?: string): string {
