@@ -33,6 +33,25 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
+
+function formatNameSources(stats?: Record<string, number>) {
+  const labels: Record<string, string> = {
+    group_history: "histórico do grupo",
+    webhook: "mensagens novas",
+    contact_list: "lista de contatos",
+    contact_metadata: "metadados do contato",
+    chat_list: "lista de chats",
+    chat_metadata: "metadados do chat",
+    wapi: "W-API",
+    group_metadata: "metadata do grupo",
+    tilde: "limpeza ~",
+    manual: "manual",
+  };
+  return Object.entries(stats ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => `${count} ${labels[key] ?? key}`)
+    .join(" · ");
+}
 import { cn } from "@/lib/utils";
 import {
   getCommunityGroupDetail,
@@ -221,7 +240,7 @@ function GroupDetailPage() {
       const r = await syncNamesFn({ data: { groupId, refreshAvatars: true } });
       toast.success(
         `${r.names_found} nomes encontrados · ${r.still_missing} sem pushname · ${r.avatars} fotos novas`,
-        { description: `${r.contacts_scanned} contatos consultados na Z-API` },
+        { description: formatNameSources(r.by_source) || `${r.contacts_scanned} contatos consultados na Z-API` },
       );
       await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
     } catch (e) {
