@@ -239,15 +239,31 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       data,
     }): Promise<{ updated: number; total: number; avatars: number; names_cleaned: number }> => {
       const sb = await admin();
-      const { getGroupMetadata, getContactMetadata, getProfilePicture } =
+      const { getGroupMetadata, getContactMetadata, getProfilePicture, fetchChatMessages } =
         await import("./zapi.server");
       const { data: parts } = await sb
         .from("whatsapp_group_participants")
         .select("phone, name")
         .eq("group_id", data.groupId);
 
+      // FONTE PRIMÁRIA: histórico de mensagens do grupo via Z-API.
+      // senderName é o pushname/vname original do WhatsApp — independente
+      // da agenda do dono da instância. Cobre todo participante que já
+      // enviou pelo menos uma mensagem no grupo.
+      const historyPushnameMap = new Map<string, string>();
+      try {
+        const hist = await fetchChatMessages(data.groupId, 1000);
+        for (const m of hist.data ?? []) {
+          const ph = String(m.participantPhone ?? m.phone ?? "").replace(/\D/g, "");
+          if (!ph || historyPushnameMap.has(ph)) continue;
+          const cleaned = stripTildePrefix((m.senderName ?? "").trim());
+          if (cleaned && !looksLikePlaceholder(cleaned)) historyPushnameMap.set(ph, cleaned);
+        }
+      } catch (e) {
+        console.warn("[syncGroupMemberNames] fetchChatMessages (group history) failed", e);
+      }
+
       // Nomes do metadata do grupo (podem vir do aparelho — usados só como fallback).
-      // Limpa "~" e placeholders antes de guardar como fallback.
       const metaNames = new Map<string, string>();
       try {
         const gm = await getGroupMetadata(data.groupId);
