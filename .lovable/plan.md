@@ -1,68 +1,88 @@
-# Plano de correções e melhorias
 
-## 1. YouTube: thumbnail na mensagem enviada
-**Arquivos:** `src/lib/zapi.server.ts`, `src/lib/whatsapp.functions.ts`, `src/routes/_app.grupos.$groupId.tsx`
+# Nomes de participantes — solução definitiva
 
-Hoje o composer só chama `sendWhatsappText`, então o WhatsApp gera (ou não) a prévia sozinho — em grupos essa prévia raramente aparece.
+## Problema atual
 
-- Adicionar helper `sendLink(phone, { message, linkUrl, title, description, image, linkType })` mapeando para o endpoint Z-API `/send-link` (envia texto + card de link com thumb).
-- Nova server-fn `sendWhatsappLink` em `whatsapp.functions.ts`.
-- No composer do grupo (`onSend` de `_app.grupos.$groupId.tsx`): detectar link do YouTube com o mesmo regex já usado em `youtube-preview.tsx`. Se houver e não houver imagem anexada, chamar `sendWhatsappLink` com `image = https://img.youtube.com/vi/{id}/hqdefault.jpg`, `title = "YouTube"`, `linkUrl = https://youtube.com/watch?v={id}`, `message = text`. Se `sendLink` falhar (não suportado pela instância), fallback para `sendText`.
+`syncGroupMemberNames` já tenta `/contacts/{phone}` + `sender_name` do webhook + `/group-metadata`. Mesmo assim muitos membros continuam sem nome porque:
 
-## 2. Enquete: "Enviar" não posta no grupo
-**Arquivos:** `src/lib/group-ai.functions.ts`, `src/routes/_app.grupos.$groupId.tsx`
+1. `/contacts/{phone}` na Z-API retorna **apenas** o nome da agenda do dono da instância quando o contato está salvo — não expõe `pushname` para números não salvos.
+2. `/group-metadata` traz nomes prefixados com `~` (que já limpamos) — mas só existe quando o participante enviou algo no grupo.
+3. `sender_name` do webhook só cobre quem falou depois da instância estar conectada.
+4. Não usamos hoje o endpoint de histórico do grupo (`/chat-messages/{groupPhone}`) — ele carrega `senderName` (pushname real) de mensagens antigas.
 
-`postPollToGroup` hoje passa `groupId` direto para `sendPoll` sem normalização e devolve `raw` truncado; se a Z-API rejeita, o usuário só vê um toast "Falha" sem detalhes.
+## Endpoints Z-API que resolvem o gap (pesquisados em developer.z-api.io)
 
-- Em `sendPoll` (`zapi.server.ts`): payload correto Z-API é `{ phone, poll: { name, options } }` em alguns builds — atualizar para o payload documentado (`phone`, `name`, `options`) mas também aceitar `pollMessage` como fallback quando `status !== 2xx` (dois formatos conhecidos).
-- Em `postPollToGroup`: normalizar `groupId` (aceitar tanto `xxxxx-yyyy` quanto `xxxxx@g.us`), retornar `status`, `raw` completo e `errorMessage` extraído do JSON quando presente.
-- No dialog de enquete: mostrar toast com o erro extraído (`r.errorMessage ?? r.raw`) para diagnóstico. Se `status === 200` mas `ok === false`, tratar como sucesso silencioso e invalidar o feed.
+| Endpoint | Retorna | Uso |
+|---|---|---|
+| `GET /chat-messages/{groupId}?amount=1000` | array de mensagens com `senderName` (pushname do autor) | **fonte primária nova** — colhe pushname de todo participante que já mandou msg |
+| `GET /contacts/{phone}` | `vname`, `pushname`, `notify`, `short`, `name` | fallback quando participante nunca mandou msg |
+| `GET /profile-picture?phone=` | `link` da foto | já usamos; incluído no fluxo |
+| `GET /chats/{phone}` | `name` do chat 1:1 | último recurso |
+| `POST /phone-exists-batch` | valida se número existe no WhatsApp | filtra números fantasma antes de gastar chamadas |
 
-## 3. Participantes sem nome
-**Arquivos:** `src/lib/community.functions.ts`, `src/lib/whatsapp-normalize.server.ts`, `src/lib/gcom.functions.ts`
+Modo multi-device NÃO bloqueia `/chat-messages` para grupos (só bloqueia `/chat-messages` de chats 1:1) — confirmado na doc.
 
-Alguns membros ficam com fallback `+55…` porque nenhuma das fontes já lidas retornou nome.
+## Solução
 
-Adicionar mais fontes ao `syncAllMemberNames` na ordem:
-1. `getContactMetadata(phone)` → `pushname / notify / vname / short` (nova rota).
-2. `senderName` mais recente em `whatsapp_messages` (já existe).
-3. `getChatMetadata(phone)` → `name` (aliás por chat 1:1).
-4. `getGroupMetadata(groupId).participants[]` → `name / short` (já existe).
-5. Novo fallback: primeiro `body` de mensagem do próprio contato em `whatsapp_messages` quando começa por `"Meu nome é …"` / `"Sou …"` (regex simples, opcional/soft).
+### 1. Nova função `harvestGroupPushnames` (server, `community.functions.ts`)
 
-Todas passam por `stripTildePrefix` + `looksLikePlaceholder` antes de persistir em `whatsapp_contact_aliases`. Log de contagem por fonte no retorno para diagnóstico na UI de Membros.
+Para cada grupo:
+1. `fetchChatMessages(groupId, 1000)` — máximo permitido pela Z-API.
+2. Percorre mensagens, extrai `{ senderPhone → senderName }`, aplica `stripTildePrefix` + `looksLikePlaceholder`.
+3. Faz upsert em `whatsapp_contact_aliases` com `alias=pushname` **apenas** quando:
+   - o phone ainda não tem alias, OU
+   - o alias atual é placeholder / começa com `~` / é igual ao `name` da agenda.
+4. Nunca sobrescreve `community_member_profile.display_name` (manual admin).
 
-## 4. SDR: cadastrar leads
-**Arquivos:** migração nova, `src/lib/sdr-broadcasts.functions.ts`, `src/routes/_app.sdr.tsx`
+### 2. Refatorar `syncGroupMemberNames` para cascata unificada
 
-Hoje `listSdrLeads` só devolve quem já apareceu em `whatsapp_messages`. Para prospecção externa é preciso poder cadastrar.
+Nova ordem (mais confiável primeiro):
+1. **Histórico do grupo** (`/chat-messages/{groupId}` — chamada 1x no início da função, cache em memória).
+2. **sender_name histórico** no banco (já feito).
+3. **`/contacts/{phone}`** — só para quem ainda não tem nome após 1+2.
+4. **`/group-metadata`** — fallback com strip de `~`.
+5. **`/chats/{phone}`** — último recurso.
 
-- Migração: tabela `public.sdr_leads` (`id uuid pk`, `phone text unique`, `name text`, `source text`, `notes text`, `tags text[]`, `created_by uuid`, `created_at timestamptz`). GRANT + RLS por `auth.uid()`.
-- Nova server-fn `createSdrLead({ phone, name, source?, notes?, tags? })` — normaliza telefone, insere/upsert em `sdr_leads`, cria alias em `whatsapp_contact_aliases` se ainda não existir e retorna a linha.
-- `listSdrLeads`: fazer UNION entre leads originados de conversa e `sdr_leads` (marcar `origin: "conversation" | "manual"`), respeitando os filtros.
-- UI: botão "Cadastrar lead" no header da tabela abre `Dialog` com campos telefone, nome, origem, notas, tags; ao salvar, refetch da lista.
+Vantagem: reduz chamadas HTTP (1 para o grupo inteiro vs N para cada telefone) e captura pushname de participantes silenciosos que outra pessoa mencionou.
 
-## 5. Chamada para ação → botão interativo
-**Arquivos:** `src/components/create-with-ai-dialog.tsx`, `src/routes/_app.grupos.$groupId.tsx`, `src/lib/gcom.functions.ts`
+### 3. Coluna `name_source` em `whatsapp_contact_aliases`
 
-Hoje o tipo "cta" gera só texto. Precisa gerar mensagem + 1-3 botões e enviar via Z-API `/send-button-list` (já implementado em `sendWhatsappButtons`).
+Migração adicionando:
+```sql
+ALTER TABLE public.whatsapp_contact_aliases
+  ADD COLUMN IF NOT EXISTS name_source text
+  CHECK (name_source IN ('manual','pushname','contact_api','group_meta','chat_meta','phone_fallback'));
+```
 
-- Em `generateCommunityMessage` (`gcom.functions.ts`): quando `tipo === "cta"`, alterar o prompt para responder JSON `{ "message": "...", "buttons": [{"label":"...","id":"..."}] }` (1-3 botões, labels ≤ 20 chars). Guardar a versão estruturada e devolver junto com `text` (representação textual usada como fallback e para exibir no dialog).
-- `CreateWithAIDialog`: quando `tipo === "cta"` e a resposta traz `buttons`, mostrar preview editável do texto + lista de botões (label + id) com add/remove (máx 3). O `onAccept` do CTA passa `{ text, buttons }` em vez de string; assinatura atualizada para `(payload: string | { text: string; buttons: {id:string;label:string}[] })`.
-- No route do grupo: quando `onAccept` recebe payload com `buttons`, em vez de anexar ao textarea, abrir um mini-dialog "Enviar como botão interativo" que chama `sendWhatsappButtons({ phone: groupId, message, buttons })`. Se o usuário preferir texto puro, mantém o comportamento antigo.
-- No composer, seguir suportando só texto/imagem — a rota de CTA→botão fica no dialog para deixar explícito que é um envio especial.
+`syncGroupMemberNames` só sobrescreve alias existente se o novo `name_source` for de prioridade igual ou maior. Isso impede regressão (ex.: um `group_meta` com "~" sobrescrever um `pushname` já bom).
 
-## Detalhes técnicos
+### 4. Fallback de exibição garantido
 
-- Z-API `/send-link`: `POST /send-link` body `{ phone, message, image, linkUrl, title, description, linkType?: "large" | "small" }`.
-- Z-API enquete: já usa `/send-poll`; formato validado é `{ phone, name, options }` mas algumas instâncias exigem `{ phone, poll: { name, options } }`. Implementar retry no segundo formato quando o primeiro devolver 4xx.
-- Migração `sdr_leads`: `CREATE TABLE` + `GRANT SELECT,INSERT,UPDATE,DELETE ON public.sdr_leads TO authenticated`, `GRANT ALL ... TO service_role`, RLS `auth.uid() = created_by`.
-- Nada muda no `_authenticated` gate; todas as server-fns novas usam `requireSupabaseAuth`.
+`resolveDisplayName` já retorna `formatPhoneFallback` como último recurso. Adicionar:
+- Se `name_source === "phone"` e o telefone existe em `phone-exists-batch`, o card mostra "Membro" + telefone formatado + badge "sem pushname" (já existe).
+- Novo botão no cabeçalho do grupo: **"Buscar nomes ausentes"** — chama `harvestGroupPushnames` isoladamente sem tocar em avatares (rápido, uma chamada).
 
-## Validação
+### 5. Job periódico opcional
 
-- Enviar mensagem contendo `https://youtu.be/xxxx` no grupo → verificar no WhatsApp que aparece card com thumb.
-- Clicar em "Enquete → Enviar" e conferir toast com detalhe do erro se falhar, ou aparição da enquete no grupo.
-- Executar "Sincronizar nomes" em Membros e verificar que contagem de nomes atualizados é > 0 e que os `+55...` diminuem.
-- SDR → "Cadastrar lead" cria e lista imediatamente.
-- Criar com IA → "Chamada para ação" → confirmar botões → enviar → verificar botões interativos no grupo.
+O endpoint `/api/public/hooks/run-broadcasts.ts` já existe. Adiciono `/api/public/hooks/refresh-names.ts` que roda `harvestGroupPushnames` em todos os grupos ativos — para você configurar pg_cron a cada 6h se quiser deixar rodando.
+
+## Testes
+
+Adiciono em `src/lib/__tests__/community-name.test.ts`:
+- Prioridade de `name_source` (pushname > contact_api > group_meta > chat_meta > phone_fallback).
+- Não regressão: alias com `name_source=pushname` não é sobrescrito por `group_meta`.
+- Harvest ignora `senderName` vazio, `~` puro, e igual ao número.
+
+## Arquivos alterados
+
+- `src/lib/zapi.server.ts` — export `fetchChatMessages` já existe; nenhum novo endpoint HTTP necessário.
+- `src/lib/community.functions.ts` — nova `harvestGroupPushnames`, refactor de `syncGroupMemberNames`.
+- `src/routes/_app.grupos.$groupId.tsx` — botão "Buscar nomes ausentes" + auto-run do harvest no primeiro load do grupo.
+- `supabase/migrations/*` — adiciona coluna `name_source`.
+- `src/lib/__tests__/community-name.test.ts` — novos casos.
+- `src/routes/api/public/hooks/refresh-names.ts` — endpoint opcional para cron.
+
+## Escopo fora
+
+- Integração com HubSpot (mencionada em pedidos anteriores — segue como próximo passo).
+- Migração retroativa dos dados antigos: a primeira execução do novo `syncGroupMemberNames` já cobre.

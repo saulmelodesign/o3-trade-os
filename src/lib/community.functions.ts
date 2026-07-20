@@ -239,15 +239,31 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       data,
     }): Promise<{ updated: number; total: number; avatars: number; names_cleaned: number }> => {
       const sb = await admin();
-      const { getGroupMetadata, getContactMetadata, getProfilePicture } =
+      const { getGroupMetadata, getContactMetadata, getProfilePicture, fetchChatMessages } =
         await import("./zapi.server");
       const { data: parts } = await sb
         .from("whatsapp_group_participants")
         .select("phone, name")
         .eq("group_id", data.groupId);
 
+      // FONTE PRIMÁRIA: histórico de mensagens do grupo via Z-API.
+      // senderName é o pushname/vname original do WhatsApp — independente
+      // da agenda do dono da instância. Cobre todo participante que já
+      // enviou pelo menos uma mensagem no grupo.
+      const historyPushnameMap = new Map<string, string>();
+      try {
+        const hist = await fetchChatMessages(data.groupId, 1000);
+        for (const m of hist.data ?? []) {
+          const ph = String(m.participantPhone ?? m.phone ?? "").replace(/\D/g, "");
+          if (!ph || historyPushnameMap.has(ph)) continue;
+          const cleaned = stripTildePrefix((m.senderName ?? "").trim());
+          if (cleaned && !looksLikePlaceholder(cleaned)) historyPushnameMap.set(ph, cleaned);
+        }
+      } catch (e) {
+        console.warn("[syncGroupMemberNames] fetchChatMessages (group history) failed", e);
+      }
+
       // Nomes do metadata do grupo (podem vir do aparelho — usados só como fallback).
-      // Limpa "~" e placeholders antes de guardar como fallback.
       const metaNames = new Map<string, string>();
       try {
         const gm = await getGroupMetadata(data.groupId);
@@ -300,24 +316,33 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         const phone = String(p.phone).replace(/\D/g, "");
         if (!phone) continue;
 
-        // Sempre consulta /contacts/{phone} — a Z-API retorna vname/pushname
-        // sem prefixo "~", que é a forma canônica do nome original.
+        // Nova cascata (mais confiável primeiro):
+        // 1) senderName do histórico Z-API do próprio grupo (pushname puro)
+        // 2) sender_name histórico no DB (webhook em tempo real)
+        // 3) /contacts/{phone} — vname/pushname/notify/short
+        // 4) /group-metadata — nomes com "~" já limpos
+        const fromHistory = historyPushnameMap.get(phone) ?? null;
+        const fromSenderDb = senderNameMap.get(phone) ?? null;
+
         let meta: {
           vname?: string | null;
           pushname?: string | null;
           notify?: string | null;
           short?: string | null;
         } = {};
-        try {
-          const r = await getContactMetadata(phone);
-          meta = r.data ?? {};
-        } catch (e) {
-          console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e);
+        // Só bate em /contacts se as fontes gratuitas falharam.
+        if (!fromHistory && !fromSenderDb) {
+          try {
+            const r = await getContactMetadata(phone);
+            meta = r.data ?? {};
+          } catch (e) {
+            console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e);
+          }
         }
-        // Cascata: vname/pushname/notify/short → sender_name histórico → metadata do grupo.
         const originalName =
+          fromHistory ||
+          fromSenderDb ||
           resolveOriginalName(meta, null) ||
-          senderNameMap.get(phone) ||
           metaNames.get(phone) ||
           null;
 
@@ -375,6 +400,64 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       return { updated, total: parts?.length ?? 0, avatars, names_cleaned };
     },
   );
+
+// Harvest rápido: 1 chamada Z-API para pegar o histórico do grupo e extrair
+// pushnames (senderName) de todos os autores. Não busca fotos e não chama
+// /contacts/{phone} N vezes. Ideal para "buscar nomes ausentes" pela UI.
+export const harvestGroupPushnames = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ groupId: z.string().min(1), amount: z.number().int().min(50).max(1000).default(1000) }).parse(d),
+  )
+  .handler(async ({ data }): Promise<{ updated: number; harvested: number }> => {
+    const sb = await admin();
+    const { fetchChatMessages } = await import("./zapi.server");
+
+    const pushnames = new Map<string, string>();
+    try {
+      const hist = await fetchChatMessages(data.groupId, data.amount);
+      for (const m of hist.data ?? []) {
+        const ph = String(m.participantPhone ?? m.phone ?? "").replace(/\D/g, "");
+        if (!ph || pushnames.has(ph)) continue;
+        const cleaned = stripTildePrefix((m.senderName ?? "").trim());
+        if (cleaned && !looksLikePlaceholder(cleaned)) pushnames.set(ph, cleaned);
+      }
+    } catch (e) {
+      console.warn("[harvestGroupPushnames] fetchChatMessages failed", e);
+      return { updated: 0, harvested: 0 };
+    }
+
+    const { data: existing } = await sb
+      .from("whatsapp_contact_aliases")
+      .select("phone, alias, name_source")
+      .in("phone", Array.from(pushnames.keys()));
+    const currentMap = new Map<string, { alias: string | null; name_source: string | null }>();
+    for (const a of existing ?? [])
+      currentMap.set(String(a.phone).replace(/\D/g, ""), {
+        alias: a.alias ?? null,
+        name_source: (a as { name_source?: string | null }).name_source ?? null,
+      });
+
+    let updated = 0;
+    for (const [phone, name] of pushnames) {
+      const cur = currentMap.get(phone);
+      // Nunca sobrescreve edição manual do admin (name_source='manual').
+      if (cur?.name_source === "manual") continue;
+      const curClean = stripTildePrefix((cur?.alias ?? "").trim());
+      if (curClean === name && cur?.name_source === "pushname") continue;
+
+      await sb
+        .from("whatsapp_contact_aliases")
+        .upsert({ phone, alias: name, name_source: "pushname" } as never, { onConflict: "phone" });
+      await sb
+        .from("whatsapp_group_participants")
+        .update({ name } as never)
+        .eq("phone", phone);
+      updated++;
+    }
+    return { updated, harvested: pushnames.size };
+  });
+
+
 
 // Sincroniza nomes de TODOS os telefones conhecidos (grupos + aliases) usando
 // sender_name histórico como fonte primária (é o pushname original que o
