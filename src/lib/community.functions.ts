@@ -151,52 +151,55 @@ function getHistorySenderName(message: Record<string, unknown>): string | null {
 async function loadContactListOriginalNames(
   listContacts: (page?: number, pageSize?: number) => Promise<{ ok: boolean; data: unknown; status: number; raw: string }>,
   targetPhones: Set<string>,
+  phoneToLid = new Map<string, string>(),
 ): Promise<ContactListStats> {
   const names = new Map<string, string>();
+  const lids = new Map<string, string>();
   let contactsScanned = 0;
-  const pageSize = 200;
+  // A instância atual limita efetivamente a 20 por página.
+  const pageSize = 20;
   const maxPages = 25;
 
   for (let page = 1; page <= maxPages; page++) {
     const res = await listContacts(page, pageSize);
     if (!res.ok) break;
 
-    const payload = res.data as unknown;
-    const payloadObject =
-      payload && !Array.isArray(payload) && typeof payload === "object"
-        ? (payload as { contacts?: unknown[]; data?: unknown[]; items?: unknown[]; results?: unknown[] })
-        : null;
-    const contacts = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payloadObject?.contacts)
-        ? payloadObject.contacts
-        : Array.isArray(payloadObject?.data)
-          ? payloadObject.data
-          : Array.isArray(payloadObject?.items)
-            ? payloadObject.items
-            : Array.isArray(payloadObject?.results)
-              ? payloadObject.results
-              : [];
+    const contacts = objectArray(res.data);
 
     contactsScanned += contacts.length;
-    for (const raw of contacts) {
-      const contact = raw as Record<string, unknown>;
-      const phone = phoneDigits(contact.phone ?? contact.id ?? contact.number);
-      if (!phone || !targetPhones.has(phone) || names.has(phone)) continue;
-      const original = resolveOriginalName({
-        vname: contact.vname as string | null | undefined,
-        pushname: (contact.pushname ?? contact.pushName) as string | null | undefined,
-        notify: (contact.notify ?? contact.notifyName) as string | null | undefined,
-        short: contact.short as string | null | undefined,
-        name: contact.name as string | null | undefined,
-      });
-      if (original && !looksLikePlaceholder(original)) names.set(phone, original);
-    }
+    const batch = collectParticipantNames(contacts, targetPhones, phoneToLid, false);
+    for (const [phone, lid] of batch.lids) lids.set(phone, lid);
+    for (const [phone, name] of batch.names) if (!names.has(phone)) names.set(phone, name);
 
     if (contacts.length < pageSize || names.size >= targetPhones.size) break;
   }
 
-  return { names, contactsScanned };
+  return { names, lids, contactsScanned };
+}
+
+async function loadChatListNames(
+  listChats: (page?: number, pageSize?: number) => Promise<{ ok: boolean; data: unknown; status: number; raw: string }>,
+  targetPhones: Set<string>,
+  phoneToLid = new Map<string, string>(),
+): Promise<ParticipantNameStats> {
+  const names = new Map<string, string>();
+  const lids = new Map<string, string>();
+  let scanned = 0;
+  const pageSize = 20;
+  const maxPages = 30;
+
+  for (let page = 1; page <= maxPages; page++) {
+    const res = await listChats(page, pageSize);
+    if (!res.ok) break;
+    const rows = objectArray(res.data);
+    scanned += rows.length;
+    const batch = collectParticipantNames(rows, targetPhones, phoneToLid, true);
+    for (const [phone, lid] of batch.lids) lids.set(phone, lid);
+    for (const [phone, name] of batch.names) if (!names.has(phone)) names.set(phone, name);
+    if (rows.length < pageSize || names.size >= targetPhones.size) break;
+  }
+
+  return { names, lids, scanned };
 }
 
 export type CommunityMember = {
