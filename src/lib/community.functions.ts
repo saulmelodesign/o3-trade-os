@@ -528,11 +528,12 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       // Fallback map: último sender_name original vindo do webhook (pushname),
       // por telefone. Usado quando /contacts não retorna nada útil.
       const senderNameMap = new Map<string, string>();
-      const { names: contactListNameMap, contactsScanned } = await loadContactListOriginalNames(
+      const { names: contactListNameMap, lids: contactListLids, contactsScanned } = await loadContactListOriginalNames(
         listContacts,
         targetPhones,
         phoneToLid,
       );
+      for (const [phone, lid] of contactListLids) if (!phoneToLid.has(phone)) phoneToLid.set(phone, lid);
       const chatList = await loadChatListNames(listChats, targetPhones, phoneToLid);
       for (const [phone, lid] of chatList.lids) if (!phoneToLid.has(phone)) phoneToLid.set(phone, lid);
 
@@ -830,13 +831,13 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
       by_source: Record<string, number>;
     }> => {
       const sb = await admin();
-      const { getContactMetadata, getChatMetadata, getGroupMetadata } = await import("./zapi.server");
+      const { getContactMetadata, getChatMetadata, getGroupMetadata, getLightGroupMetadata, listChats } = await import("./zapi.server");
 
       // Todos os telefones únicos (participantes + aliases + senders).
       const phones = new Set<string>();
       const [{ data: parts }, { data: aliases }, { data: senders }, { data: groups }] = await Promise.all([
-        sb.from("whatsapp_group_participants").select("phone, group_id, name"),
-        sb.from("whatsapp_contact_aliases").select("phone, alias"),
+        sb.from("whatsapp_group_participants").select("phone, group_id, name, lid"),
+        sb.from("whatsapp_contact_aliases").select("phone, alias, lid"),
         sb
           .from("whatsapp_messages")
           .select("sender_phone")
@@ -848,11 +849,26 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
       for (const a of aliases ?? []) phones.add(String(a.phone).replace(/\D/g, ""));
       for (const m of senders ?? []) phones.add(String(m.sender_phone ?? "").replace(/\D/g, ""));
       phones.delete("");
+      const targetPhones = new Set(phones);
+      const phoneToLid = new Map<string, string>();
+      for (const p of parts ?? []) {
+        const phone = phoneDigits(p.phone);
+        const lid = normalizeLid((p as { lid?: string | null }).lid);
+        if (phone && lid) phoneToLid.set(phone, lid);
+      }
+      for (const a of aliases ?? []) {
+        const phone = phoneDigits(a.phone);
+        const lid = normalizeLid((a as { lid?: string | null }).lid);
+        if (phone && lid && !phoneToLid.has(phone)) phoneToLid.set(phone, lid);
+      }
 
       // Map current alias by phone.
       const aliasMap = new Map<string, string | null>();
       for (const a of aliases ?? [])
         aliasMap.set(String(a.phone).replace(/\D/g, ""), a.alias ?? null);
+
+      const chatList = await loadChatListNames(listChats, targetPhones, phoneToLid);
+      for (const [phone, lid] of chatList.lids) if (!phoneToLid.has(phone)) phoneToLid.set(phone, lid);
 
       // Recent sender_name per phone (last known pushname).
       const senderNameMap = new Map<string, string>();
@@ -875,13 +891,15 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
       for (const g of groups ?? []) {
         try {
           const gm = await getGroupMetadata(String(g.group_id));
-          for (const p of gm.data?.participants ?? []) {
-            const ph = String(p.phone ?? "").replace(/\D/g, "");
-            if (!ph || groupMetaNameMap.has(ph)) continue;
-            const raw = p.name ?? p.short ?? "";
-            const cleaned = stripTildePrefix(raw);
-            if (cleaned && !looksLikePlaceholder(cleaned)) groupMetaNameMap.set(ph, cleaned);
-          }
+          const batch = collectParticipantNames(objectArray(gm.data?.participants ?? []), targetPhones, phoneToLid, true);
+          for (const [phone, lid] of batch.lids) phoneToLid.set(phone, lid);
+          for (const [phone, name] of batch.names) if (!groupMetaNameMap.has(phone)) groupMetaNameMap.set(phone, name);
+        } catch { /* ignore */ }
+        try {
+          const gm = await getLightGroupMetadata(String(g.group_id));
+          const batch = collectParticipantNames(objectArray(gm.data?.participants ?? []), targetPhones, phoneToLid, true);
+          for (const [phone, lid] of batch.lids) phoneToLid.set(phone, lid);
+          for (const [phone, name] of batch.names) if (!groupMetaNameMap.has(phone)) groupMetaNameMap.set(phone, name);
         } catch { /* ignore */ }
       }
 
@@ -912,6 +930,7 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
         contact_metadata: 0,
         sender_name: 0,
         chat_metadata: 0,
+        chat_list: 0,
         group_metadata: 0,
         self_intro: 0,
       };
@@ -931,11 +950,15 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
         let source: keyof typeof bySource | null = null;
 
         // 1) /contacts/{phone} — pushname/vname (nome original do WhatsApp).
-        try {
-          const r = await getContactMetadata(phone);
-          best = resolveOriginalName(r.data ?? {}, null);
-          if (best) source = "contact_metadata";
-        } catch { /* ignore */ }
+        const lid = phoneToLid.get(phone) ?? null;
+        for (const identifier of Array.from(new Set([phone, lid].filter(Boolean))) as string[]) {
+          try {
+            const r = await getContactMetadata(identifier);
+            best = resolveOriginalName(r.data ?? {}, null);
+            if (best) source = "contact_metadata";
+          } catch { /* ignore */ }
+          if (best) break;
+        }
 
         // 2) sender_name histórico.
         if (!best) {
@@ -943,22 +966,31 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
           if (s) { best = s; source = "sender_name"; }
         }
 
-        // 3) /chats/{phone} — nome do chat 1:1.
+        // 3) Lista de chats — frequentemente traz name+lid quando o contato conversou 1:1.
         if (!best) {
-          try {
-            const c = await getChatMetadata(phone);
-            const raw = stripTildePrefix((c.data?.name ?? "").trim());
-            if (raw && !looksLikePlaceholder(raw)) { best = raw; source = "chat_metadata"; }
-          } catch { /* ignore */ }
+          const s = chatList.names.get(phone);
+          if (s) { best = s; source = "chat_list"; }
         }
 
-        // 4) group-metadata participants[].
+        // 4) /chats/{phone|lid} — nome do chat 1:1.
+        if (!best) {
+          for (const identifier of Array.from(new Set([phone, lid].filter(Boolean))) as string[]) {
+            try {
+              const c = await getChatMetadata(identifier);
+              best = recordName((c.data ?? {}) as Record<string, unknown>, true);
+              if (best) source = "chat_metadata";
+            } catch { /* ignore */ }
+            if (best) break;
+          }
+        }
+
+        // 5) group-metadata participants[].
         if (!best) {
           const gm = groupMetaNameMap.get(phone);
           if (gm) { best = gm; source = "group_metadata"; }
         }
 
-        // 5) Auto-apresentação em mensagens.
+        // 6) Auto-apresentação em mensagens.
         if (!best) {
           const si = selfIntroMap.get(phone);
           if (si) { best = si; source = "self_intro"; }
@@ -968,7 +1000,7 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
         if (best !== currentClean) {
           await sb
             .from("whatsapp_contact_aliases")
-            .upsert({ phone, alias: best } as never, { onConflict: "phone" });
+            .upsert({ phone, alias: best, lid, name_source: source } as never, { onConflict: "phone" });
           await sb
             .from("whatsapp_group_participants")
             .update({ name: best } as never)
