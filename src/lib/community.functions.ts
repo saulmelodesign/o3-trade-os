@@ -77,20 +77,21 @@ async function loadContactListOriginalNames(
     const res = await listContacts(page, pageSize);
     if (!res.ok) break;
 
-    const payload = res.data as
-      | { contacts?: unknown[]; data?: unknown[]; items?: unknown[]; results?: unknown[] }
-      | unknown[]
-      | null;
+    const payload = res.data as unknown;
+    const payloadObject =
+      payload && !Array.isArray(payload) && typeof payload === "object"
+        ? (payload as { contacts?: unknown[]; data?: unknown[]; items?: unknown[]; results?: unknown[] })
+        : null;
     const contacts = Array.isArray(payload)
       ? payload
-      : Array.isArray(payload?.contacts)
-        ? payload.contacts
-        : Array.isArray(payload?.data)
-          ? payload.data
-          : Array.isArray(payload?.items)
-            ? payload.items
-            : Array.isArray(payload?.results)
-              ? payload.results
+      : Array.isArray(payloadObject?.contacts)
+        ? payloadObject.contacts
+        : Array.isArray(payloadObject?.data)
+          ? payloadObject.data
+          : Array.isArray(payloadObject?.items)
+            ? payloadObject.items
+            : Array.isArray(payloadObject?.results)
+              ? payloadObject.results
               : [];
 
     contactsScanned += contacts.length;
@@ -467,12 +468,17 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
             console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e);
           }
         }
+        const currentRaw = (p.name ?? "").trim();
+        const currentClean = stripTildePrefix(currentRaw);
+        const hadTilde = currentRaw !== currentClean && currentRaw.length > 0;
+        const fromExistingTilde = hadTilde ? usableName(currentClean) : null;
+
         const originalName =
           fromHistory ||
           fromSenderDb ||
           fromContactList ||
           resolveOriginalName(meta, null) ||
-          usableName(stripTildePrefix((p.name ?? "").trim())) ||
+          fromExistingTilde ||
           metaNames.get(phone) ||
           null;
         const source = fromHistory || fromSenderDb ? "sender_name" : fromContactList ? "contact_metadata" : "pushname";
@@ -492,10 +498,6 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
             console.warn("[syncGroupMemberNames] getProfilePicture failed", phone, e);
           }
         }
-
-        const currentRaw = (p.name ?? "").trim();
-        const currentClean = stripTildePrefix(currentRaw);
-        const hadTilde = currentRaw !== currentClean && currentRaw.length > 0;
 
         if (manualAlias) {
           if (looksLikePlaceholder(currentClean) || currentClean !== manualAlias) {

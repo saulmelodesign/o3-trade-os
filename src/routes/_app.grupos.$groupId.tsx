@@ -41,7 +41,6 @@ import {
   upsertWelcomeConfig,
   syncGroupMemberNames,
   syncChatHistory,
-  harvestGroupPushnames,
 } from "@/lib/community.functions";
 
 import {
@@ -97,7 +96,6 @@ function GroupDetailPage() {
   const sendLinkFn = useServerFn(sendWhatsappLink);
   const sendButtonsFn = useServerFn(sendWhatsappButtons);
   const syncNamesFn = useServerFn(syncGroupMemberNames);
-  const harvestFn = useServerFn(harvestGroupPushnames);
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
   const setAutoFn = useServerFn(setAutopilot);
@@ -169,8 +167,7 @@ function GroupDetailPage() {
   const [sendBusy, setSendBusy] = useState(false);
   const [namesBusy, setNamesBusy] = useState(false);
 
-  // Ao abrir o grupo: 1) harvest rápido (1 chamada Z-API para pegar pushnames
-  // do histórico do grupo), 2) sync completo por participante (com fotos).
+  // Ao abrir o grupo, roda a sincronização forte de nomes em segundo plano.
   const autoSyncedRef = useRef(false);
   useEffect(() => {
     if (!d || autoSyncedRef.current || d.members.length === 0) return;
@@ -183,7 +180,7 @@ function GroupDetailPage() {
         /* silencioso */
       }
     })();
-  }, [d, groupId, qc, syncNamesFn, harvestFn]);
+  }, [d, groupId, qc, syncNamesFn]);
 
   async function sendToGroup() {
     if (!draft.trim()) return;
