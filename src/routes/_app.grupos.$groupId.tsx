@@ -97,6 +97,7 @@ function GroupDetailPage() {
   const sendLinkFn = useServerFn(sendWhatsappLink);
   const sendButtonsFn = useServerFn(sendWhatsappButtons);
   const syncNamesFn = useServerFn(syncGroupMemberNames);
+  const harvestFn = useServerFn(harvestGroupPushnames);
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
   const setAutoFn = useServerFn(setAutopilot);
