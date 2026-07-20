@@ -8,6 +8,14 @@ function asString(v: unknown): string | null {
   if (typeof v === "string" && v.length) return v;
   return null;
 }
+function cleanName(v: unknown): string | null {
+  const s = asString(v)?.replace(/^\s*~[\s\u00a0]*/, "").trim() ?? null;
+  if (!s) return null;
+  if (s.startsWith("+")) return null;
+  const digits = s.replace(/\D/g, "");
+  if (digits.length >= 8 && digits === s.replace(/\s/g, "")) return null;
+  return s;
+}
 function asBool(v: unknown): boolean { return Boolean(v); }
 function asNum(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
@@ -73,9 +81,21 @@ export function normalizeMessage(p: AnyJson, defaultChatId?: string): Normalized
   const fromMe = asBool(p.fromMe);
   const isGroup = asBool(p.isGroup) || phone.includes("-");
   const senderPhone = isGroup
-    ? (asString(p.participantPhone) ?? null)
+    ? (asString(p.participantPhone) ??
+      asString(p.senderPhone) ??
+      asString(p.sender_phone) ??
+      asString(p.participant) ??
+      asString(p.author) ??
+      null)
     : phone;
-  const senderName = asString(p.senderName) ?? asString(p.chatName) ?? asString(p.notifyName);
+  const senderName =
+    cleanName(p.senderName) ??
+    cleanName(p.sender_name) ??
+    cleanName(p.notifyName) ??
+    cleanName(p.notify) ??
+    cleanName(p.pushName) ??
+    cleanName(p.pushname) ??
+    cleanName(p.chatName);
   const replyTo = asString((p.referencedMessage as AnyJson | undefined)?.messageId) ?? null;
   const { body, type, mediaUrl, mediaMime } = extractBody(p);
   return {

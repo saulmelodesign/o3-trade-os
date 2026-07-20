@@ -41,7 +41,6 @@ import {
   upsertWelcomeConfig,
   syncGroupMemberNames,
   syncChatHistory,
-  harvestGroupPushnames,
 } from "@/lib/community.functions";
 
 import {
@@ -97,7 +96,6 @@ function GroupDetailPage() {
   const sendLinkFn = useServerFn(sendWhatsappLink);
   const sendButtonsFn = useServerFn(sendWhatsappButtons);
   const syncNamesFn = useServerFn(syncGroupMemberNames);
-  const harvestFn = useServerFn(harvestGroupPushnames);
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
   const setAutoFn = useServerFn(setAutopilot);
@@ -169,22 +167,20 @@ function GroupDetailPage() {
   const [sendBusy, setSendBusy] = useState(false);
   const [namesBusy, setNamesBusy] = useState(false);
 
-  // Ao abrir o grupo: 1) harvest rápido (1 chamada Z-API para pegar pushnames
-  // do histórico do grupo), 2) sync completo por participante (com fotos).
+  // Ao abrir o grupo, roda a sincronização forte de nomes em segundo plano.
   const autoSyncedRef = useRef(false);
   useEffect(() => {
     if (!d || autoSyncedRef.current || d.members.length === 0) return;
     autoSyncedRef.current = true;
     (async () => {
       try {
-        await harvestFn({ data: { groupId, amount: 1000 } });
         await syncNamesFn({ data: { groupId } });
         await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
       } catch {
         /* silencioso */
       }
     })();
-  }, [d, groupId, qc, syncNamesFn, harvestFn]);
+  }, [d, groupId, qc, syncNamesFn]);
 
   async function sendToGroup() {
     if (!draft.trim()) return;
@@ -223,7 +219,10 @@ function GroupDetailPage() {
     setNamesBusy(true);
     try {
       const r = await syncNamesFn({ data: { groupId, refreshAvatars: true } });
-      toast.success(`${r.updated} de ${r.total} nomes sincronizados · ${r.avatars} fotos novas`);
+      toast.success(
+        `${r.names_found} nomes encontrados · ${r.still_missing} sem pushname · ${r.avatars} fotos novas`,
+        { description: `${r.contacts_scanned} contatos consultados na Z-API` },
+      );
       await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
     } catch (e) {
       toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
@@ -815,8 +814,11 @@ function GroupDetailPage() {
                         onClick={async () => {
                           setNamesBusy(true);
                           try {
-                            const r = await harvestFn({ data: { groupId, amount: 1000 } });
-                            toast.success(`${r.updated} nomes atualizados (${r.harvested} pushnames coletados do histórico)`);
+                            const r = await syncNamesFn({ data: { groupId, refreshAvatars: false } });
+                            toast.success(
+                              `${r.names_found} nomes encontrados · ${r.still_missing} sem pushname`,
+                              { description: `${r.contacts_scanned} contatos consultados na Z-API` },
+                            );
                             await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
                           } catch (e) {
                             toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });

@@ -126,6 +126,16 @@ describe("resolveOriginalName — priority", () => {
     expect(got).toBeNull();
   });
 
+  it("uses contact-list pushname/notify but still ignores address-book name", () => {
+    expect(resolveOriginalName({ notify: "~ Enzo", name: "Contato Salvo" })).toBe("Enzo");
+    expect(resolveOriginalName({ pushname: "Ana Cliente", name: "Ana Agenda" })).toBe("Ana Cliente");
+  });
+
+  it("does not turn phone-only contact metadata into a saved name", () => {
+    expect(resolveOriginalName({ name: "+5511998616880" })).toBeNull();
+    expect(looksLikePlaceholder("+5511998616880")).toBe(true);
+  });
+
   it("falls through to group metadata as last resort", () => {
     const got = resolveOriginalName({ name: "João Casa" }, "Grupo João");
     expect(got).toBe("Grupo João");

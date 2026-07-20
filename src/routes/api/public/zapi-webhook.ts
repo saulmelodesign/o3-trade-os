@@ -16,6 +16,9 @@ function asString(v: unknown): string | null {
   return null;
 }
 function asBool(v: unknown): boolean { return Boolean(v); }
+function phoneDigits(v: unknown): string {
+  return String(v ?? "").replace(/\D/g, "");
+}
 
 async function logEvent(supabaseAdmin: any, eventType: string, instanceId: string | null, payload: AnyJson) {
   try {
@@ -113,6 +116,31 @@ export const Route = createFileRoute("/api/public/zapi-webhook")({
               if (error) console.error("[zapi-webhook] message upsert error:", error);
             } catch (e) {
               console.error("[zapi-webhook] message upsert exception:", e);
+            }
+
+            const cleanedName = typeof norm.sender_name === "string" ? norm.sender_name.trim() : "";
+            const senderDigits = phoneDigits(norm.sender_phone);
+            if (!fromMe && isGroup && senderDigits && cleanedName) {
+              try {
+                const { data: current } = await supabaseAdmin
+                  .from("whatsapp_contact_aliases")
+                  .select("alias, name_source")
+                  .eq("phone", senderDigits)
+                  .maybeSingle();
+                if ((current as { name_source?: string | null } | null)?.name_source !== "manual") {
+                  await supabaseAdmin.from("whatsapp_contact_aliases").upsert(
+                    { phone: senderDigits, alias: cleanedName, name_source: "sender_name" } as never,
+                    { onConflict: "phone" },
+                  );
+                  await supabaseAdmin
+                    .from("whatsapp_group_participants")
+                    .update({ name: cleanedName } as never)
+                    .eq("group_id", phone)
+                    .eq("phone", senderDigits);
+                }
+              } catch (e) {
+                console.error("[zapi-webhook] sender_name alias update exception:", e);
+              }
             }
           }
 
