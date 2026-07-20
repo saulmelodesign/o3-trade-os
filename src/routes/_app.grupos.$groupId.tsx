@@ -169,21 +169,22 @@ function GroupDetailPage() {
   const [sendBusy, setSendBusy] = useState(false);
   const [namesBusy, setNamesBusy] = useState(false);
 
-  // Auto-sync de nomes 1x por abertura do grupo: garante que nomes antigos
-  // (salvos no aparelho) sejam substituídos pelo pushname atual do WhatsApp.
+  // Ao abrir o grupo: 1) harvest rápido (1 chamada Z-API para pegar pushnames
+  // do histórico do grupo), 2) sync completo por participante (com fotos).
   const autoSyncedRef = useRef(false);
   useEffect(() => {
     if (!d || autoSyncedRef.current || d.members.length === 0) return;
     autoSyncedRef.current = true;
     (async () => {
       try {
+        await harvestFn({ data: { groupId, amount: 1000 } });
         await syncNamesFn({ data: { groupId } });
         await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
       } catch {
         /* silencioso */
       }
     })();
-  }, [d, groupId, qc, syncNamesFn]);
+  }, [d, groupId, qc, syncNamesFn, harvestFn]);
 
   async function sendToGroup() {
     if (!draft.trim()) return;
