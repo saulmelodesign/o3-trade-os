@@ -316,24 +316,33 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         const phone = String(p.phone).replace(/\D/g, "");
         if (!phone) continue;
 
-        // Sempre consulta /contacts/{phone} — a Z-API retorna vname/pushname
-        // sem prefixo "~", que é a forma canônica do nome original.
+        // Nova cascata (mais confiável primeiro):
+        // 1) senderName do histórico Z-API do próprio grupo (pushname puro)
+        // 2) sender_name histórico no DB (webhook em tempo real)
+        // 3) /contacts/{phone} — vname/pushname/notify/short
+        // 4) /group-metadata — nomes com "~" já limpos
+        const fromHistory = historyPushnameMap.get(phone) ?? null;
+        const fromSenderDb = senderNameMap.get(phone) ?? null;
+
         let meta: {
           vname?: string | null;
           pushname?: string | null;
           notify?: string | null;
           short?: string | null;
         } = {};
-        try {
-          const r = await getContactMetadata(phone);
-          meta = r.data ?? {};
-        } catch (e) {
-          console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e);
+        // Só bate em /contacts se as fontes gratuitas falharam.
+        if (!fromHistory && !fromSenderDb) {
+          try {
+            const r = await getContactMetadata(phone);
+            meta = r.data ?? {};
+          } catch (e) {
+            console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e);
+          }
         }
-        // Cascata: vname/pushname/notify/short → sender_name histórico → metadata do grupo.
         const originalName =
+          fromHistory ||
+          fromSenderDb ||
           resolveOriginalName(meta, null) ||
-          senderNameMap.get(phone) ||
           metaNames.get(phone) ||
           null;
 
