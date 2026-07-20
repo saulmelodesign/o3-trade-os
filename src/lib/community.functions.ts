@@ -401,6 +401,64 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
     },
   );
 
+// Harvest rápido: 1 chamada Z-API para pegar o histórico do grupo e extrair
+// pushnames (senderName) de todos os autores. Não busca fotos e não chama
+// /contacts/{phone} N vezes. Ideal para "buscar nomes ausentes" pela UI.
+export const harvestGroupPushnames = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ groupId: z.string().min(1), amount: z.number().int().min(50).max(1000).default(1000) }).parse(d),
+  )
+  .handler(async ({ data }): Promise<{ updated: number; harvested: number }> => {
+    const sb = await admin();
+    const { fetchChatMessages } = await import("./zapi.server");
+
+    const pushnames = new Map<string, string>();
+    try {
+      const hist = await fetchChatMessages(data.groupId, data.amount);
+      for (const m of hist.data ?? []) {
+        const ph = String(m.participantPhone ?? m.phone ?? "").replace(/\D/g, "");
+        if (!ph || pushnames.has(ph)) continue;
+        const cleaned = stripTildePrefix((m.senderName ?? "").trim());
+        if (cleaned && !looksLikePlaceholder(cleaned)) pushnames.set(ph, cleaned);
+      }
+    } catch (e) {
+      console.warn("[harvestGroupPushnames] fetchChatMessages failed", e);
+      return { updated: 0, harvested: 0 };
+    }
+
+    const { data: existing } = await sb
+      .from("whatsapp_contact_aliases")
+      .select("phone, alias, name_source")
+      .in("phone", Array.from(pushnames.keys()));
+    const currentMap = new Map<string, { alias: string | null; name_source: string | null }>();
+    for (const a of existing ?? [])
+      currentMap.set(String(a.phone).replace(/\D/g, ""), {
+        alias: a.alias ?? null,
+        name_source: (a as { name_source?: string | null }).name_source ?? null,
+      });
+
+    let updated = 0;
+    for (const [phone, name] of pushnames) {
+      const cur = currentMap.get(phone);
+      // Nunca sobrescreve edição manual do admin (name_source='manual').
+      if (cur?.name_source === "manual") continue;
+      const curClean = stripTildePrefix((cur?.alias ?? "").trim());
+      if (curClean === name && cur?.name_source === "pushname") continue;
+
+      await sb
+        .from("whatsapp_contact_aliases")
+        .upsert({ phone, alias: name, name_source: "pushname" } as never, { onConflict: "phone" });
+      await sb
+        .from("whatsapp_group_participants")
+        .update({ name } as never)
+        .eq("phone", phone);
+      updated++;
+    }
+    return { updated, harvested: pushnames.size };
+  });
+
+
+
 // Sincroniza nomes de TODOS os telefones conhecidos (grupos + aliases) usando
 // sender_name histórico como fonte primária (é o pushname original que o
 // WhatsApp entrega no evento de mensagem, sempre sem "~" e sem depender da
