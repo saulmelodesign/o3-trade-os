@@ -168,7 +168,13 @@ export type ZChatMessage = {
   zaapId?: string;
   phone?: string;
   participantPhone?: string;
+  senderPhone?: string;
+  sender_phone?: string;
   senderName?: string;
+  sender_name?: string;
+  notifyName?: string;
+  pushName?: string;
+  pushname?: string;
   chatName?: string;
   fromMe?: boolean;
   isGroup?: boolean;
