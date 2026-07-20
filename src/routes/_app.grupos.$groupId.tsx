@@ -808,14 +808,36 @@ function GroupDetailPage() {
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
                     <CardTitle className="text-base">Membros ({d.members.length})</CardTitle>
-                    <Button size="sm" variant="outline" onClick={syncNames} disabled={namesBusy}>
-                      {namesBusy ? (
-                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                      ) : (
-                        <RefreshCw className="mr-1 h-3 w-3" />
-                      )}
-                      Sincronizar nomes
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          setNamesBusy(true);
+                          try {
+                            const r = await harvestFn({ data: { groupId, amount: 1000 } });
+                            toast.success(`${r.updated} nomes atualizados (${r.harvested} pushnames coletados do histórico)`);
+                            await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
+                          } catch (e) {
+                            toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
+                          } finally {
+                            setNamesBusy(false);
+                          }
+                        }}
+                        disabled={namesBusy}
+                      >
+                        <Sparkles className="mr-1 h-3 w-3" />
+                        Buscar nomes ausentes
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={syncNames} disabled={namesBusy}>
+                        {namesBusy ? (
+                          <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="mr-1 h-3 w-3" />
+                        )}
+                        Sincronizar nomes
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent>
                     <ScrollArea className="h-[60vh]">
