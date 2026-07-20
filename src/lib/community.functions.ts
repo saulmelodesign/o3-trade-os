@@ -347,7 +347,7 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       still_missing: number;
     }> => {
       const sb = await admin();
-      const { getGroupMetadata, getContactMetadata, getProfilePicture, fetchChatMessages, listContacts } =
+      const { getGroupMetadata, getLightGroupMetadata, getContactMetadata, getChatMetadata, getProfilePicture, fetchChatMessages, listContacts } =
         await import("./zapi.server");
       const { data: parts } = await sb
         .from("whatsapp_group_participants")
@@ -384,6 +384,17 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         }
       } catch (e) {
         console.warn("[syncGroupMemberNames] getGroupMetadata failed", e);
+      }
+      try {
+        const gm = await getLightGroupMetadata(data.groupId);
+        for (const p of gm.data?.participants ?? []) {
+          const phone = String(p.phone ?? "").replace(/\D/g, "");
+          const raw = (p.name || p.short || "").trim();
+          const cleaned = stripTildePrefix(raw);
+          if (phone && cleaned && !looksLikePlaceholder(cleaned) && !metaNames.has(phone)) metaNames.set(phone, cleaned);
+        }
+      } catch (e) {
+        console.warn("[syncGroupMemberNames] getLightGroupMetadata failed", e);
       }
 
       const { data: existingAliases } = await sb
@@ -459,6 +470,7 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           notify?: string | null;
           short?: string | null;
         } = {};
+        let chatName: string | null = null;
         // Só bate em /contacts se as fontes gratuitas falharam.
         if (!fromHistory && !fromSenderDb && !fromContactList && !manualAlias) {
           try {
@@ -466,6 +478,21 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
             meta = r.data ?? {};
           } catch (e) {
             console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e);
+          }
+        }
+        if (!fromHistory && !fromSenderDb && !fromContactList && !manualAlias) {
+          try {
+            const c = await getChatMetadata(phone);
+            chatName = usableName(
+              c.data?.vname ??
+                c.data?.pushname ??
+                c.data?.pushName ??
+                c.data?.notify ??
+                c.data?.short ??
+                c.data?.name,
+            );
+          } catch (e) {
+            console.warn("[syncGroupMemberNames] getChatMetadata failed", phone, e);
           }
         }
         const currentRaw = (p.name ?? "").trim();
@@ -478,10 +505,11 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           fromSenderDb ||
           fromContactList ||
           resolveOriginalName(meta, null) ||
+          chatName ||
           fromExistingTilde ||
           metaNames.get(phone) ||
           null;
-        const source = fromHistory || fromSenderDb ? "sender_name" : fromContactList ? "contact_metadata" : "pushname";
+        const source = fromHistory || fromSenderDb ? "sender_name" : chatName ? "chat_metadata" : fromContactList ? "contact_metadata" : "pushname";
 
         // Foto de perfil: busca quando ainda não temos OU quando refreshAvatars=true.
         let avatar_url: string | null = aliasAvatarMap.get(phone) ?? null;

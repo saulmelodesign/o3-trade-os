@@ -47,10 +47,16 @@ export const zapiPOST = <T>(path: string, json?: unknown) => req<T>(path, { meth
 export type ZChat = {
   phone?: string;
   name?: string;
+  short?: string;
+  notify?: string;
+  pushname?: string;
+  pushName?: string;
+  vname?: string;
+  profileThumbnail?: string;
+  imageUrl?: string;
   unread?: number;
   lastMessageTime?: number;
   isGroup?: boolean;
-  imageUrl?: string;
 };
 export type ZContact = {
   phone?: string;
@@ -96,6 +102,9 @@ export async function listGroups(page = 1, pageSize = 100) {
 }
 export async function getGroupMetadata(groupId: string) {
   return zapiGET<ZGroup>(`/group-metadata/${encodeURIComponent(groupId)}`);
+}
+export async function getLightGroupMetadata(groupId: string) {
+  return zapiGET<ZGroup>(`/light-group-metadata/${encodeURIComponent(groupId)}`);
 }
 
 // ---- send ----
