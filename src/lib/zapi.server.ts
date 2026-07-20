@@ -46,6 +46,7 @@ export const zapiPOST = <T>(path: string, json?: unknown) => req<T>(path, { meth
 
 export type ZChat = {
   phone?: string;
+  lid?: string;
   name?: string;
   short?: string;
   notify?: string;
@@ -60,11 +61,15 @@ export type ZChat = {
 };
 export type ZContact = {
   phone?: string;
+  lid?: string;
   name?: string;     // nome salvo na agenda do dono da instância
   short?: string;
   notify?: string;   // pushname — nome original do WhatsApp do contato
+  notifyName?: string;
   pushname?: string; // alias em alguns payloads Z-API
+  pushName?: string;
   vname?: string;    // nome verificado (WhatsApp Business)
+  imgUrl?: string;
 };
 export type ZGroup = {
   phone?: string;       // group id (xxxxx-yyyy@g.us in some payloads, or just digits)
@@ -74,7 +79,7 @@ export type ZGroup = {
   imageUrl?: string;
   owner?: string;
   isGroup?: boolean;
-  participants?: { phone: string; isAdmin?: boolean; isSuperAdmin?: boolean; name?: string; short?: string }[];
+  participants?: { phone: string; lid?: string; senderLid?: string; isAdmin?: boolean; isSuperAdmin?: boolean; name?: string; short?: string; pushName?: string; pushname?: string; notify?: string; vname?: string }[];
 };
 
 export async function getInstanceStatus() {

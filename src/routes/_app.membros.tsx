@@ -31,6 +31,7 @@ import {
   RefreshCw,
   Loader2,
 } from "lucide-react";
+
 import { toast } from "sonner";
 import {
   listMembers,
@@ -40,6 +41,21 @@ import {
 } from "@/lib/gcom.functions";
 import { syncAllMemberNames } from "@/lib/community.functions";
 import { useRole } from "@/hooks/use-role";
+
+function formatNameSources(stats?: Record<string, number>) {
+  const labels: Record<string, string> = {
+    contact_metadata: "metadados do contato",
+    sender_name: "histórico/webhook",
+    chat_list: "lista de chats",
+    chat_metadata: "metadados do chat",
+    group_metadata: "metadata do grupo",
+    self_intro: "autoapresentação",
+  };
+  return Object.entries(stats ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => `${count} ${labels[key] ?? key}`)
+    .join(" · ");
+}
 
 export const Route = createFileRoute("/_app/membros")({
   head: () => ({
@@ -125,6 +141,7 @@ function MembrosPage() {
       const r = await syncAllFn({ data: { onlyMissing: true } });
       toast.success(
         `${r.updated} nomes atualizados de ${r.scanned} contatos · ${r.names_cleaned} limpezas`,
+        { description: formatNameSources(r.by_source) || "Nenhuma fonte externa retornou novos nomes" },
       );
       qc.invalidateQueries({ queryKey: ["members"] });
     } catch (e) {

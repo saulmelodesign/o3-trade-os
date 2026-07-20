@@ -20,11 +20,19 @@ type AliasRow = {
   alias: string | null;
   avatar_url?: string | null;
   name_source?: string | null;
+  lid?: string | null;
 };
 
 type ContactListStats = {
   names: Map<string, string>;
+  lids: Map<string, string>;
   contactsScanned: number;
+};
+
+type ParticipantNameStats = {
+  names: Map<string, string>;
+  lids: Map<string, string>;
+  scanned: number;
 };
 
 function phoneDigits(value: unknown): string {
@@ -34,6 +42,82 @@ function phoneDigits(value: unknown): string {
 function usableName(value: string | null | undefined): string | null {
   const cleaned = stripTildePrefix((value ?? "").trim());
   return cleaned && !looksLikePlaceholder(cleaned) ? cleaned : null;
+}
+
+function normalizeLid(value: unknown): string | null {
+  const s = String(value ?? "").trim();
+  return s.endsWith("@lid") ? s : null;
+}
+
+function objectArray(payload: unknown): Record<string, unknown>[] {
+  const obj = payload && !Array.isArray(payload) && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+  const nestedData = obj?.data && !Array.isArray(obj.data) && typeof obj.data === "object" ? (obj.data as Record<string, unknown>) : null;
+  const arr = Array.isArray(payload)
+    ? payload
+    : Array.isArray(obj?.participants)
+      ? obj.participants
+      : Array.isArray(obj?.contacts)
+        ? obj.contacts
+        : Array.isArray(obj?.items)
+          ? obj.items
+          : Array.isArray(obj?.results)
+            ? obj.results
+            : Array.isArray(obj?.data)
+              ? obj.data
+              : Array.isArray(nestedData?.participants)
+                ? nestedData.participants
+                : [];
+  return arr.filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item));
+}
+
+function recordPhone(record: Record<string, unknown>): string {
+  return phoneDigits(record.phone ?? record.phoneNumber ?? record.number ?? record.id ?? record.participant ?? record.jid);
+}
+
+function recordLid(record: Record<string, unknown>): string | null {
+  return normalizeLid(record.lid ?? record.senderLid ?? record.participantLid ?? record.chatLid ?? record.contactLid);
+}
+
+function recordName(record: Record<string, unknown>, includeDisplayName = false): string | null {
+  return (
+    usableName(record.vname as string | null | undefined) ||
+    usableName((record.pushname ?? record.pushName) as string | null | undefined) ||
+    usableName((record.notify ?? record.notifyName) as string | null | undefined) ||
+    usableName(record.short as string | null | undefined) ||
+    (includeDisplayName
+      ? usableName((record.name ?? record.displayName ?? record.formattedName) as string | null | undefined)
+      : null)
+  );
+}
+
+function lidToPhoneMap(phoneToLid: Map<string, string>) {
+  const lidToPhone = new Map<string, string>();
+  for (const [phone, lid] of phoneToLid) lidToPhone.set(lid, phone);
+  return lidToPhone;
+}
+
+function collectParticipantNames(
+  rows: Record<string, unknown>[],
+  targetPhones: Set<string>,
+  phoneToLid: Map<string, string>,
+  includeDisplayName = false,
+): ParticipantNameStats {
+  const names = new Map<string, string>();
+  const lids = new Map<string, string>();
+  const lidToPhone = lidToPhoneMap(phoneToLid);
+
+  for (const row of rows) {
+    const rawPhone = recordPhone(row);
+    const lid = recordLid(row);
+    const phone = rawPhone && targetPhones.has(rawPhone) ? rawPhone : lid ? lidToPhone.get(lid) ?? "" : "";
+    if (!phone || !targetPhones.has(phone)) continue;
+    if (lid) lids.set(phone, lid);
+    if (names.has(phone)) continue;
+    const name = recordName(row, includeDisplayName);
+    if (name) names.set(phone, name);
+  }
+
+  return { names, lids, scanned: rows.length };
 }
 
 function getHistorySenderPhone(message: Record<string, unknown>, groupId?: string): string {
@@ -67,52 +151,55 @@ function getHistorySenderName(message: Record<string, unknown>): string | null {
 async function loadContactListOriginalNames(
   listContacts: (page?: number, pageSize?: number) => Promise<{ ok: boolean; data: unknown; status: number; raw: string }>,
   targetPhones: Set<string>,
+  phoneToLid = new Map<string, string>(),
 ): Promise<ContactListStats> {
   const names = new Map<string, string>();
+  const lids = new Map<string, string>();
   let contactsScanned = 0;
-  const pageSize = 200;
+  // A instância atual limita efetivamente a 20 por página.
+  const pageSize = 20;
   const maxPages = 25;
 
   for (let page = 1; page <= maxPages; page++) {
     const res = await listContacts(page, pageSize);
     if (!res.ok) break;
 
-    const payload = res.data as unknown;
-    const payloadObject =
-      payload && !Array.isArray(payload) && typeof payload === "object"
-        ? (payload as { contacts?: unknown[]; data?: unknown[]; items?: unknown[]; results?: unknown[] })
-        : null;
-    const contacts = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payloadObject?.contacts)
-        ? payloadObject.contacts
-        : Array.isArray(payloadObject?.data)
-          ? payloadObject.data
-          : Array.isArray(payloadObject?.items)
-            ? payloadObject.items
-            : Array.isArray(payloadObject?.results)
-              ? payloadObject.results
-              : [];
+    const contacts = objectArray(res.data);
 
     contactsScanned += contacts.length;
-    for (const raw of contacts) {
-      const contact = raw as Record<string, unknown>;
-      const phone = phoneDigits(contact.phone ?? contact.id ?? contact.number);
-      if (!phone || !targetPhones.has(phone) || names.has(phone)) continue;
-      const original = resolveOriginalName({
-        vname: contact.vname as string | null | undefined,
-        pushname: (contact.pushname ?? contact.pushName) as string | null | undefined,
-        notify: (contact.notify ?? contact.notifyName) as string | null | undefined,
-        short: contact.short as string | null | undefined,
-        name: contact.name as string | null | undefined,
-      });
-      if (original && !looksLikePlaceholder(original)) names.set(phone, original);
-    }
+    const batch = collectParticipantNames(contacts, targetPhones, phoneToLid, false);
+    for (const [phone, lid] of batch.lids) lids.set(phone, lid);
+    for (const [phone, name] of batch.names) if (!names.has(phone)) names.set(phone, name);
 
     if (contacts.length < pageSize || names.size >= targetPhones.size) break;
   }
 
-  return { names, contactsScanned };
+  return { names, lids, contactsScanned };
+}
+
+async function loadChatListNames(
+  listChats: (page?: number, pageSize?: number) => Promise<{ ok: boolean; data: unknown; status: number; raw: string }>,
+  targetPhones: Set<string>,
+  phoneToLid = new Map<string, string>(),
+): Promise<ParticipantNameStats> {
+  const names = new Map<string, string>();
+  const lids = new Map<string, string>();
+  let scanned = 0;
+  const pageSize = 20;
+  const maxPages = 30;
+
+  for (let page = 1; page <= maxPages; page++) {
+    const res = await listChats(page, pageSize);
+    if (!res.ok) break;
+    const rows = objectArray(res.data);
+    scanned += rows.length;
+    const batch = collectParticipantNames(rows, targetPhones, phoneToLid, true);
+    for (const [phone, lid] of batch.lids) lids.set(phone, lid);
+    for (const [phone, name] of batch.names) if (!names.has(phone)) names.set(phone, name);
+    if (rows.length < pageSize || names.size >= targetPhones.size) break;
+  }
+
+  return { names, lids, scanned };
 }
 
 export type CommunityMember = {
@@ -345,14 +432,24 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       contacts_scanned: number;
       names_found: number;
       still_missing: number;
+      by_source: Record<string, number>;
     }> => {
       const sb = await admin();
-      const { getGroupMetadata, getLightGroupMetadata, getContactMetadata, getChatMetadata, getProfilePicture, fetchChatMessages, listContacts } =
+      const { getGroupMetadata, getLightGroupMetadata, getContactMetadata, getChatMetadata, getProfilePicture, fetchChatMessages, listContacts, listChats } =
         await import("./zapi.server");
       const { data: parts } = await sb
         .from("whatsapp_group_participants")
-        .select("phone, name")
+        .select("phone, name, lid")
         .eq("group_id", data.groupId);
+
+      const phones = (parts ?? []).map((p) => phoneDigits(p.phone)).filter(Boolean);
+      const targetPhones = new Set(phones);
+      const phoneToLid = new Map<string, string>();
+      for (const p of parts ?? []) {
+        const phone = phoneDigits(p.phone);
+        const lid = normalizeLid((p as { lid?: string | null }).lid);
+        if (phone && lid) phoneToLid.set(phone, lid);
+      }
 
       // FONTE PRIMÁRIA: histórico de mensagens do grupo via Z-API.
       // senderName é o pushname/vname original do WhatsApp — independente
@@ -376,30 +473,41 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       const metaNames = new Map<string, string>();
       try {
         const gm = await getGroupMetadata(data.groupId);
-        for (const p of gm.data?.participants ?? []) {
-          const phone = String(p.phone ?? "").replace(/\D/g, "");
-          const raw = (p.name || p.short || "").trim();
-          const cleaned = stripTildePrefix(raw);
-          if (phone && cleaned && !looksLikePlaceholder(cleaned)) metaNames.set(phone, cleaned);
-        }
+        const batch = collectParticipantNames(objectArray(gm.data?.participants ?? []), targetPhones, phoneToLid, true);
+        for (const [phone, lid] of batch.lids) phoneToLid.set(phone, lid);
+        for (const [phone, name] of batch.names) metaNames.set(phone, name);
       } catch (e) {
         console.warn("[syncGroupMemberNames] getGroupMetadata failed", e);
       }
       try {
         const gm = await getLightGroupMetadata(data.groupId);
-        for (const p of gm.data?.participants ?? []) {
-          const phone = String(p.phone ?? "").replace(/\D/g, "");
-          const raw = (p.name || p.short || "").trim();
-          const cleaned = stripTildePrefix(raw);
-          if (phone && cleaned && !looksLikePlaceholder(cleaned) && !metaNames.has(phone)) metaNames.set(phone, cleaned);
-        }
+        const batch = collectParticipantNames(objectArray(gm.data?.participants ?? []), targetPhones, phoneToLid, true);
+        for (const [phone, lid] of batch.lids) phoneToLid.set(phone, lid);
+        for (const [phone, name] of batch.names) if (!metaNames.has(phone)) metaNames.set(phone, name);
       } catch (e) {
         console.warn("[syncGroupMemberNames] getLightGroupMetadata failed", e);
       }
 
+      const wapiNames = new Map<string, string>();
+      try {
+        const { getWapiGroupParticipants, getWapiGroupMetadata } = await import("./wapi.server");
+        const [wp, wm] = await Promise.allSettled([
+          getWapiGroupParticipants(data.groupId),
+          getWapiGroupMetadata(data.groupId),
+        ]);
+        for (const res of [wp, wm]) {
+          if (res.status !== "fulfilled" || !res.value.ok) continue;
+          const batch = collectParticipantNames(objectArray(res.value.data), targetPhones, phoneToLid, true);
+          for (const [phone, lid] of batch.lids) phoneToLid.set(phone, lid);
+          for (const [phone, name] of batch.names) if (!wapiNames.has(phone)) wapiNames.set(phone, name);
+        }
+      } catch (e) {
+        console.warn("[syncGroupMemberNames] W-API fallback unavailable", e);
+      }
+
       const { data: existingAliases } = await sb
         .from("whatsapp_contact_aliases")
-        .select("phone, alias, avatar_url, name_source");
+        .select("phone, alias, avatar_url, name_source, lid");
       const aliasAvatarMap = new Map<string, string | null>();
       const aliasMap = new Map<string, AliasRow>();
       for (const a of existingAliases ?? []) {
@@ -409,6 +517,8 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           (a as { avatar_url?: string | null }).avatar_url ?? null,
         );
         aliasMap.set(phone, a as AliasRow);
+        const lid = normalizeLid((a as AliasRow).lid);
+        if (phone && lid && !phoneToLid.has(phone)) phoneToLid.set(phone, lid);
       }
 
       let updated = 0;
@@ -418,12 +528,14 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
       // Fallback map: último sender_name original vindo do webhook (pushname),
       // por telefone. Usado quando /contacts não retorna nada útil.
       const senderNameMap = new Map<string, string>();
-      const phones = (parts ?? []).map((p) => phoneDigits(p.phone)).filter(Boolean);
-      const targetPhones = new Set(phones);
-      const { names: contactListNameMap, contactsScanned } = await loadContactListOriginalNames(
+      const { names: contactListNameMap, lids: contactListLids, contactsScanned } = await loadContactListOriginalNames(
         listContacts,
         targetPhones,
+        phoneToLid,
       );
+      for (const [phone, lid] of contactListLids) if (!phoneToLid.has(phone)) phoneToLid.set(phone, lid);
+      const chatList = await loadChatListNames(listChats, targetPhones, phoneToLid);
+      for (const [phone, lid] of chatList.lids) if (!phoneToLid.has(phone)) phoneToLid.set(phone, lid);
 
       if (phones.length > 0) {
         const { data: recent } = await sb
@@ -444,10 +556,31 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
 
       let namesFound = 0;
       let stillMissing = 0;
+      const bySource: Record<string, number> = {
+        group_history: 0,
+        webhook: 0,
+        contact_list: 0,
+        contact_metadata: 0,
+        chat_list: 0,
+        chat_metadata: 0,
+        wapi: 0,
+        group_metadata: 0,
+        tilde: 0,
+        manual: 0,
+      };
 
       for (const p of parts ?? []) {
         const phone = phoneDigits(p.phone);
         if (!phone) continue;
+        const lid = phoneToLid.get(phone) ?? null;
+        const currentLid = normalizeLid((p as { lid?: string | null }).lid);
+        if (lid && lid !== currentLid) {
+          await sb
+            .from("whatsapp_group_participants")
+            .update({ lid } as never)
+            .eq("group_id", data.groupId)
+            .eq("phone", phone);
+        }
         const alias = aliasMap.get(phone);
         const currentAlias = stripTildePrefix((alias?.alias ?? "").trim());
         const aliasIsManual = alias?.name_source === "manual";
@@ -463,36 +596,32 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         const fromHistory = historyPushnameMap.get(phone) ?? null;
         const fromSenderDb = senderNameMap.get(phone) ?? null;
         const fromContactList = contactListNameMap.get(phone) ?? null;
+        const fromChatList = chatList.names.get(phone) ?? null;
+        const fromWapi = wapiNames.get(phone) ?? null;
 
-        let meta: {
-          vname?: string | null;
-          pushname?: string | null;
-          notify?: string | null;
-          short?: string | null;
-        } = {};
+        let contactMetaName: string | null = null;
         let chatName: string | null = null;
         // Só bate em /contacts se as fontes gratuitas falharam.
-        if (!fromHistory && !fromSenderDb && !fromContactList && !manualAlias) {
-          try {
-            const r = await getContactMetadata(phone);
-            meta = r.data ?? {};
-          } catch (e) {
-            console.warn("[syncGroupMemberNames] getContactMetadata failed", phone, e);
+        if (!fromHistory && !fromSenderDb && !fromContactList && !fromChatList && !fromWapi && !manualAlias) {
+          for (const identifier of Array.from(new Set([phone, lid].filter(Boolean))) as string[]) {
+            try {
+              const r = await getContactMetadata(identifier);
+              contactMetaName = resolveOriginalName(r.data ?? {}, null);
+              if (contactMetaName) break;
+            } catch (e) {
+              console.warn("[syncGroupMemberNames] getContactMetadata failed", identifier, e);
+            }
           }
         }
-        if (!fromHistory && !fromSenderDb && !fromContactList && !manualAlias) {
-          try {
-            const c = await getChatMetadata(phone);
-            chatName = usableName(
-              c.data?.vname ??
-                c.data?.pushname ??
-                c.data?.pushName ??
-                c.data?.notify ??
-                c.data?.short ??
-                c.data?.name,
-            );
-          } catch (e) {
-            console.warn("[syncGroupMemberNames] getChatMetadata failed", phone, e);
+        if (!fromHistory && !fromSenderDb && !fromContactList && !fromChatList && !fromWapi && !contactMetaName && !manualAlias) {
+          for (const identifier of Array.from(new Set([phone, lid].filter(Boolean))) as string[]) {
+            try {
+              const c = await getChatMetadata(identifier);
+              chatName = recordName((c.data ?? {}) as Record<string, unknown>, true);
+              if (chatName) break;
+            } catch (e) {
+              console.warn("[syncGroupMemberNames] getChatMetadata failed", identifier, e);
+            }
           }
         }
         const currentRaw = (p.name ?? "").trim();
@@ -504,26 +633,49 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           fromHistory ||
           fromSenderDb ||
           fromContactList ||
-          resolveOriginalName(meta, null) ||
+          contactMetaName ||
+          fromChatList ||
           chatName ||
+          fromWapi ||
           fromExistingTilde ||
           metaNames.get(phone) ||
           null;
-        const source = fromHistory || fromSenderDb ? "sender_name" : chatName ? "chat_metadata" : fromContactList ? "contact_metadata" : "pushname";
+        const source = fromHistory
+          ? "group_history"
+          : fromSenderDb
+            ? "webhook"
+            : fromContactList
+              ? "contact_list"
+              : contactMetaName
+                ? "contact_metadata"
+                : fromChatList
+                  ? "chat_list"
+                  : chatName
+                    ? "chat_metadata"
+                    : fromWapi
+                      ? "wapi"
+                      : fromExistingTilde
+                        ? "tilde"
+                        : metaNames.get(phone)
+                          ? "group_metadata"
+                          : "pushname";
 
         // Foto de perfil: busca quando ainda não temos OU quando refreshAvatars=true.
         let avatar_url: string | null = aliasAvatarMap.get(phone) ?? null;
         if (!avatar_url || data.refreshAvatars) {
-          try {
-            const pic = await getProfilePicture(phone);
-            if (pic.ok && pic.data?.link && pic.data.link !== avatar_url) {
-              avatar_url = pic.data.link;
-              avatars++;
-            } else if (!pic.ok) {
-              console.warn("[syncGroupMemberNames] getProfilePicture non-ok", phone, pic.status);
+          for (const identifier of Array.from(new Set([phone, lid].filter(Boolean))) as string[]) {
+            try {
+              const pic = await getProfilePicture(identifier);
+              if (pic.ok && pic.data?.link && pic.data.link !== "null" && pic.data.link !== avatar_url) {
+                avatar_url = pic.data.link;
+                avatars++;
+                break;
+              } else if (!pic.ok) {
+                console.warn("[syncGroupMemberNames] getProfilePicture non-ok", identifier, pic.status);
+              }
+            } catch (e) {
+              console.warn("[syncGroupMemberNames] getProfilePicture failed", identifier, e);
             }
-          } catch (e) {
-            console.warn("[syncGroupMemberNames] getProfilePicture failed", phone, e);
           }
         }
 
@@ -539,9 +691,10 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           if (avatar_url && avatar_url !== alias?.avatar_url) {
             await sb
               .from("whatsapp_contact_aliases")
-              .upsert({ phone, alias: manualAlias, avatar_url, name_source: "manual" } as never, { onConflict: "phone" });
+              .upsert({ phone, alias: manualAlias, avatar_url, lid, name_source: "manual" } as never, { onConflict: "phone" });
           }
           namesFound++;
+          bySource.manual++;
         } else if (originalName) {
           if (looksLikePlaceholder(currentClean) || hadTilde || currentClean !== originalName) {
             await sb
@@ -554,8 +707,9 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           }
           await sb
             .from("whatsapp_contact_aliases")
-            .upsert({ phone, alias: originalName, avatar_url, name_source: source } as never, { onConflict: "phone" });
+            .upsert({ phone, alias: originalName, avatar_url, lid, name_source: source } as never, { onConflict: "phone" });
           namesFound++;
+          bySource[source] = (bySource[source] ?? 0) + 1;
         } else if (hadTilde) {
           const fallback = currentClean || `+${phone}`;
           await sb
@@ -565,20 +719,21 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
             .eq("phone", phone);
           await sb
             .from("whatsapp_contact_aliases")
-            .upsert({ phone, alias: fallback, avatar_url, name_source: "pushname" } as never, { onConflict: "phone" });
+            .upsert({ phone, alias: fallback, avatar_url, lid, name_source: "tilde" } as never, { onConflict: "phone" });
           updated++;
           names_cleaned++;
           namesFound++;
+          bySource.tilde++;
         } else if (avatar_url) {
           await sb
             .from("whatsapp_contact_aliases")
-            .upsert({ phone, alias: "", avatar_url, name_source: "avatar" } as never, { onConflict: "phone" });
+            .upsert({ phone, alias: "", avatar_url, lid, name_source: "avatar" } as never, { onConflict: "phone" });
           stillMissing++;
         } else {
           if (alias?.alias && looksLikePlaceholder(alias.alias)) {
             await sb
               .from("whatsapp_contact_aliases")
-              .upsert({ phone, alias: "", name_source: "missing" } as never, { onConflict: "phone" });
+              .upsert({ phone, alias: "", lid, name_source: "missing" } as never, { onConflict: "phone" });
           }
           stillMissing++;
         }
@@ -591,6 +746,7 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
         contacts_scanned: contactsScanned,
         names_found: namesFound,
         still_missing: stillMissing,
+        by_source: bySource,
       };
     },
   );
@@ -675,13 +831,13 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
       by_source: Record<string, number>;
     }> => {
       const sb = await admin();
-      const { getContactMetadata, getChatMetadata, getGroupMetadata } = await import("./zapi.server");
+      const { getContactMetadata, getChatMetadata, getGroupMetadata, getLightGroupMetadata, listChats } = await import("./zapi.server");
 
       // Todos os telefones únicos (participantes + aliases + senders).
       const phones = new Set<string>();
       const [{ data: parts }, { data: aliases }, { data: senders }, { data: groups }] = await Promise.all([
-        sb.from("whatsapp_group_participants").select("phone, group_id, name"),
-        sb.from("whatsapp_contact_aliases").select("phone, alias"),
+        sb.from("whatsapp_group_participants").select("phone, group_id, name, lid"),
+        sb.from("whatsapp_contact_aliases").select("phone, alias, lid"),
         sb
           .from("whatsapp_messages")
           .select("sender_phone")
@@ -693,11 +849,26 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
       for (const a of aliases ?? []) phones.add(String(a.phone).replace(/\D/g, ""));
       for (const m of senders ?? []) phones.add(String(m.sender_phone ?? "").replace(/\D/g, ""));
       phones.delete("");
+      const targetPhones = new Set(phones);
+      const phoneToLid = new Map<string, string>();
+      for (const p of parts ?? []) {
+        const phone = phoneDigits(p.phone);
+        const lid = normalizeLid((p as { lid?: string | null }).lid);
+        if (phone && lid) phoneToLid.set(phone, lid);
+      }
+      for (const a of aliases ?? []) {
+        const phone = phoneDigits(a.phone);
+        const lid = normalizeLid((a as { lid?: string | null }).lid);
+        if (phone && lid && !phoneToLid.has(phone)) phoneToLid.set(phone, lid);
+      }
 
       // Map current alias by phone.
       const aliasMap = new Map<string, string | null>();
       for (const a of aliases ?? [])
         aliasMap.set(String(a.phone).replace(/\D/g, ""), a.alias ?? null);
+
+      const chatList = await loadChatListNames(listChats, targetPhones, phoneToLid);
+      for (const [phone, lid] of chatList.lids) if (!phoneToLid.has(phone)) phoneToLid.set(phone, lid);
 
       // Recent sender_name per phone (last known pushname).
       const senderNameMap = new Map<string, string>();
@@ -720,13 +891,15 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
       for (const g of groups ?? []) {
         try {
           const gm = await getGroupMetadata(String(g.group_id));
-          for (const p of gm.data?.participants ?? []) {
-            const ph = String(p.phone ?? "").replace(/\D/g, "");
-            if (!ph || groupMetaNameMap.has(ph)) continue;
-            const raw = p.name ?? p.short ?? "";
-            const cleaned = stripTildePrefix(raw);
-            if (cleaned && !looksLikePlaceholder(cleaned)) groupMetaNameMap.set(ph, cleaned);
-          }
+          const batch = collectParticipantNames(objectArray(gm.data?.participants ?? []), targetPhones, phoneToLid, true);
+          for (const [phone, lid] of batch.lids) phoneToLid.set(phone, lid);
+          for (const [phone, name] of batch.names) if (!groupMetaNameMap.has(phone)) groupMetaNameMap.set(phone, name);
+        } catch { /* ignore */ }
+        try {
+          const gm = await getLightGroupMetadata(String(g.group_id));
+          const batch = collectParticipantNames(objectArray(gm.data?.participants ?? []), targetPhones, phoneToLid, true);
+          for (const [phone, lid] of batch.lids) phoneToLid.set(phone, lid);
+          for (const [phone, name] of batch.names) if (!groupMetaNameMap.has(phone)) groupMetaNameMap.set(phone, name);
         } catch { /* ignore */ }
       }
 
@@ -757,6 +930,7 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
         contact_metadata: 0,
         sender_name: 0,
         chat_metadata: 0,
+        chat_list: 0,
         group_metadata: 0,
         self_intro: 0,
       };
@@ -776,11 +950,15 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
         let source: keyof typeof bySource | null = null;
 
         // 1) /contacts/{phone} — pushname/vname (nome original do WhatsApp).
-        try {
-          const r = await getContactMetadata(phone);
-          best = resolveOriginalName(r.data ?? {}, null);
-          if (best) source = "contact_metadata";
-        } catch { /* ignore */ }
+        const lid = phoneToLid.get(phone) ?? null;
+        for (const identifier of Array.from(new Set([phone, lid].filter(Boolean))) as string[]) {
+          try {
+            const r = await getContactMetadata(identifier);
+            best = resolveOriginalName(r.data ?? {}, null);
+            if (best) source = "contact_metadata";
+          } catch { /* ignore */ }
+          if (best) break;
+        }
 
         // 2) sender_name histórico.
         if (!best) {
@@ -788,22 +966,31 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
           if (s) { best = s; source = "sender_name"; }
         }
 
-        // 3) /chats/{phone} — nome do chat 1:1.
+        // 3) Lista de chats — frequentemente traz name+lid quando o contato conversou 1:1.
         if (!best) {
-          try {
-            const c = await getChatMetadata(phone);
-            const raw = stripTildePrefix((c.data?.name ?? "").trim());
-            if (raw && !looksLikePlaceholder(raw)) { best = raw; source = "chat_metadata"; }
-          } catch { /* ignore */ }
+          const s = chatList.names.get(phone);
+          if (s) { best = s; source = "chat_list"; }
         }
 
-        // 4) group-metadata participants[].
+        // 4) /chats/{phone|lid} — nome do chat 1:1.
+        if (!best) {
+          for (const identifier of Array.from(new Set([phone, lid].filter(Boolean))) as string[]) {
+            try {
+              const c = await getChatMetadata(identifier);
+              best = recordName((c.data ?? {}) as Record<string, unknown>, true);
+              if (best) source = "chat_metadata";
+            } catch { /* ignore */ }
+            if (best) break;
+          }
+        }
+
+        // 5) group-metadata participants[].
         if (!best) {
           const gm = groupMetaNameMap.get(phone);
           if (gm) { best = gm; source = "group_metadata"; }
         }
 
-        // 5) Auto-apresentação em mensagens.
+        // 6) Auto-apresentação em mensagens.
         if (!best) {
           const si = selfIntroMap.get(phone);
           if (si) { best = si; source = "self_intro"; }
@@ -813,7 +1000,7 @@ export const syncAllMemberNames = createServerFn({ method: "POST" })
         if (best !== currentClean) {
           await sb
             .from("whatsapp_contact_aliases")
-            .upsert({ phone, alias: best } as never, { onConflict: "phone" });
+            .upsert({ phone, alias: best, lid, name_source: source } as never, { onConflict: "phone" });
           await sb
             .from("whatsapp_group_participants")
             .update({ name: best } as never)

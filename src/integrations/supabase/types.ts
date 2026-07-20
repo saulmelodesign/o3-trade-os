@@ -993,6 +993,7 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           id: string
+          lid: string | null
           name_source: string | null
           phone: string
           updated_at: string
@@ -1002,6 +1003,7 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           id?: string
+          lid?: string | null
           name_source?: string | null
           phone: string
           updated_at?: string
@@ -1011,6 +1013,7 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           id?: string
+          lid?: string | null
           name_source?: string | null
           phone?: string
           updated_at?: string
@@ -1047,6 +1050,7 @@ export type Database = {
           group_id: string
           is_admin: boolean
           is_super_admin: boolean
+          lid: string | null
           name: string | null
           phone: string
         }
@@ -1055,6 +1059,7 @@ export type Database = {
           group_id: string
           is_admin?: boolean
           is_super_admin?: boolean
+          lid?: string | null
           name?: string | null
           phone: string
         }
@@ -1063,6 +1068,7 @@ export type Database = {
           group_id?: string
           is_admin?: boolean
           is_super_admin?: boolean
+          lid?: string | null
           name?: string | null
           phone?: string
         }
