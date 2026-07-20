@@ -32,6 +32,16 @@ import {
   Loader2,
 } from "lucide-react";
 
+import { toast } from "sonner";
+import {
+  listMembers,
+  listAllTags,
+  updateMemberTags,
+  updateMemberBirthday,
+} from "@/lib/gcom.functions";
+import { syncAllMemberNames } from "@/lib/community.functions";
+import { useRole } from "@/hooks/use-role";
+
 function formatNameSources(stats?: Record<string, number>) {
   const labels: Record<string, string> = {
     contact_metadata: "metadados do contato",
@@ -46,15 +56,6 @@ function formatNameSources(stats?: Record<string, number>) {
     .map(([key, count]) => `${count} ${labels[key] ?? key}`)
     .join(" · ");
 }
-import { toast } from "sonner";
-import {
-  listMembers,
-  listAllTags,
-  updateMemberTags,
-  updateMemberBirthday,
-} from "@/lib/gcom.functions";
-import { syncAllMemberNames } from "@/lib/community.functions";
-import { useRole } from "@/hooks/use-role";
 
 export const Route = createFileRoute("/_app/membros")({
   head: () => ({
