@@ -41,6 +41,7 @@ import {
   upsertWelcomeConfig,
   syncGroupMemberNames,
   syncChatHistory,
+  harvestGroupPushnames,
 } from "@/lib/community.functions";
 
 import {
