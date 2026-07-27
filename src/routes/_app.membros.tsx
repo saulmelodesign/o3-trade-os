@@ -38,6 +38,7 @@ import {
   listAllTags,
   updateMemberTags,
   updateMemberBirthday,
+  updateMemberDisplayName,
 } from "@/lib/gcom.functions";
 import { syncAllMemberNames } from "@/lib/community.functions";
 import { useRole } from "@/hooks/use-role";
@@ -101,6 +102,7 @@ function MembrosPage() {
   const tagsFn = useServerFn(listAllTags);
   const updateFn = useServerFn(updateMemberTags);
   const updateBdayFn = useServerFn(updateMemberBirthday);
+  const updateNameFn = useServerFn(updateMemberDisplayName);
   const syncAllFn = useServerFn(syncAllMemberNames);
 
   const [search, setSearch] = useState("");
@@ -133,6 +135,16 @@ function MembrosPage() {
       qc.invalidateQueries({ queryKey: ["members"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar aniversário"),
+  });
+
+  const nameMut = useMutation({
+    mutationFn: (input: { phone: string; display_name: string | null }) =>
+      updateNameFn({ data: input }),
+    onSuccess: () => {
+      toast.success("Nome alternativo salvo");
+      qc.invalidateQueries({ queryKey: ["members"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar nome"),
   });
 
   async function syncAll() {
@@ -298,6 +310,15 @@ function MembrosPage() {
                             </Avatar>
                             <div className="min-w-0">
                               <div className="truncate font-medium">{m.name}</div>
+                              <Input
+                                defaultValue={m.name.startsWith("+") ? "" : m.name}
+                                placeholder="Nome alternativo"
+                                onBlur={(e) => {
+                                  const v = e.target.value.trim() || null;
+                                  if (v && v !== m.name) nameMut.mutate({ phone: m.phone, display_name: v });
+                                }}
+                                className="mt-1 h-7 max-w-[220px] text-xs"
+                              />
                               {m.source === "participant" && (
                                 <div className="text-[10px] text-muted-foreground">
                                   participante de grupo

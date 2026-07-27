@@ -1,51 +1,48 @@
-## Diagnóstico confirmado
+## Plano de correção
 
-A leitura do banco mostrou que o problema não é só visual:
+Vou corrigir apenas os bloqueios reportados para deixar o app pronto para publicação.
 
-- Existem **143 participantes** em grupos.
-- **0 participantes** têm nome confiável salvo em `whatsapp_group_participants` pela regra atual.
-- Existem **93 aliases**, mas só **1 alias** tem nome confiável.
-- Só há **8 mensagens** com `sender_name` salvo.
-- Os eventos brutos atuais não têm campos como `senderName`, `notifyName` ou `pushName`.
+### 1. Sincronização de grupos
+- Ajustar a sincronização para buscar grupos por duas fontes da Z-API:
+  - `/groups`, quando disponível.
+  - `/chats`, como fallback, porque a documentação informa que chats também retorna IDs de grupos.
+- Não apagar participantes quando a API retornar metadata incompleta, evitando que grupos/membros desapareçam por instabilidade temporária.
+- Mostrar erro claro quando a instância WhatsApp não estiver conectada.
 
-Ou seja: para a maioria dos membros, a instância/API ainda está retornando apenas telefone ou vazio. A correção precisa deixar a sincronização mais agressiva e também permitir uma captura confirmável quando a API entregar novos nomes.
+### 2. Nomes dos participantes
+- Corrigir a importação inicial para não salvar nomes do aparelho como se fossem nomes originais.
+- Manter a ordem de prioridade segura:
+  - `vname`, `pushname`, `notify`, `short`.
+  - Histórico/webhook e metadata só como fallback.
+- Adicionar um campo editável de “nome alternativo” em Membros, para casos em que a própria Z-API não entrega pushname/vname de contatos antigos.
+- Persistir esse nome alternativo em perfil de membro, sem sobrescrever quando novas fontes confiáveis chegarem.
 
-## Plano de implementação
+### 3. Aniversários automáticos às 8h
+- Implementar uma rotina no backend que, quando chamada depois das 8h no fuso de São Paulo, encontra aniversariantes do dia.
+- Para cada grupo onde o usuário aniversariante participa, enfileirar uma mensagem no grupo.
+- Evitar duplicidade no mesmo dia por grupo.
+- Integrar essa rotina ao endpoint existente de disparos agendados.
+- Criar o agendamento recorrente no banco para chamar esse endpoint diariamente às 8h.
 
-1. **Corrigir a regra de detecção de nomes no banco/app**
-   - Ajustar a lógica que hoje está classificando todos os participantes como “sem nome”.
-   - Garantir que nomes já válidos não sejam tratados como telefone por engano.
-   - Manter a limpeza de `~ Nome` para exibir apenas `Nome`.
+### 4. Enquete no grupo
+- Corrigir o payload do endpoint de enquete conforme a documentação atual da Z-API:
+  - `phone`
+  - `message`
+  - `poll: [{ name: "opção" }]`
+  - `pollMaxOptions`
+- Manter fallbacks para formatos antigos, mas usar o formato documentado primeiro.
 
-2. **Adicionar sincronização por fonte externa em lote**
-   - Implementar um fluxo que consulte todas as fontes disponíveis da Z-API para cada grupo:
-     - metadata completo do grupo;
-     - metadata leve do grupo;
-     - lista de contatos;
-     - metadata individual do contato;
-     - metadata do chat;
-     - histórico de mensagens quando a instância permitir.
-   - Consolidar os resultados em uma cascata única, sem sobrescrever nomes manuais.
+### Detalhes técnicos
+- Arquivos principais a alterar:
+  - `src/lib/zapi.server.ts`
+  - `src/lib/whatsapp-groups.functions.ts`
+  - `src/lib/broadcasts.functions.ts`
+  - `src/routes/api/public/hooks/run-broadcasts.ts`
+  - `src/lib/gcom.functions.ts`
+  - `src/routes/_app.membros.tsx`
+- Migração necessária:
+  - Ativar extensões de agendamento HTTP se ainda não existirem.
+  - Criar/atualizar job diário para `/api/public/hooks/run-broadcasts` às 8h.
 
-3. **Capturar nomes automaticamente em novas mensagens**
-   - Fortalecer o webhook para detectar mais formatos de payload da Z-API.
-   - Quando uma nova mensagem de grupo chegar com nome do remetente, salvar imediatamente em:
-     - `whatsapp_messages.sender_name`;
-     - `whatsapp_contact_aliases.alias`;
-     - `whatsapp_group_participants.name`.
-
-4. **Criar fallback operacional para casos em que a API não entrega nome**
-   - Para números que continuarem sem pushname/vname/notify, exibir fallback claro e estável, sem parecer que a sincronização falhou silenciosamente.
-   - Manter edição manual do nome na aba **Membros** como fonte prioritária (`manual`) para esses casos.
-
-5. **Adicionar diagnóstico visível no botão de sincronização**
-   - Ao clicar em sincronizar, mostrar quantos participantes foram:
-     - encontrados com nome original;
-     - atualizados;
-     - ainda sem nome porque a API não retornou nome.
-   - Isso evita a sensação de “não fez nada” quando a API realmente não entrega os dados.
-
-6. **Validar com dados reais e testes**
-   - Rodar testes da resolução de nomes.
-   - Consultar novamente o banco depois da implementação para confirmar aumento de nomes salvos quando houver dados disponíveis.
-   - Confirmar que nomes manuais e nomes originais não são substituídos por nomes da agenda ou telefones.
+### Observação importante
+Na verificação real da integração, a Z-API respondeu que a instância WhatsApp não está conectada. A correção deixará o app robusto e com mensagens claras, mas para sincronizar nomes/grupos reais e enviar enquetes/aniversários, o número precisa estar conectado na Z-API.
