@@ -558,6 +558,31 @@ export const updateMemberBirthday = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const updateMemberDisplayName = createServerFn({ method: "POST" })
+  .middleware([previewAdminAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        phone: z.string().min(5),
+        display_name: z.string().max(120).nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const sb = await admin();
+    const phone = data.phone.replace(/\D/g, "");
+    const displayName = data.display_name?.trim() || null;
+    const { error } = await sb.from("community_member_profile").upsert(
+      {
+        phone,
+        display_name: displayName,
+      } as never,
+      { onConflict: "phone" },
+    );
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const listAllTags = createServerFn({ method: "GET" })
   .middleware([previewAdminAuth])
   .handler(async () => {

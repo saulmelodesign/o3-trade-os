@@ -58,6 +58,8 @@ export type ZChat = {
   unread?: number;
   lastMessageTime?: number;
   isGroup?: boolean;
+  archived?: boolean;
+  pinned?: boolean;
 };
 export type ZContact = {
   phone?: string;
@@ -81,6 +83,8 @@ export type ZGroup = {
   isGroup?: boolean;
   participants?: { phone: string; lid?: string; senderLid?: string; isAdmin?: boolean; isSuperAdmin?: boolean; name?: string; short?: string; pushName?: string; pushname?: string; notify?: string; vname?: string }[];
 };
+
+export type ZApiResponse<T = unknown> = { ok: boolean; status: number; data: T | null; raw: string };
 
 export async function getInstanceStatus() {
   return zapiGET<{ connected: boolean; smartphoneConnected?: boolean }>("/status");
@@ -145,12 +149,15 @@ export async function sendPix(
   return zapiPOST("/send-pix", { phone, ...pix });
 }
 export async function sendPoll(phone: string, name: string, options: string[]) {
-  // Tenta o payload documentado; se a instância rejeitar (4xx/5xx), tenta com
-  // "poll: { name, options }", formato aceito por builds mais recentes.
-  const first = await zapiPOST("/send-poll", { phone, name, options });
+  const poll = options.map((option) => ({ name: option }));
+  // Payload atual documentado pela Z-API: { phone, message, poll: [{ name }] }.
+  const first = await zapiPOST("/send-poll", { phone, message: name, poll, pollMaxOptions: 1 });
   if (first.ok) return first;
-  const second = await zapiPOST("/send-poll", { phone, poll: { name, options } });
+  // Fallbacks para instâncias com contrato legado.
+  const second = await zapiPOST("/send-poll", { phone, name, options });
   if (second.ok) return second;
+  const third = await zapiPOST("/send-poll", { phone, poll: { name, options } });
+  if (third.ok) return third;
   return first;
 }
 

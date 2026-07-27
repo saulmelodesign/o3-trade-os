@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { resolveOriginalName, stripTildePrefix } from "./community-name";
+import type { ZChat, ZGroup } from "./zapi.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -28,20 +30,105 @@ export type GroupRow = {
 
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+type SyncResult = {
+  groups: number;
+  participants: number;
+  aliases: number;
+  connected: boolean;
+  source: "groups" | "chats" | "mixed" | "none";
+  error?: string;
+};
+
+function arrayFromPayload<T>(payload: unknown): T[] {
+  if (Array.isArray(payload)) return payload as T[];
+  if (payload && typeof payload === "object") {
+    const obj = payload as { data?: unknown; items?: unknown; results?: unknown };
+    if (Array.isArray(obj.data)) return obj.data as T[];
+    if (Array.isArray(obj.items)) return obj.items as T[];
+    if (Array.isArray(obj.results)) return obj.results as T[];
+  }
+  return [];
+}
+
+function normalizeGroupId(value: unknown): string {
+  return String(value ?? "").replace(/@g\.us$/i, "").trim();
+}
+
+function participantPhone(value: unknown): string {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+function participantDisplay(p: Record<string, unknown>): string | null {
+  return resolveOriginalName(
+    {
+      vname: p.vname as string | null | undefined,
+      pushname: (p.pushname ?? p.pushName) as string | null | undefined,
+      notify: (p.notify ?? p.notifyName) as string | null | undefined,
+      short: p.short as string | null | undefined,
+    },
+    null,
+  );
+}
+
 // Sync groups via Z-API. Populates whatsapp_groups + whatsapp_group_participants
 // and learns participant names into whatsapp_contact_aliases.
 export const syncGroupsFromZapi = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ groups: number; participants: number; aliases: number }> => {
+  async (): Promise<SyncResult> => {
     const sb = await admin();
     const z = await zapi();
 
+    const status = await z.getInstanceStatus();
+    if (!status.data?.connected) {
+      return {
+        groups: 0,
+        participants: 0,
+        aliases: 0,
+        connected: false,
+        source: "none",
+        error: "A instância WhatsApp da Z-API não está conectada. Reconecte o número na Z-API e rode a sincronização novamente.",
+      };
+    }
+
+    const groupMap = new Map<string, ZGroup>();
+    let groupsEndpointOk = false;
+    let chatsEndpointOk = false;
+
+    for (let page = 1; page <= 30; page++) {
+      const res = await z.listGroups(page, 20);
+      if (!res.ok) break;
+      groupsEndpointOk = true;
+      const rows = arrayFromPayload<ZGroup>(res.data);
+      for (const row of rows) {
+        const gid = normalizeGroupId(row.phone);
+        if (gid) groupMap.set(gid, { ...row, phone: gid });
+      }
+      if (rows.length < 20) break;
+    }
+
+    // Fallback obrigatório: a documentação informa que /chats também retorna IDs de grupos.
+    for (let page = 1; page <= 40; page++) {
+      const res = await z.listChats(page, 20);
+      if (!res.ok) break;
+      chatsEndpointOk = true;
+      const rows = arrayFromPayload<ZChat>(res.data);
+      for (const chat of rows) {
+        const gid = normalizeGroupId(chat.phone);
+        if (!gid || (!chat.isGroup && !gid.includes("-"))) continue;
+        const previous = groupMap.get(gid);
+        groupMap.set(gid, {
+          ...previous,
+          phone: gid,
+          name: previous?.name ?? chat.name,
+          subject: previous?.subject ?? chat.name,
+          imageUrl: previous?.imageUrl ?? chat.imageUrl ?? chat.profileThumbnail,
+        });
+      }
+      if (rows.length < 20) break;
+    }
+
     let groupsSeen = 0; let participants = 0; let aliases = 0;
-    let page = 1;
-    while (page <= 5) {
-      const res = await z.listGroups(page, 100);
-      if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) break;
-      for (const g of res.data) {
-        const gid = g.phone || "";
+    for (const g of groupMap.values()) {
+        const gid = normalizeGroupId(g.phone);
         if (!gid) continue;
         groupsSeen++;
 
@@ -50,8 +137,14 @@ export const syncGroupsFromZapi = createServerFn({ method: "POST" }).handler(
           const m = await z.getGroupMetadata(gid);
           if (m.ok && m.data) meta = { ...g, ...m.data };
         } catch { /* noop */ }
+        if (!meta.participants || meta.participants.length === 0) {
+          try {
+            const m = await z.getLightGroupMetadata(gid);
+            if (m.ok && m.data) meta = { ...meta, ...m.data };
+          } catch { /* noop */ }
+        }
 
-        const name = meta.subject || meta.name || gid;
+        const name = stripTildePrefix(meta.subject || meta.name || gid);
         const parts = meta.participants ?? [];
 
         await sb.from("whatsapp_groups").upsert(
@@ -61,30 +154,30 @@ export const syncGroupsFromZapi = createServerFn({ method: "POST" }).handler(
             description: meta.description ?? null,
             picture_url: meta.imageUrl ?? null,
             owner_phone: meta.owner ?? null,
-            participants_count: parts.length,
+            participants_count: parts.length > 0 ? parts.length : undefined,
             is_admin: false,
             last_sync_at: new Date().toISOString(),
           } as never,
           { onConflict: "group_id" },
         );
 
-        // wipe + reinsert participants
-        await sb.from("whatsapp_group_participants").delete().eq("group_id", gid);
-        for (const p of parts) {
-          const phone = (p.phone ?? "").replace(/\D/g, "");
+        // Não apaga participantes quando a API retorna metadata incompleta.
+        for (const p of parts as unknown as Record<string, unknown>[]) {
+          const phone = participantPhone(p.phone);
           if (!phone) continue;
-          const display = p.name || p.short || null;
+          const display = participantDisplay(p);
           await sb.from("whatsapp_group_participants").upsert(
             {
               group_id: gid, phone, name: display,
               is_admin: Boolean(p.isAdmin), is_super_admin: Boolean(p.isSuperAdmin),
+              lid: p.lid ?? p.senderLid ?? null,
             } as never,
             { onConflict: "group_id,phone" },
           );
           participants++;
           if (display) {
             const { error } = await sb.from("whatsapp_contact_aliases")
-              .upsert({ phone, alias: display }, { onConflict: "phone", ignoreDuplicates: true });
+              .upsert({ phone, alias: display, name_source: "group_metadata" } as never, { onConflict: "phone", ignoreDuplicates: true });
             if (!error) aliases++;
           }
         }
@@ -100,11 +193,14 @@ export const syncGroupsFromZapi = createServerFn({ method: "POST" }).handler(
           } as never,
           { onConflict: "message_id", ignoreDuplicates: false },
         );
-      }
-      if (res.data.length < 100) break;
-      page++;
     }
-    return { groups: groupsSeen, participants, aliases };
+    return {
+      groups: groupsSeen,
+      participants,
+      aliases,
+      connected: true,
+      source: groupsEndpointOk && chatsEndpointOk ? "mixed" : groupsEndpointOk ? "groups" : chatsEndpointOk ? "chats" : "none",
+    };
   },
 );
 
