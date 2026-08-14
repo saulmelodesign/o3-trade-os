@@ -1,41 +1,45 @@
-## Solução definitiva para sincronização de nomes
+## Puxar nomes automaticamente — causa real encontrada
+
+Consultei a instância conectada e encontrei o motivo pelo qual nada é preenchido automaticamente hoje.
 
 ### Diagnóstico confirmado
-- Há **496 participações** armazenadas e todas estão sem nome; elas representam **435 telefones únicos**.
-- A instância está conectada, mas os endpoints de metadata dos grupos retornam apenas `phone`, `lid` e permissões — **nenhum nome**.
-- O histórico retroativo retorna erro de incompatibilidade com multi-device, portanto não pode recuperar pushnames antigos.
-- A lista de contatos da instância cobre apenas **22 contatos**, muito abaixo dos 435 telefones existentes.
-- O banco ainda não recebeu eventos de webhook nem mensagens de grupo; assim, a principal fonte de pushname em tempo real nunca foi alimentada.
+- Os webhooks da instância estão apontando para **outro projeto** (`project--9db72bfa-...-dev`), e não para este app. Por isso este banco tem **zero eventos recebidos** e **zero mensagens de grupo**.
+- Sem webhook chegando, a única fonte que entrega o nome original nunca foi alimentada: hoje há **496 participações sem nome** (435 telefones únicos).
+- Os metadados de grupo retornam somente telefone, LID e permissões — **nenhum nome**.
+- A busca retroativa de histórico é bloqueada nesta instância (modo multi-device).
+- A agenda da instância lista apenas **22 contatos**, muito abaixo dos 435 necessários.
+- Fotos de perfil por telefone **funcionam** e podem ser puxadas automaticamente já agora.
 
-### 1. Corrigir a captura em tempo real
-- Configurar e validar o webhook público da instância para eventos de mensagens recebidas.
-- Normalizar corretamente os formatos atuais da API, inclusive payloads aninhados e identificação por `phone`/`lid`.
-- Ao receber uma mensagem de grupo, salvar imediatamente o nome original (`vname`, `pushName`, `notifyName` ou `senderName`), telefone, LID, grupo e foto disponível.
-- Proteger o webhook com validação da instância/token apropriado e manter processamento idempotente por `messageId`.
+### 1. Apontar os webhooks para este app (correção principal)
+- Criar uma tela/ação de configuração que grave, via API da própria integração, as URLs de webhook deste projeto para: ao receber, ao enviar, status, conectar, desconectar e presença.
+- Ativar também "notificar as enviadas por mim", para registrar o que o próprio número publica nos grupos.
+- Mostrar na tela o estado atual lido da instância, com aviso claro quando as URLs pertencerem a outro projeto.
 
-### 2. Criar uma identidade única por telefone e LID
-- Criar uma tabela canônica de identidade dos contatos, com telefone, LID, nome, fonte, confiabilidade e datas de primeira/última confirmação.
-- Migrar os 496 vínculos já existentes para essa identidade sem duplicar pessoas que aparecem em vários grupos.
-- Fazer a resolução funcionar nos dois sentidos (`phone → lid` e `lid → phone`), pois os eventos modernos podem identificar o remetente principalmente pelo LID.
-- Manter nomes manuais separados e protegidos contra sobrescrita automática.
+### 2. Captura automática a cada mensagem
+- Ao receber qualquer evento de grupo, gravar imediatamente: telefone, LID, grupo, nome original do remetente e foto quando disponível.
+- Priorizar nome verificado e pushname; nunca aceitar o nome salvo na agenda como se fosse original.
+- Nunca sobrescrever um nome definido manualmente pelo administrador.
+- Processamento idempotente por identificador de mensagem, para reenvios não duplicarem dados.
 
-### 3. Substituir a sincronização atual por um pipeline por fontes
-- Usar uma única ordem de prioridade: manual → nome verificado → pushname de evento → pushname de contato → nome de chat/metadata → telefone formatado.
-- Executar fontes em lote e somente depois consultar contatos individuais ausentes, reduzindo centenas de chamadas repetidas.
-- Registrar o resultado de cada tentativa (`encontrado`, `não fornecido`, `erro`, `indisponível em multi-device`) e evitar reconsultas inúteis.
-- Nunca declarar um nome como “original” quando ele veio do campo `name`, que pode ser o nome salvo na agenda do aparelho.
+### 3. Preenchimento automático contínuo (sem clicar em botão)
+- Rotina diária que, para cada participante ainda sem nome, tenta as fontes que a integração aceita em lote e registra o resultado de cada tentativa.
+- Puxar automaticamente as fotos de perfil por telefone, que já respondem hoje.
+- Marcar como "aguardando primeira mensagem" quem não aparece em nenhuma fonte, evitando reconsultas infinitas.
+- Reaproveitar os eventos já armazenados assim que o webhook estiver correto.
 
-### 4. Recuperar o máximo possível dos membros antigos
-- Reprocessar contatos e chats disponíveis, cruzando telefone e LID.
-- Reprocessar os eventos/mensagens armazenados assim que o webhook estiver validado.
-- Para participantes silenciosos que não aparecem em contatos/chats e nunca enviaram mensagem, manter telefone ou nome alternativo: a API conectada não fornece retrospectivamente o pushname desses usuários.
-- Atualizar automaticamente o cadastro no primeiro evento futuro de cada participante, sem exigir nova sincronização manual.
+### 4. Identidade única por telefone e LID
+- Vincular telefone e LID à mesma pessoa, já que os eventos atuais identificam o remetente principalmente pelo LID.
+- Deduplicar quem participa de vários grupos e propagar o nome encontrado para todos os grupos de uma vez.
 
-### 5. Tornar a operação verificável
-- Exibir na tela de Membros a fonte e o estado do nome: original confirmado, metadata, manual ou aguardando primeira mensagem.
-- Trocar o botão atual por uma sincronização em lote com progresso e resumo real: total, nomes confirmados, pendentes, erros e cobertura do webhook.
-- Adicionar testes de integração com payloads reais anonimizados para telefone, LID, nomes aninhados, nomes manuais e atualização pelo webhook.
-- Validar ao final no banco e na interface que uma mensagem recebida atualiza o participante correto em todos os grupos.
+### 5. Transparência e verificação
+- Em Membros, mostrar a origem do nome: original confirmado, manual ou aguardando primeira mensagem.
+- Painel de saúde da integração: webhook correto, último evento recebido, cobertura de nomes e de fotos.
+- Testes automatizados com payloads reais anonimizados, cobrindo telefone, LID, nomes aninhados e proteção do nome manual.
 
-### Limite real da integração
-Não existe endpoint capaz de garantir hoje o nome original dos 435 contatos antigos: a metadata dos grupos não envia nomes, o histórico retroativo é bloqueado no modo multi-device e a instância só lista 22 contatos. A solução definitiva é tornar a captura futura automática e confiável, recuperar as fontes retroativas disponíveis e identificar claramente os participantes silenciosos que dependem de nome manual ou de uma primeira mensagem.
+### Detalhes técnicos
+- Alterar: `src/routes/api/public/zapi-webhook.ts`, `src/lib/whatsapp-normalize.server.ts`, `src/lib/zapi.server.ts`, `src/lib/community.functions.ts`, `src/lib/whatsapp-groups.server.ts`, `src/routes/_app.membros.tsx`, `src/lib/zapi-admin.functions.ts`.
+- Novo endpoint público de rotina diária + agendamento no banco.
+- Nova tabela canônica de identidade de contato (telefone, LID, nome, fonte, confiança, datas) com políticas de acesso e concessões corretas.
+
+### Limite honesto
+Depois do webhook corrigido, todo participante que enviar mensagem passa a ter nome e foto automaticamente. Para os participantes antigos e silenciosos não existe endpoint que devolva o nome original nesta instância: eles ficarão com telefone/foto até enviarem a primeira mensagem, ou receberão nome manual.
