@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api/public/hooks/sync-contact-names")({
       POST: async () => {
         try {
           const { autofillContactNames } = await import("@/lib/contact-autofill.server");
-          const result = await autofillContactNames({ limit: 400 });
+          const result = await autofillContactNames({ limit: 120 });
           return Response.json({ ok: true, ...result });
         } catch (e) {
           return Response.json(

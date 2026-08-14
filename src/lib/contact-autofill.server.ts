@@ -42,12 +42,13 @@ export type AutofillResult = {
   by_source: Record<string, number>;
 };
 
-export async function autofillContactNames(opts: { limit?: number; refreshAvatars?: boolean } = {}): Promise<AutofillResult> {
+export async function autofillContactNames(opts: { limit?: number; refreshAvatars?: boolean; avatarBudget?: number } = {}): Promise<AutofillResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const sb = supabaseAdmin as unknown as Sb;
   const z = await import("./zapi.server");
 
-  const limit = opts.limit ?? 400;
+  const limit = opts.limit ?? 120;
+  const avatarBudget = opts.avatarBudget ?? 40;
 
   const { data: pending } = await sb
     .from("whatsapp_contact_identity")
@@ -117,7 +118,7 @@ export async function autofillContactNames(opts: { limit?: number; refreshAvatar
     const lid = lids.get(phone) ?? state.lid;
 
     let avatarUrl: string | null = null;
-    if (!state.hasAvatar || opts.refreshAvatars) {
+    if ((!state.hasAvatar || opts.refreshAvatars) && avatarsFilled < avatarBudget) {
       try {
         const pic = await z.getProfilePicture(phone);
         const link = pic.data?.link;

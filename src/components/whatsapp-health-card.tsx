@@ -40,7 +40,7 @@ export function WhatsappHealthCard() {
   });
 
   const autofillMut = useMutation({
-    mutationFn: () => autofillFn({ data: { limit: 300, refreshAvatars: false } }),
+    mutationFn: () => autofillFn({ data: { limit: 120, refreshAvatars: false } }),
     onSuccess: (r) => {
       toast.success(`${r.names_filled} nomes e ${r.avatars_filled} fotos preenchidos`, {
         description: `${r.scanned} contatos verificados · ${r.awaiting_first_message} aguardando 1ª mensagem`,
