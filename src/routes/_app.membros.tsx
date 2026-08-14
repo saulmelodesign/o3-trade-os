@@ -41,7 +41,6 @@ import {
   updateMemberBirthday,
   updateMemberDisplayName,
 } from "@/lib/gcom.functions";
-import { syncAllMemberNames } from "@/lib/community.functions";
 import { runContactNameAutofill, runProfilePhotoSync } from "@/lib/contact-names.functions";
 import { WhatsappHealthCard } from "@/components/whatsapp-health-card";
 
