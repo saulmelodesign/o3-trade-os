@@ -22,7 +22,7 @@ import { listGroups, syncGroupsFromZapi, type GroupRow } from "@/lib/whatsapp-gr
 import {
   listBroadcasts, scheduleBroadcast, cancelBroadcast, runDueBroadcasts, type BroadcastRow,
 } from "@/lib/broadcasts.functions";
-import { suggestFromIdea, suggestGroupPost } from "@/lib/group-ai.functions";
+import { suggestFromIdea, suggestGroupContent } from "@/lib/group-ai.functions";
 import { MessageComposer, type ComposerPayload } from "@/components/message-composer";
 import {
   Users, MessageSquare, Download, Loader2, UsersRound, Send,
@@ -95,7 +95,7 @@ function GroupsPage() {
   const [bScheduledAt, setBScheduledAt] = useState("");
   const [bSubmitting, setBSubmitting] = useState(false);
   const suggestIdeaFn = useServerFn(suggestFromIdea);
-  const suggestPostFn = useServerFn(suggestGroupPost);
+  const suggestContentFn = useServerFn(suggestGroupContent);
 
   function contextGroupId() {
     const selected = Object.entries(bTargets).filter(([, v]) => v).map(([k]) => k);
@@ -104,10 +104,15 @@ function GroupsPage() {
 
   async function handleSuggestions() {
     const gid = contextGroupId();
-    if (!gid) return toast.error("Nenhum grupo disponível");
-    const r = await suggestPostFn({ data: { groupId: gid } });
+    if (!gid) {
+      toast.error("Nenhum grupo disponível");
+      return;
+    }
+    const r = await suggestContentFn({ data: { groupId: gid } });
     if (!r.ok) throw new Error(r.error);
-    setBBody(`${r.title}\n\n${r.body}`);
+    const first = r.suggestions[0];
+    if (!first) throw new Error("Nenhuma sugestão retornada");
+    setBBody(`${first.title}\n\n${first.body}`);
     toast.success("Sugestão gerada — revise antes de enviar");
   }
 
@@ -149,8 +154,14 @@ function GroupsPage() {
 
   async function handleSchedule(payload: ComposerPayload) {
     const targetGroupIds = Object.entries(bTargets).filter(([, v]) => v).map(([k]) => k);
-    if (targetGroupIds.length === 0) return toast.error("Selecione ao menos um grupo");
-    if (bScheduleType === "later" && !bScheduledAt) return toast.error("Defina data/hora");
+    if (targetGroupIds.length === 0) {
+      toast.error("Selecione ao menos um grupo");
+      return;
+    }
+    if (bScheduleType === "later" && !bScheduledAt) {
+      toast.error("Defina data/hora");
+      return;
+    }
 
     setBSubmitting(true);
     try {
