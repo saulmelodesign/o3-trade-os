@@ -1,60 +1,81 @@
-# Respostas de botões: corrigir "(unknown)" e registrar no CRM
+# Sincronização confiável de nomes originais do WhatsApp
 
-## O problema confirmado
+## Diagnóstico confirmado
 
-Nos eventos recebidos, a resposta de um botão chega assim (evento real capturado agora):
+A documentação oficial e os dados atuais mostram dois pontos distintos:
 
-```text
-buttonsResponseMessage: { buttonId: "sim_1", message: "Sim" }
-referenceMessageId: DE3D39ACCF217E4B1C25
-```
+- Existem **435 participantes**, mas somente **3 identidades têm nome original** no cadastro canônico (2 `pushname`, 1 `vname`); 433 estão marcadas como `missing`.
+- Nos eventos recentes já há nomes que não chegaram ao cadastro canônico: o webhook recebeu, por exemplo, `senderName: "Joice Mendonça"`, `"Eliane Silva"`, `"VaneG"`, `"Saul"` e `"Cami"`.
+- O código possui pipelines concorrentes, lendo e gravando nomes em três tabelas diferentes. As telas de Grupo e Membros não usam consistentemente a identidade canônica.
+- O job automático consulta listas de contatos e chats, mas **não consulta o endpoint individual `contacts/{phone}` para cada participante pendente**, onde a documentação informa o campo `notify` (nome configurado pelo próprio usuário no WhatsApp).
 
-O normalizador de mensagens (`extractBody`) não conhece esse formato: não há `text`, `image`, etc.,
-então a mensagem é salva sem corpo e com tipo `unknown` — é por isso que aparece "(unknown)" no histórico.
+A documentação oficial confirma:
 
-## O que vou fazer
+- `notify`: nome informado nas configurações do WhatsApp — melhor fonte automática para o nome original.
+- `senderName`: nome exibido do remetente, recebido quando a pessoa envia uma mensagem.
+- `name`, `short` e normalmente `vname`: podem refletir agenda/vCard e não serão usados como nome original.
+- Metadata de grupo não garante nome: frequentemente entrega apenas telefone/LID.
+- Para participantes expostos somente como `@lid`, silenciosos e sem número conhecido, o WhatsApp bloqueia a conversão por privacidade. Nenhuma API pode garantir o nome nesses casos.
 
-### 1. Exibir corretamente a resposta do botão
+Portanto, “infalível” no sentido de descobrir 100% dos nomes originais não é tecnicamente possível. A solução será infalível no comportamento: aproveitar todas as fontes legítimas, nunca substituir um nome original por agenda, nunca perder um nome já descoberto e usar o **nome alternativo manual** escolhido como fallback.
 
-- Reconhecer `buttonsResponseMessage`, `listResponseMessage` e variantes (`hydratedButton`, `templateButtonReply`)
-  no normalizador, gravando o rótulo clicado como corpo da mensagem (ex.: "Sim") e o tipo `button_reply`.
-- Vincular a resposta à mensagem original usando `referenceMessageId`, para o histórico mostrar
-  a qual pergunta o membro respondeu.
-- No chat do grupo, respostas de botão ganham um selo discreto "resposta de botão" com o rótulo.
+## Implementação
 
-### 2. Registrar a interação no CRM
+### 1. Uma única identidade canônica
 
-Nova tabela de eventos de botão, com um registro por clique:
-telefone do membro, grupo (quando houver), rótulo e ID do botão, ID da mensagem original,
-e a data/hora do clique. Gravada em tempo real pelo webhook, sem duplicar (mesmo clique reprocessado
-não gera dois registros).
+- Tornar `whatsapp_contact_identity` a única fonte de verdade para nome original, LID, telefone, foto, origem, confiança e datas de tentativa/confirmação.
+- Fazer Grupo, Membros, histórico e disparos lerem a mesma resolução.
+- Preservar `community_member_profile.display_name` como nome alternativo manual separado; ele nunca será promovido a “original”.
+- Parar os sincronizadores legados de escrever diretamente em aliases e participantes; todos passarão por `recordContactIdentity`, que impede fontes fracas de sobrescrever `notify`/`senderName`.
 
-Também atualizo a "última interação" do membro nesse momento, então quem clica em botão passa a
-contar como ativo.
+### 2. Corrigir a captura em tempo real
 
-### 3. Seção de insights do membro
+- No webhook, aceitar `senderName`, `notifyName`, `notify`, `pushName`, `pushname` e `chatName` somente quando associados ao remetente da mensagem.
+- Associar corretamente `participantPhone` + `participantLid` nos grupos.
+- Corrigir a persistência para que cada `ReceivedCallback` com nome atualize a identidade canônica e todos os grupos daquele telefone.
+- Reprocessar os eventos já armazenados para recuperar retroativamente nomes como os cinco encontrados na auditoria.
 
-Na aba **Membros**, cada linha ganha um botão "Insights" que abre um painel lateral com:
+### 3. Backfill ativo de cada participante
 
-- Cabeçalho: foto, nome, telefone, grupos e aniversário.
-- **Interações com botões**: linha do tempo com o botão clicado, a mensagem que originou,
-  o grupo e quando aconteceu (data/hora + "há 2 dias").
-- Contadores: total de cliques, último clique, botão mais clicado.
-- **Últimas mensagens** do membro (texto curto, tipo e data), para contexto.
+Para cada participante sem nome original:
 
-Painel vazio mostra "Nenhuma interação registrada ainda" em vez de tabela vazia.
+1. Procurar o telefone/LID no histórico local de mensagens e eventos.
+2. Consultar **Metadata do contato** individualmente e aceitar `notify` como nome original.
+3. Consultar a lista paginada de contatos e aceitar `notify`.
+4. Consultar chats e aceitar apenas campos comprovadamente ligados ao perfil, não o nome salvo no dispositivo.
+5. Atualizar metadata dos grupos para obter novos vínculos telefone ↔ LID.
+6. Manter o participante pendente quando nenhuma fonte legítima responder; não inventar nome.
+
+O job será paginado, retomável, com limite de chamadas, retry com backoff e `last_attempt_at`, para alcançar todos os 435 participantes sem travar a API.
+
+### 4. Reconciliação e automação verificável
+
+- Criar um único job `syncCanonicalContactNames`, usado pelo botão manual e pela rotina automática.
+- Registrar cada execução: examinados, nomes encontrados por fonte, erros da API, pendentes e próxima página.
+- Executar automaticamente em lotes e priorizar: eventos com nome ainda não aplicados → nunca tentados → tentativa mais antiga.
+- Adicionar ação “Sincronizar nomes” com progresso real e relatório final, sem informar sucesso quando zero nomes foram retornados.
+
+### 5. Exibição consistente e fallback manual
+
+Ordem de exibição em todas as telas:
+
+1. Nome original confirmado (`notify`/`senderName`/`pushName`).
+2. Nome alternativo manual do CRM, marcado como “alternativo”.
+3. `Participante • 6880`, marcado como “aguardando nome original”.
+
+O nome da agenda do aparelho conectado não será usado como original. Quando o webhook descobrir o nome depois, a tela troca automaticamente para o original, mas mantém o alternativo salvo no CRM.
+
+### 6. Testes e validação
+
+- Testes para precedência: original nunca é sobrescrito por agenda, metadata fraco ou fallback manual.
+- Testes de payloads de grupo com telefone, somente LID e telefone + LID.
+- Teste de webhook com os formatos reais observados no banco.
+- Teste de reprocessamento idempotente dos eventos existentes.
+- Validação final no banco: comparar participantes, identidades, nomes por fonte e pendentes; validar visualmente Grupo e Membros com o mesmo contato.
 
 ## Detalhes técnicos
 
-- `src/lib/whatsapp-normalize.server.ts`: `extractBody` passa a tratar `buttonsResponseMessage` /
-  `listResponseMessage` / `templateButtonReplyMessage`, retornando `{ body: label, type: "button_reply" }`;
-  `normalizeMessage` usa `referenceMessageId` como `reply_to_message_id` quando não há `referencedMessage`.
-- Migração: `public.whatsapp_button_events` (`id`, `message_id` unique, `reference_message_id`, `chat_id`,
-  `group_id`, `phone`, `lid`, `button_id`, `button_label`, `clicked_at`, `created_at`) + índices por
-  `phone` e `clicked_at`, `GRANT SELECT` para `authenticated`, `GRANT ALL` para `service_role`,
-  RLS habilitado com leitura para usuários autenticados (escrita apenas pelo webhook via service role).
-- `src/routes/api/public/zapi-webhook.ts`: após o upsert da mensagem, detecta a resposta de botão e faz
-  upsert em `whatsapp_button_events` por `message_id`; mantém a captura de identidade já existente.
-- `src/lib/gcom.functions.ts`: nova server fn `getMemberInsights({ phone })` retornando eventos de botão
-  (com o corpo da mensagem original resolvido) + últimas mensagens + agregados.
-- `src/components/member-insights-sheet.tsx`: novo `Sheet` consumido por `src/routes/_app.membros.tsx`.
+- Refatorar `contact-identity.server.ts`, `contact-autofill.server.ts`, `community.functions.ts`, `gcom.functions.ts`, `whatsapp-groups.server.ts` e `zapi-webhook.ts` para o pipeline único.
+- Adicionar ao cliente Z-API a chamada individual documentada de metadata do contato e tratar resposta/erro por participante.
+- Migração apenas se necessária para guardar diagnóstico do job e campos de tentativa; toda tabela nova terá `GRANT`, RLS e políticas no mesmo SQL.
+- Não usar nome de agenda (`name`/`short`) como fonte original, conforme requisito.
