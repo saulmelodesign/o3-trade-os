@@ -8,6 +8,10 @@ export type IdentitySource =
   | "manual"
   | "vname"
   | "pushname"
+  | "sender_name"
+  | "notify"
+  | "event_history"
+  | "contact_metadata"
   | "contact_list"
   | "chat_metadata"
   | "group_metadata"
@@ -18,6 +22,10 @@ export const SOURCE_CONFIDENCE: Record<IdentitySource, number> = {
   manual: 100,
   vname: 90,
   pushname: 80,
+  sender_name: 85,
+  notify: 85,
+  event_history: 85,
+  contact_metadata: 85,
   contact_list: 70,
   chat_metadata: 40,
   group_metadata: 30,

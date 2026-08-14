@@ -11,14 +11,12 @@ import { cleanCandidate, digits, normalizeLid, recordContactIdentity, type Ident
 type Sb = { from: (t: string) => any };
 
 function pickOriginal(row: Record<string, unknown>): { name: string | null; source: IdentitySource } {
-  const vname = cleanCandidate(row.vname);
-  if (vname) return { name: vname, source: "vname" };
   const push =
-    cleanCandidate(row.pushname) ??
-    cleanCandidate(row.pushName) ??
     cleanCandidate(row.notify) ??
     cleanCandidate(row.notifyName) ??
-    cleanCandidate(row.short);
+    cleanCandidate(row.pushname) ??
+    cleanCandidate(row.pushName) ??
+    cleanCandidate(row.senderName);
   if (push) return { name: push, source: "pushname" };
   return { name: null, source: "missing" };
 }
@@ -40,6 +38,7 @@ export type AutofillResult = {
   avatars_filled: number;
   awaiting_first_message: number;
   by_source: Record<string, number>;
+  api_errors: number;
 };
 
 export async function autofillContactNames(opts: { limit?: number; refreshAvatars?: boolean; avatarBudget?: number } = {}): Promise<AutofillResult> {
@@ -68,12 +67,34 @@ export async function autofillContactNames(opts: { limit?: number; refreshAvatar
     });
   }
   if (targets.size === 0) {
-    return { scanned: 0, names_filled: 0, avatars_filled: 0, awaiting_first_message: 0, by_source: {} };
+    return { scanned: 0, names_filled: 0, avatars_filled: 0, awaiting_first_message: 0, by_source: {}, api_errors: 0 };
   }
 
   // --- Batched sources -----------------------------------------------------
   const found = new Map<string, { name: string; source: IdentitySource }>();
   const lids = new Map<string, string>();
+  let apiErrors = 0;
+
+  // First recover names already delivered by the webhook. This also repairs
+  // events received while an older webhook version was deployed.
+  const { data: eventRows } = await sb
+    .from("whatsapp_events")
+    .select("payload, received_at")
+    .eq("event_type", "ReceivedCallback")
+    .order("received_at", { ascending: false })
+    .limit(5000);
+  for (const event of eventRows ?? []) {
+    const payload = event.payload as Record<string, unknown> | null;
+    if (!payload) continue;
+    const phone = digits(payload.participantPhone ?? payload.senderPhone ?? payload.phone);
+    if (!phone || !targets.has(phone) || found.has(phone)) continue;
+    const name = cleanCandidate(payload.senderName) ?? cleanCandidate(payload.notifyName) ??
+      cleanCandidate(payload.notify) ?? cleanCandidate(payload.pushName) ?? cleanCandidate(payload.pushname);
+    if (!name) continue;
+    found.set(phone, { name, source: "event_history" });
+    const lid = normalizeLid(payload.participantLid ?? payload.senderLid);
+    if (lid) lids.set(phone, lid);
+  }
 
   const collect = (list: Record<string, unknown>[], fallbackSource: IdentitySource) => {
     for (const row of list) {
@@ -94,17 +115,38 @@ export async function autofillContactNames(opts: { limit?: number; refreshAvatar
 
   for (let page = 1; page <= 30; page++) {
     const res = await z.listContacts(page, 20);
-    if (!res.ok) break;
+    if (!res.ok) { apiErrors++; break; }
     const list = rows(res.data);
     collect(list, "contact_list");
     if (list.length < 20) break;
   }
   for (let page = 1; page <= 30; page++) {
     const res = await z.listChats(page, 20);
-    if (!res.ok) break;
+    if (!res.ok) { apiErrors++; break; }
     const list = rows(res.data);
     collect(list, "chat_metadata");
     if (list.length < 20) break;
+  }
+
+  // Z-API documents `notify` on the individual contact metadata endpoint as
+  // the name configured by the user in WhatsApp. Query it for every still
+  // unresolved participant, with bounded concurrency to protect the instance.
+  const unresolved = Array.from(targets.keys()).filter((phone) => !found.has(phone));
+  for (let offset = 0; offset < unresolved.length; offset += 5) {
+    const batch = unresolved.slice(offset, offset + 5);
+    const results = await Promise.all(batch.map(async (phone) => {
+      try { return { phone, response: await z.getContactMetadata(phone) }; }
+      catch { return { phone, response: null }; }
+    }));
+    for (const { phone, response } of results) {
+      if (!response?.ok) { apiErrors++; continue; }
+      const meta = (response.data ?? {}) as Record<string, unknown>;
+      const name = cleanCandidate(meta.notify) ?? cleanCandidate(meta.notifyName) ??
+        cleanCandidate(meta.pushName) ?? cleanCandidate(meta.pushname);
+      if (name) found.set(phone, { name, source: "contact_metadata" });
+      const lid = normalizeLid(meta.lid ?? meta.senderLid);
+      if (lid) lids.set(phone, lid);
+    }
   }
 
   // --- Persist -------------------------------------------------------------
@@ -150,6 +192,7 @@ export async function autofillContactNames(opts: { limit?: number; refreshAvatar
     avatars_filled: avatarsFilled,
     awaiting_first_message: awaiting,
     by_source: bySource,
+    api_errors: apiErrors,
   };
 }
 
