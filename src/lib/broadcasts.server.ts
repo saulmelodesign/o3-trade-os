@@ -1,3 +1,10 @@
+export type BroadcastPayload = {
+  buttons?: { id: string; label: string }[];
+  poll?: { question: string; options: string[] };
+  link?: { linkUrl: string; title?: string; description?: string; image?: string };
+  phones?: string[];
+};
+
 export type BroadcastRow = {
   id: string;
   target_group_ids: string[];
@@ -10,6 +17,8 @@ export type BroadcastRow = {
   sent_count: number;
   total_count: number;
   last_error: string | null;
+  kind: string;
+  payload: BroadcastPayload | null;
   created_at: string;
   updated_at: string;
 };
@@ -21,6 +30,8 @@ export type BroadcastInput = {
   mediaType?: "image" | "document" | null;
   mediaFilename?: string | null;
   scheduledAt?: string;
+  kind?: "text" | "image" | "document" | "link" | "poll" | "buttons" | "birthday";
+  payload?: BroadcastPayload | null;
 };
 
 async function admin() {
@@ -94,6 +105,8 @@ export async function scheduleBroadcastImpl(data: BroadcastInput): Promise<Broad
       scheduled_at: when,
       total_count: data.targetGroupIds.length,
       status: "scheduled",
+      kind: data.kind ?? (data.mediaType === "image" ? "image" : data.mediaType === "document" ? "document" : "text"),
+      payload: data.payload ?? {},
     } as never)
     .select()
     .single();
@@ -189,6 +202,8 @@ export async function enqueueTodayBirthdayBroadcastsImpl(): Promise<{ created: n
       media_url: null,
       media_type: null,
       media_filename: null,
+      kind: "birthday",
+      payload: { phones: members.map((m) => m.phone) },
     } as never);
     if (error) skipped++;
     else created++;
@@ -222,7 +237,21 @@ export async function runDueBroadcastsImpl(): Promise<{ ran: number; sent: numbe
     for (const gid of b.target_group_ids) {
       try {
         let res;
-        if (b.media_url && b.media_type === "image") {
+        const payload = b.payload ?? {};
+        if (b.kind === "buttons" && payload.buttons?.length) {
+          res = await z.sendButtons(gid, b.body, payload.buttons);
+        } else if (b.kind === "poll" && payload.poll?.options?.length) {
+          res = await z.sendPoll(gid, payload.poll.question || b.body, payload.poll.options);
+        } else if (b.kind === "link" && payload.link?.linkUrl) {
+          res = await z.sendLink(gid, {
+            message: b.body,
+            linkUrl: payload.link.linkUrl,
+            title: payload.link.title,
+            description: payload.link.description,
+            image: payload.link.image,
+            linkType: "LARGE",
+          });
+        } else if (b.media_url && b.media_type === "image") {
           res = await z.sendImage(gid, b.media_url, b.body);
         } else if (b.media_url && b.media_type === "document") {
           const ext = (b.media_filename?.split(".").pop() || "pdf").toLowerCase();

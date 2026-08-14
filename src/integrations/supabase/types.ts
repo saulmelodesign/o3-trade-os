@@ -944,10 +944,12 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          kind: string
           last_error: string | null
           media_filename: string | null
           media_type: string | null
           media_url: string | null
+          payload: Json
           scheduled_at: string
           sent_count: number
           status: string
@@ -959,10 +961,12 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          kind?: string
           last_error?: string | null
           media_filename?: string | null
           media_type?: string | null
           media_url?: string | null
+          payload?: Json
           scheduled_at?: string
           sent_count?: number
           status?: string
@@ -974,10 +978,12 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          kind?: string
           last_error?: string | null
           media_filename?: string | null
           media_type?: string | null
           media_url?: string | null
+          payload?: Json
           scheduled_at?: string
           sent_count?: number
           status?: string

@@ -20,6 +20,7 @@ import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
 import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
+import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
 import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
 
@@ -77,6 +78,12 @@ const AppGruposGroupIdRoute = AppGruposGroupIdRouteImport.update({
   path: '/grupos/$groupId',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiPublicHooksSyncProfilePhotosRoute =
+  ApiPublicHooksSyncProfilePhotosRouteImport.update({
+    id: '/api/public/hooks/sync-profile-photos',
+    path: '/api/public/hooks/sync-profile-photos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSyncContactNamesRoute =
   ApiPublicHooksSyncContactNamesRouteImport.update({
     id: '/api/public/hooks/sync-contact-names',
@@ -103,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
+  '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -117,6 +125,7 @@ export interface FileRoutesByTo {
   '/grupos': typeof AppGruposIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
+  '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -133,6 +142,7 @@ export interface FileRoutesById {
   '/_app/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
+  '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/grupos/'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
+    | '/api/public/hooks/sync-profile-photos'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/grupos'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
+    | '/api/public/hooks/sync-profile-photos'
   id:
     | '__root__'
     | '/'
@@ -178,6 +190,7 @@ export interface FileRouteTypes {
     | '/_app/grupos/'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
+    | '/api/public/hooks/sync-profile-photos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -187,6 +200,7 @@ export interface RootRouteChildren {
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
   ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
+  ApiPublicHooksSyncProfilePhotosRoute: typeof ApiPublicHooksSyncProfilePhotosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -268,6 +282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGruposGroupIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/public/hooks/sync-profile-photos': {
+      id: '/api/public/hooks/sync-profile-photos'
+      path: '/api/public/hooks/sync-profile-photos'
+      fullPath: '/api/public/hooks/sync-profile-photos'
+      preLoaderRoute: typeof ApiPublicHooksSyncProfilePhotosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-contact-names': {
       id: '/api/public/hooks/sync-contact-names'
       path: '/api/public/hooks/sync-contact-names'
@@ -314,6 +335,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
   ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
+  ApiPublicHooksSyncProfilePhotosRoute: ApiPublicHooksSyncProfilePhotosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -20,3 +20,17 @@ export const applyWebhookUrls = createServerFn({ method: "POST" }).handler(async
   const { applyWebhookUrlsImpl } = await import("./integration-health.server");
   return applyWebhookUrlsImpl();
 });
+
+export const runProfilePhotoSync = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        limit: z.number().int().min(20).max(600).default(200),
+        refresh: z.boolean().default(false),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const { syncProfilePhotos } = await import("./contact-autofill.server");
+    return syncProfilePhotos({ limit: data.limit, refresh: data.refresh });
+  });
