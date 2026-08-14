@@ -90,6 +90,43 @@ export async function getInstanceStatus() {
   return zapiGET<{ connected: boolean; smartphoneConnected?: boolean }>("/status");
 }
 
+// GET /me — instance metadata, including the currently configured webhook URLs.
+export type ZInstanceInfo = {
+  connected?: boolean;
+  receivedAndDeliveryCallbackUrl?: string;
+  deliveryCallbackUrl?: string;
+  messageStatusCallbackUrl?: string;
+  presenceChatCallbackUrl?: string;
+  disconnectedCallbackUrl?: string;
+  connectedCallbackUrl?: string;
+  receiveCallbackSentByMe?: boolean;
+};
+export async function getInstanceInfo() {
+  return zapiGET<ZInstanceInfo>("/me");
+}
+
+const WEBHOOK_ENDPOINTS = [
+  "update-webhook-received",
+  "update-webhook-delivery",
+  "update-webhook-disconnected",
+  "update-webhook-message-status",
+  "update-webhook-chat-presence",
+  "update-webhook-connected",
+  // Também notifica as mensagens enviadas pelo próprio número.
+  "update-webhook-received-delivery",
+] as const;
+
+// Aponta TODOS os webhooks da instância para a URL deste app.
+export async function setWebhookUrls(value: string) {
+  const results: { endpoint: string; ok: boolean; status: number }[] = [];
+  for (const endpoint of WEBHOOK_ENDPOINTS) {
+    const res = await req(`/${endpoint}`, { method: "PUT", json: { value } });
+    results.push({ endpoint, ok: res.ok, status: res.status });
+  }
+  return results;
+}
+
+
 export async function listChats(page = 1, pageSize = 100) {
   // GET /chats?page=&pageSize=
   return zapiGET<ZChat[]>(`/chats?page=${page}&pageSize=${pageSize}`);

@@ -41,6 +41,8 @@ import {
   updateMemberDisplayName,
 } from "@/lib/gcom.functions";
 import { syncAllMemberNames } from "@/lib/community.functions";
+import { WhatsappHealthCard } from "@/components/whatsapp-health-card";
+
 import { useRole } from "@/hooks/use-role";
 
 function formatNameSources(stats?: Record<string, number>) {
@@ -179,7 +181,9 @@ function MembrosPage() {
         subtitle="Todos os contatos — comunidade + participantes de grupos"
       />
       <main className="flex-1 space-y-4 p-4 md:p-6">
+        <WhatsappHealthCard />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-xs text-muted-foreground">Total exibido</CardTitle>
@@ -324,6 +328,14 @@ function MembrosPage() {
                                   participante de grupo
                                 </div>
                               )}
+                              {!m.has_original_name && (
+                                <Badge variant="outline" className="mt-1 text-[10px]">
+                                  {m.name_source === "missing"
+                                    ? "aguardando 1ª mensagem"
+                                    : "nome não original"}
+                                </Badge>
+                              )}
+
                             </div>
                           </div>
                         </TableCell>
