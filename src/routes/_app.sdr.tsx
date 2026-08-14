@@ -187,7 +187,10 @@ function SdrPage() {
   }
 
   async function generateSuggestion() {
-    if (!objective.trim()) return toast.error("Descreva o objetivo da abordagem");
+    if (!objective.trim()) {
+      toast.error("Descreva o objetivo da abordagem");
+      return;
+    }
     if (selectedArr.length === 0) {
       toast.error("Selecione ao menos 1 contato para gerar contexto");
       return;
