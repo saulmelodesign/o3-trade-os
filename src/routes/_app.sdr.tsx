@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { MessageComposer } from "@/components/message-composer";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -186,9 +187,14 @@ function SdrPage() {
   }
 
   async function generateSuggestion() {
-    if (!objective.trim()) return toast.error("Descreva o objetivo da abordagem");
-    if (selectedArr.length === 0)
-      return toast.error("Selecione ao menos 1 contato para gerar contexto");
+    if (!objective.trim()) {
+      toast.error("Descreva o objetivo da abordagem");
+      return;
+    }
+    if (selectedArr.length === 0) {
+      toast.error("Selecione ao menos 1 contato para gerar contexto");
+      return;
+    }
     setSuggestBusy(true);
     try {
       const r = await suggestFn({ data: { phone: selectedArr[0].phone, objective } });
@@ -209,15 +215,19 @@ function SdrPage() {
     },
   });
 
-  async function enqueue() {
-    if (!/\{nome\}/i.test(message)) {
-      return toast.error("A mensagem precisa conter {nome} para personalizar (anti-spam)");
+  async function enqueue(body: string) {
+    if (!/\{nome\}/i.test(body)) {
+      toast.error("A mensagem precisa conter {nome} para personalizar (anti-spam)");
+      return;
     }
-    if (selectedArr.length === 0) return toast.error("Selecione contatos");
+    if (selectedArr.length === 0) {
+      toast.error("Selecione contatos");
+      return;
+    }
     setEnqueueBusy(true);
     try {
       const r = await enqueueFn({
-        data: { phones: selectedArr.map((l) => l.phone), body: message },
+        data: { phones: selectedArr.map((l) => l.phone), body },
       });
       toast.success(
         `${r.enqueued} enfileirados · ${r.skipped} pulados (${
@@ -490,25 +500,18 @@ function SdrPage() {
                     className="h-8 text-xs"
                   />
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={generateSuggestion}
-                  disabled={suggestBusy}
-                >
-                  {suggestBusy ? (
-                    <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                  ) : (
-                    <Sparkles className="mr-1 h-3 w-3" />
-                  )}
-                  Sugerir mensagem com IA
-                </Button>
                 <div className="space-y-1">
                   <Label className="text-xs">Mensagem (use {"{nome}"} para personalizar)</Label>
-                  <Textarea
+                  <MessageComposer
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    className="min-h-[140px] text-xs"
+                    onValueChange={setMessage}
+                    placeholder="Escreva a mensagem do disparo, use {nome}…"
+                    onSubmit={(payload) => enqueue(payload.text)}
+                    onRequestSuggestions={generateSuggestion}
+                    suggestionsBusy={suggestBusy}
+                    busy={enqueueBusy}
+                    sendLabel="Enfileirar disparo"
+                    helper={`${selectedArr.length} contato(s) selecionado(s)`}
                   />
                 </div>
                 <div className="rounded-md border bg-muted/40 p-2 text-[11px] text-muted-foreground">
@@ -523,18 +526,6 @@ function SdrPage() {
                     automaticamente.
                   </p>
                 </div>
-                <Button
-                  className="w-full bg-[#25D366] hover:bg-[#1ebe57] text-white"
-                  onClick={enqueue}
-                  disabled={enqueueBusy || selectedArr.length === 0}
-                >
-                  {enqueueBusy ? (
-                    <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                  ) : (
-                    <Send className="mr-1 h-3 w-3" />
-                  )}
-                  Enfileirar disparo
-                </Button>
               </CardContent>
             </Card>
 

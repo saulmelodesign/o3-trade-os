@@ -22,7 +22,8 @@ import { listGroups, syncGroupsFromZapi, type GroupRow } from "@/lib/whatsapp-gr
 import {
   listBroadcasts, scheduleBroadcast, cancelBroadcast, runDueBroadcasts, type BroadcastRow,
 } from "@/lib/broadcasts.functions";
-import { suggestFromIdea } from "@/lib/group-ai.functions";
+import { suggestFromIdea, suggestGroupContent } from "@/lib/group-ai.functions";
+import { MessageComposer, type ComposerPayload } from "@/components/message-composer";
 import {
   Users, MessageSquare, Download, Loader2, UsersRound, Send,
   CalendarClock, X, Play, CalendarRange, List, ChevronRight, Sparkles,
@@ -90,33 +91,29 @@ function GroupsPage() {
   const [bOpen, setBOpen] = useState(false);
   const [bTargets, setBTargets] = useState<Record<string, boolean>>({});
   const [bBody, setBBody] = useState("");
-  const [bMediaUrl, setBMediaUrl] = useState("");
-  const [bMediaType, setBMediaType] = useState<"none" | "image" | "document">("none");
-  const [bMediaFilename, setBMediaFilename] = useState("");
   const [bScheduleType, setBScheduleType] = useState<"now" | "later">("now");
   const [bScheduledAt, setBScheduledAt] = useState("");
   const [bSubmitting, setBSubmitting] = useState(false);
-  const [ideaText, setIdeaText] = useState("");
-  const [ideaBusy, setIdeaBusy] = useState(false);
   const suggestIdeaFn = useServerFn(suggestFromIdea);
+  const suggestContentFn = useServerFn(suggestGroupContent);
 
-  async function handleGenerateFromIdea() {
-    if (ideaText.trim().length < 3) return toast.error("Descreva a ideia");
-    const selectedIds = Object.entries(bTargets).filter(([, v]) => v).map(([k]) => k);
-    const contextGroupId = selectedIds[0] ?? groups[0]?.group_id;
-    if (!contextGroupId) return toast.error("Nenhum grupo disponível");
-    setIdeaBusy(true);
-    try {
-      const r = await suggestIdeaFn({ data: { groupId: contextGroupId, idea: ideaText.trim() } });
-      if (!r.ok) throw new Error(r.error);
-      setBBody(`${r.title}\n\n${r.body}`);
-      setIdeaText("");
-      toast.success("Mensagem gerada — revise antes de enviar");
-    } catch (e) {
-      toast.error("Falha ao gerar", { description: e instanceof Error ? e.message : String(e) });
-    } finally {
-      setIdeaBusy(false);
+  function contextGroupId() {
+    const selected = Object.entries(bTargets).filter(([, v]) => v).map(([k]) => k);
+    return selected[0] ?? groups[0]?.group_id ?? null;
+  }
+
+  async function handleSuggestions() {
+    const gid = contextGroupId();
+    if (!gid) {
+      toast.error("Nenhum grupo disponível");
+      return;
     }
+    const r = await suggestContentFn({ data: { groupId: gid } });
+    if (!r.ok) throw new Error(r.error);
+    const first = r.suggestions[0];
+    if (!first) throw new Error("Nenhuma sugestão retornada");
+    setBBody(`${first.title}\n\n${first.body}`);
+    toast.success("Sugestão gerada — revise antes de enviar");
   }
 
   const [bView, setBView] = useState<"calendar" | "list">("calendar");
@@ -155,30 +152,41 @@ function GroupsPage() {
     }
   }
 
-  async function handleSchedule() {
+  async function handleSchedule(payload: ComposerPayload) {
     const targetGroupIds = Object.entries(bTargets).filter(([, v]) => v).map(([k]) => k);
-    if (targetGroupIds.length === 0) return toast.error("Selecione ao menos um grupo");
-    if (!bBody.trim() && bMediaType === "none") return toast.error("Adicione texto ou mídia");
-    if (bMediaType !== "none" && !bMediaUrl.trim()) return toast.error("Informe a URL da mídia");
-    if (bScheduleType === "later" && !bScheduledAt) return toast.error("Defina data/hora");
+    if (targetGroupIds.length === 0) {
+      toast.error("Selecione ao menos um grupo");
+      return;
+    }
+    if (bScheduleType === "later" && !bScheduledAt) {
+      toast.error("Defina data/hora");
+      return;
+    }
 
     setBSubmitting(true);
     try {
       const scheduledAt = bScheduleType === "later" ? new Date(bScheduledAt).toISOString() : new Date().toISOString();
+      const mediaType = payload.kind === "image" ? "image" : payload.kind === "document" ? "document" : null;
       await scheduleFn({
         data: {
           targetGroupIds,
-          body: bBody,
-          mediaUrl: bMediaType !== "none" ? bMediaUrl : null,
-          mediaType: bMediaType !== "none" ? bMediaType : null,
-          mediaFilename: bMediaType === "document" ? bMediaFilename || "arquivo.pdf" : null,
+          body: payload.text || payload.poll?.question || payload.link?.linkUrl || "",
+          mediaUrl: payload.mediaUrl ?? null,
+          mediaType,
+          mediaFilename: payload.mediaFilename ?? null,
           scheduledAt,
+          kind: payload.kind,
+          payload: {
+            ...(payload.buttons ? { buttons: payload.buttons } : {}),
+            ...(payload.poll ? { poll: payload.poll } : {}),
+            ...(payload.link ? { link: payload.link } : {}),
+          },
         },
       });
       toast.success(bScheduleType === "now" ? "Disparo enfileirado (envio em alguns segundos)" : "Disparo agendado");
       if (bScheduleType === "now") setTimeout(() => { void runDueFn(); }, 500);
       setBOpen(false);
-      setBTargets({}); setBBody(""); setBMediaUrl(""); setBMediaType("none"); setBMediaFilename(""); setBScheduleType("now"); setBScheduledAt("");
+      setBTargets({}); setBBody(""); setBScheduleType("now"); setBScheduledAt("");
       await qc.invalidateQueries({ queryKey: ["wa", "broadcasts"] });
     } catch (e) {
       toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
@@ -253,48 +261,6 @@ function GroupsPage() {
                     </div>
                   </div>
                   <div className="space-y-3">
-                    <div className="space-y-1.5 rounded-md border border-dashed border-primary/40 bg-primary/5 p-2">
-                      <Label className="flex items-center gap-1 text-xs"><Sparkles className="h-3 w-3 text-primary" /> Gerar a partir de uma ideia</Label>
-                      <Textarea
-                        value={ideaText}
-                        onChange={(e) => setIdeaText(e.target.value)}
-                        placeholder="Ex.: lembrar da live de amanhã 19h com convidado X"
-                        className="min-h-[60px] text-sm"
-                        disabled={ideaBusy}
-                      />
-                      <Button type="button" size="sm" variant="secondary" onClick={handleGenerateFromIdea} disabled={ideaBusy || ideaText.trim().length < 3}>
-                        {ideaBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Sparkles className="mr-1 h-3 w-3" />}
-                        Gerar mensagem
-                      </Button>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="bb">Mensagem</Label>
-                      <Textarea id="bb" value={bBody} onChange={(e) => setBBody(e.target.value)} placeholder="Escreva o texto..." className="min-h-[120px]" />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label>Mídia (opcional)</Label>
-                      <Select value={bMediaType} onValueChange={(v) => setBMediaType(v as typeof bMediaType)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Nenhuma (só texto)</SelectItem>
-                          <SelectItem value="image">Imagem (URL)</SelectItem>
-                          <SelectItem value="document">Documento (URL)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {bMediaType !== "none" && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="bmu">URL pública</Label>
-                        <Input id="bmu" value={bMediaUrl} onChange={(e) => setBMediaUrl(e.target.value)} placeholder="https://..." />
-                      </div>
-                    )}
-                    {bMediaType === "document" && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="bmf">Nome do arquivo</Label>
-                        <Input id="bmf" value={bMediaFilename} onChange={(e) => setBMediaFilename(e.target.value)} placeholder="proposta.pdf" />
-                      </div>
-                    )}
                     <div className="space-y-1.5">
                       <Label>Quando enviar</Label>
                       <Select value={bScheduleType} onValueChange={(v) => setBScheduleType(v as typeof bScheduleType)}>
@@ -311,15 +277,22 @@ function GroupsPage() {
                         <Input id="bsa" type="datetime-local" value={bScheduledAt} onChange={(e) => setBScheduledAt(e.target.value)} />
                       </div>
                     )}
+                    <MessageComposer
+                      value={bBody}
+                      onValueChange={setBBody}
+                      placeholder="Escreva a mensagem do disparo…"
+                      onSubmit={handleSchedule}
+                      onRequestSuggestions={handleSuggestions}
+                      busy={bSubmitting}
+                      allowPoll
+                      allowButtons
+                      allowLink
+                      allowDocument
+                      sendLabel={bScheduleType === "now" ? "Enviar agora" : "Agendar"}
+                      helper={`${selectedTargetCount} grupo(s) selecionado(s)`}
+                    />
                   </div>
                 </div>
-                <DialogFooter>
-                  <Button variant="ghost" onClick={() => setBOpen(false)} disabled={bSubmitting}>Cancelar</Button>
-                  <Button onClick={handleSchedule} disabled={bSubmitting}>
-                    {bSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                    {bScheduleType === "now" ? "Enviar agora" : "Agendar"}
-                  </Button>
-                </DialogFooter>
               </DialogContent>
             </Dialog>
             <Button variant="outline" onClick={handleRunNow} title="Executar runner de disparos manualmente">

@@ -152,3 +152,102 @@ export async function autofillContactNames(opts: { limit?: number; refreshAvatar
     by_source: bySource,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Dedicated profile-photo sync. Fills avatar_url for every known contact
+// (participants of any group + canonical identities), in batches.
+export type PhotoSyncResult = {
+  scanned: number;
+  photos_filled: number;
+  no_photo: number;
+  seeded: number;
+  remaining: number;
+};
+
+export async function syncProfilePhotos(
+  opts: { limit?: number; refresh?: boolean } = {},
+): Promise<PhotoSyncResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const sb = supabaseAdmin as unknown as Sb;
+  const z = await import("./zapi.server");
+
+  const limit = opts.limit ?? 150;
+
+  // 1. Garante uma linha de identidade para cada participante conhecido.
+  const [{ data: parts }, { data: ids }] = await Promise.all([
+    sb.from("whatsapp_group_participants").select("phone, lid, name"),
+    sb.from("whatsapp_contact_identity").select("phone"),
+  ]);
+  const known = new Set((ids ?? []).map((r: Record<string, unknown>) => digits(r.phone)));
+  let seeded = 0;
+  for (const p of parts ?? []) {
+    const phone = digits((p as Record<string, unknown>).phone);
+    if (!phone || known.has(phone)) continue;
+    known.add(phone);
+    await recordContactIdentity(sb, {
+      phone,
+      lid: normalizeLid((p as Record<string, unknown>).lid),
+      name: cleanCandidate((p as Record<string, unknown>).name),
+      source: "group_metadata",
+    });
+    seeded++;
+  }
+
+  // 2. Busca as fotos em lote.
+  let query = sb
+    .from("whatsapp_contact_identity")
+    .select("phone, avatar_url")
+    .order("last_attempt_at", { ascending: true, nullsFirst: true })
+    .limit(limit);
+  if (!opts.refresh) query = query.is("avatar_url", null);
+  const { data: targets } = await query;
+
+  let filled = 0;
+  let noPhoto = 0;
+  for (const row of targets ?? []) {
+    const phone = digits((row as Record<string, unknown>).phone);
+    if (!phone) continue;
+    let link: string | null = null;
+    try {
+      const pic = await z.getProfilePicture(phone);
+      const l = pic.data?.link;
+      if (pic.ok && l && l !== "null") link = l;
+    } catch {
+      // sem foto disponível
+    }
+    if (link) {
+      await sb
+        .from("whatsapp_contact_identity")
+        .update({ avatar_url: link, last_attempt_at: new Date().toISOString() } as never)
+        .eq("phone", phone);
+      await sb
+        .from("whatsapp_contact_aliases")
+        .update({ avatar_url: link } as never)
+        .eq("phone", phone);
+      filled++;
+    } else {
+      await sb
+        .from("whatsapp_contact_identity")
+        .update({ last_attempt_at: new Date().toISOString() } as never)
+        .eq("phone", phone);
+      noPhoto++;
+    }
+  }
+
+  const { count } = await (sb as unknown as {
+    from: (t: string) => {
+      select: (c: string, o: { count: "exact"; head: true }) => { is: (c: string, v: null) => Promise<{ count: number | null }> };
+    };
+  })
+    .from("whatsapp_contact_identity")
+    .select("phone", { count: "exact", head: true })
+    .is("avatar_url", null);
+
+  return {
+    scanned: (targets ?? []).length,
+    photos_filled: filled,
+    no_photo: noPhoto,
+    seeded,
+    remaining: count ?? 0,
+  };
+}

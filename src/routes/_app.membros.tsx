@@ -30,6 +30,7 @@ import {
   Cake,
   RefreshCw,
   Loader2,
+  Image as ImageIcon,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -41,6 +42,7 @@ import {
   updateMemberDisplayName,
 } from "@/lib/gcom.functions";
 import { syncAllMemberNames } from "@/lib/community.functions";
+import { runProfilePhotoSync } from "@/lib/contact-names.functions";
 import { WhatsappHealthCard } from "@/components/whatsapp-health-card";
 
 import { useRole } from "@/hooks/use-role";
@@ -111,6 +113,25 @@ function MembrosPage() {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [activeOnly, setActiveOnly] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
+  const [photosBusy, setPhotosBusy] = useState(false);
+  const photosFn = useServerFn(runProfilePhotoSync);
+
+  async function syncPhotos() {
+    setPhotosBusy(true);
+    try {
+      const r = await photosFn({ data: { limit: 200, refresh: false } });
+      toast.success(`${r.photos_filled} fotos sincronizadas`, {
+        description: `${r.scanned} verificados · ${r.no_photo} sem foto pública · ${r.remaining} pendentes`,
+      });
+      await qc.invalidateQueries({ queryKey: ["members"] });
+    } catch (e) {
+      toast.error("Falha ao sincronizar fotos", {
+        description: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setPhotosBusy(false);
+    }
+  }
 
   const membersQ = useQuery({
     queryKey: ["members", search, selectedTags, activeOnly],
@@ -241,6 +262,14 @@ function MembrosPage() {
                   <RefreshCw className="mr-1 h-3 w-3" />
                 )}
                 Sincronizar nomes
+              </Button>
+              <Button size="sm" variant="outline" onClick={syncPhotos} disabled={photosBusy}>
+                {photosBusy ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                ) : (
+                  <ImageIcon className="mr-1 h-3 w-3" />
+                )}
+                Sincronizar fotos
               </Button>
             </div>
           </CardHeader>

@@ -20,10 +20,25 @@ export const scheduleBroadcast = createServerFn({ method: "POST" })
     z.object({
       targetGroupIds: z.array(z.string().min(1)).min(1),
       body: z.string().min(1),
-      mediaUrl: z.string().url().optional().nullable(),
+      mediaUrl: z.string().min(5).optional().nullable(),
       mediaType: z.enum(["image", "document"]).optional().nullable(),
       mediaFilename: z.string().optional().nullable(),
       scheduledAt: z.string().optional(), // ISO; default = now
+      kind: z.enum(["text", "image", "document", "link", "poll", "buttons"]).optional(),
+      payload: z
+        .object({
+          buttons: z.array(z.object({ id: z.string(), label: z.string() })).max(3).optional(),
+          poll: z.object({ question: z.string(), options: z.array(z.string()).min(2).max(12) }).optional(),
+          link: z
+            .object({
+              linkUrl: z.string().url(),
+              title: z.string().optional(),
+              description: z.string().optional(),
+              image: z.string().optional(),
+            })
+            .optional(),
+        })
+        .optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => scheduleBroadcastImpl(data as BroadcastInput));

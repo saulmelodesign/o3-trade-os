@@ -1,12 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Loader2, Link2, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Link2, Sparkles, ImageIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { applyWebhookUrls, getIntegrationHealth, runContactNameAutofill } from "@/lib/contact-names.functions";
+import {
+  applyWebhookUrls,
+  getIntegrationHealth,
+  runContactNameAutofill,
+  runProfilePhotoSync,
+} from "@/lib/contact-names.functions";
 
 function fmt(dt: string | null) {
   if (!dt) return "nunca";
@@ -18,6 +23,7 @@ export function WhatsappHealthCard() {
   const healthFn = useServerFn(getIntegrationHealth);
   const fixFn = useServerFn(applyWebhookUrls);
   const autofillFn = useServerFn(runContactNameAutofill);
+  const photosFn = useServerFn(runProfilePhotoSync);
 
   const healthQ = useQuery({
     queryKey: ["wa-health"],
@@ -54,6 +60,22 @@ export function WhatsappHealthCard() {
       }),
   });
 
+  const photosMut = useMutation({
+    mutationFn: (refresh: boolean) => photosFn({ data: { limit: 200, refresh } }),
+    onSuccess: (r) => {
+      toast.success(`${r.photos_filled} fotos sincronizadas`, {
+        description: `${r.scanned} contatos verificados · ${r.no_photo} sem foto pública · ${r.remaining} ainda sem foto`,
+      });
+      qc.invalidateQueries({ queryKey: ["members"] });
+      qc.invalidateQueries({ queryKey: ["wa"] });
+      qc.invalidateQueries({ queryKey: ["wa-health"] });
+    },
+    onError: (e: unknown) =>
+      toast.error("Falha ao sincronizar fotos", {
+        description: e instanceof Error ? e.message : String(e),
+      }),
+  });
+
   const h = healthQ.data;
 
   return (
@@ -76,6 +98,19 @@ export function WhatsappHealthCard() {
               <Sparkles className="mr-1 h-3 w-3" />
             )}
             Puxar nomes agora
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => photosMut.mutate(false)}
+            disabled={photosMut.isPending}
+          >
+            {photosMut.isPending ? (
+              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+            ) : (
+              <ImageIcon className="mr-1 h-3 w-3" />
+            )}
+            Sincronizar fotos
           </Button>
           {h && !h.webhooksOk && (
             <Button size="sm" onClick={() => fixMut.mutate()} disabled={fixMut.isPending}>
