@@ -232,7 +232,7 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ groupId: z.string().min(1) }).parse(d))
   .handler(async ({ data }): Promise<CommunityGroupDetail> => {
     const sb = await admin();
-    const [{ data: g }, { data: parts }, { data: aliases }, { data: profiles }, { data: welcome }] =
+    const [{ data: g }, { data: parts }, { data: identities }, { data: profiles }, { data: welcome }] =
       await Promise.all([
         sb
           .from("whatsapp_groups")
@@ -243,7 +243,7 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
           .from("whatsapp_group_participants")
           .select("phone, name, is_admin")
           .eq("group_id", data.groupId),
-        sb.from("whatsapp_contact_aliases").select("phone, alias, avatar_url"),
+        sb.from("whatsapp_contact_identity").select("phone, name, name_source, avatar_url"),
         sb.from("community_member_profile").select("phone, birthday, display_name"),
         sb
           .from("community_welcome")
@@ -268,10 +268,11 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
     }
     const total = msgs?.length ?? 0;
 
-    const aliasMap = new Map<string, { alias: string | null; avatar_url: string | null }>();
-    for (const a of aliases ?? [])
-      aliasMap.set(String(a.phone).replace(/\D/g, ""), {
-        alias: a.alias ?? null,
+    const identityMap = new Map<string, { name: string | null; name_source: string | null; avatar_url: string | null }>();
+    for (const a of identities ?? [])
+      identityMap.set(String(a.phone).replace(/\D/g, ""), {
+        name: a.name ?? null,
+        name_source: a.name_source ?? null,
         avatar_url: (a as { avatar_url?: string | null }).avatar_url ?? null,
       });
 
@@ -289,13 +290,12 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
       .map((p) => {
         const phone = String(p.phone).replace(/\D/g, "");
         const prof = profMap.get(phone);
-        const alias = aliasMap.get(phone);
-        const { name, source } = resolveDisplayName({
-          profileDisplayName: prof?.display_name ?? null,
-          aliasName: alias?.alias ?? null,
-          participantName: p.name ?? null,
-          phone,
-        });
+        const identity = identityMap.get(phone);
+        const originalSources = new Set(["vname", "pushname", "sender_name", "notify", "event_history", "contact_metadata", "contact_list"]);
+        const original = identity?.name && originalSources.has(identity.name_source ?? "") ? identity.name.trim() : null;
+        const manual = prof?.display_name?.trim() || null;
+        const name = original || manual || `Participante • ${phone.slice(-4)}`;
+        const source: NameSource = original ? "pushname" : manual ? "profile" : "phone";
         const c = counts.get(phone) ?? 0;
         const bday = prof?.birthday ?? null;
         const md = bday ? bday.slice(5, 10) : null;
@@ -303,7 +303,7 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
           phone,
           name,
           name_source: source,
-          avatar_url: alias?.avatar_url ?? null,
+          avatar_url: identity?.avatar_url ?? null,
           is_admin: Boolean(p.is_admin),
           messages_count: c,
           engagement_pct: total ? Math.round((c / total) * 1000) / 10 : 0,

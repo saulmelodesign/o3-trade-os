@@ -433,23 +433,20 @@ export const listMembers = createServerFn({ method: "POST" })
       has_original_name: boolean;
     };
 
-    const strongSources = new Set(["manual", "vname", "pushname", "contact_list"]);
+    const strongSources = new Set(["vname", "pushname", "sender_name", "notify", "event_history", "contact_metadata", "contact_list"]);
     const resolveName = (phone: string, fallbacks: (string | null | undefined)[]) => {
       const prof = profMap.get(phone);
       const ident = identityMap.get(phone);
-      if (prof?.display_name?.trim()) {
-        return { name: prof.display_name.trim(), source: "manual", strong: true };
-      }
-      if (ident?.name?.trim() && Number(ident.confidence ?? 0) >= 70) {
+      if (ident?.name?.trim() && strongSources.has(ident.name_source ?? "")) {
         const src = ident.name_source ?? "pushname";
         return { name: ident.name.trim(), source: src, strong: strongSources.has(src) };
       }
-      const fb = fallbacks.find((f) => Boolean(f && f.trim()));
-      if (fb) {
-        const src = ident?.name_source && ident.name?.trim() === fb.trim() ? ident.name_source : "group_metadata";
-        return { name: fb.trim(), source: src, strong: strongSources.has(src) };
+      if (prof?.display_name?.trim()) {
+        return { name: prof.display_name.trim(), source: "manual", strong: false };
       }
-      return { name: `+${phone}`, source: "missing", strong: false };
+      const fb = fallbacks.find((f) => Boolean(f && f.trim()));
+      if (fb) return { name: fb.trim(), source: "legacy", strong: false };
+      return { name: `Participante • ${phone.slice(-4)}`, source: "missing", strong: false };
     };
 
     const byPhone = new Map<string, MemberRow>();

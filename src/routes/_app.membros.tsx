@@ -41,8 +41,7 @@ import {
   updateMemberBirthday,
   updateMemberDisplayName,
 } from "@/lib/gcom.functions";
-import { syncAllMemberNames } from "@/lib/community.functions";
-import { runProfilePhotoSync } from "@/lib/contact-names.functions";
+import { runContactNameAutofill, runProfilePhotoSync } from "@/lib/contact-names.functions";
 import { WhatsappHealthCard } from "@/components/whatsapp-health-card";
 
 import { useRole } from "@/hooks/use-role";
@@ -107,7 +106,7 @@ function MembrosPage() {
   const updateFn = useServerFn(updateMemberTags);
   const updateBdayFn = useServerFn(updateMemberBirthday);
   const updateNameFn = useServerFn(updateMemberDisplayName);
-  const syncAllFn = useServerFn(syncAllMemberNames);
+  const syncAllFn = useServerFn(runContactNameAutofill);
 
   const [search, setSearch] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -173,10 +172,14 @@ function MembrosPage() {
   async function syncAll() {
     setSyncBusy(true);
     try {
-      const r = await syncAllFn({ data: { onlyMissing: true } });
+      const r = await syncAllFn({ data: { limit: 600, refreshAvatars: false } });
       toast.success(
-        `${r.updated} nomes atualizados de ${r.scanned} contatos · ${r.names_cleaned} limpezas`,
-        { description: formatNameSources(r.by_source) || "Nenhuma fonte externa retornou novos nomes" },
+        `${r.names_filled} nomes originais atualizados de ${r.scanned} contatos`,
+        {
+          description:
+            formatNameSources(r.by_source) ||
+            `${r.awaiting_first_message} aguardando nome original · ${r.api_errors} erros da API`,
+        },
       );
       qc.invalidateQueries({ queryKey: ["members"] });
     } catch (e) {

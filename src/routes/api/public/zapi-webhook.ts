@@ -135,11 +135,20 @@ export const Route = createFileRoute("/api/public/zapi-webhook")({
               }
               if (!fromMe && senderDigits) {
                 const vname = asString(payload.vname) ?? asString((payload.senderVname as string) ?? null);
+                const originalName =
+                  vname ??
+                  asString(payload.senderName) ??
+                  asString(payload.notifyName) ??
+                  asString(payload.notify) ??
+                  asString(payload.pushName) ??
+                  asString(payload.pushname) ??
+                  cleanedName ??
+                  null;
                 await recordContactIdentity(supabaseAdmin, {
                   phone: senderDigits,
                   lid: senderLid,
-                  name: vname ?? cleanedName ?? null,
-                  source: vname ? "vname" : "pushname",
+                  name: originalName,
+                  source: vname ? "vname" : "sender_name",
                   avatarUrl: asString(payload.senderPhoto) ?? asString(payload.photo) ?? null,
                   groupId: isGroup ? phone : null,
                   seenMessage: true,
