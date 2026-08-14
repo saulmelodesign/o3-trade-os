@@ -379,12 +379,13 @@ export const listMembers = createServerFn({ method: "POST" })
     const { data: officialMembers } = await q;
 
     // 2) Participantes de grupos + aliases
-    const [{ data: parts }, { data: aliases }, { data: groupsRows }, { data: profiles }] =
+    const [{ data: parts }, { data: aliases }, { data: groupsRows }, { data: profiles }, { data: identities }] =
       await Promise.all([
         sb.from("whatsapp_group_participants").select("phone, name, group_id, is_admin"),
         sb.from("whatsapp_contact_aliases").select("phone, alias, avatar_url"),
         sb.from("whatsapp_groups").select("group_id, name"),
         sb.from("community_member_profile").select("phone, birthday, display_name"),
+        sb.from("whatsapp_contact_identity").select("phone, name, name_source, confidence, avatar_url"),
       ]);
 
     const groupNameById = new Map<string, string>();
@@ -397,12 +398,24 @@ export const listMembers = createServerFn({ method: "POST" })
         avatar_url: (a as { avatar_url?: string | null }).avatar_url ?? null,
       });
 
+    type IdentityRow = {
+      phone: string;
+      name: string | null;
+      name_source: string | null;
+      confidence: number | null;
+      avatar_url: string | null;
+    };
+    const identityMap = new Map<string, IdentityRow>();
+    for (const i of (identities ?? []) as IdentityRow[])
+      identityMap.set(String(i.phone).replace(/\D/g, ""), i);
+
     const profMap = new Map<string, { birthday: string | null; display_name: string | null }>();
     for (const p of profiles ?? [])
       profMap.set(String(p.phone).replace(/\D/g, ""), {
         birthday: p.birthday,
         display_name: p.display_name,
       });
+
 
     type MemberRow = {
       id: string;
@@ -416,6 +429,27 @@ export const listMembers = createServerFn({ method: "POST" })
       birthday: string | null;
       groups: string[];
       source: "gcom" | "participant";
+      name_source: string;
+      has_original_name: boolean;
+    };
+
+    const strongSources = new Set(["manual", "vname", "pushname", "contact_list"]);
+    const resolveName = (phone: string, fallbacks: (string | null | undefined)[]) => {
+      const prof = profMap.get(phone);
+      const ident = identityMap.get(phone);
+      if (prof?.display_name?.trim()) {
+        return { name: prof.display_name.trim(), source: "manual", strong: true };
+      }
+      if (ident?.name?.trim() && Number(ident.confidence ?? 0) >= 70) {
+        const src = ident.name_source ?? "pushname";
+        return { name: ident.name.trim(), source: src, strong: strongSources.has(src) };
+      }
+      const fb = fallbacks.find((f) => Boolean(f && f.trim()));
+      if (fb) {
+        const src = ident?.name_source && ident.name?.trim() === fb.trim() ? ident.name_source : "group_metadata";
+        return { name: fb.trim(), source: src, strong: strongSources.has(src) };
+      }
+      return { name: `+${phone}`, source: "missing", strong: false };
     };
 
     const byPhone = new Map<string, MemberRow>();
@@ -426,11 +460,13 @@ export const listMembers = createServerFn({ method: "POST" })
       if (!phone) continue;
       const prof = profMap.get(phone);
       const alias = aliasMap.get(phone);
+      const ident = identityMap.get(phone);
+      const resolved = resolveName(phone, [m.name, alias?.alias]);
       byPhone.set(phone, {
         id: m.id,
-        name: prof?.display_name ?? m.name ?? alias?.alias ?? `+${phone}`,
+        name: resolved.name,
         phone,
-        profile_picture_url: m.profile_picture_url ?? alias?.avatar_url ?? null,
+        profile_picture_url: ident?.avatar_url ?? m.profile_picture_url ?? alias?.avatar_url ?? null,
         status: m.status ?? "active",
         tags: [],
         last_interaction_at: null,
@@ -438,6 +474,8 @@ export const listMembers = createServerFn({ method: "POST" })
         birthday: prof?.birthday ?? null,
         groups: [],
         source: "gcom",
+        name_source: resolved.source,
+        has_original_name: resolved.strong,
       });
     }
 
@@ -454,15 +492,16 @@ export const listMembers = createServerFn({ method: "POST" })
       }
       const prof = profMap.get(phone);
       const alias = aliasMap.get(phone);
-      const rawName = prof?.display_name ?? alias?.alias ?? p.name ?? "";
-      const displayName = rawName || `+${phone}`;
+      const ident = identityMap.get(phone);
+      const resolved = resolveName(phone, [alias?.alias, p.name]);
+      const displayName = resolved.name;
       // aplica busca (nome ou telefone)
       if (s && !displayName.toLowerCase().includes(s) && !phone.includes(s)) continue;
       byPhone.set(phone, {
         id: `wa:${phone}`,
         name: displayName,
         phone,
-        profile_picture_url: alias?.avatar_url ?? null,
+        profile_picture_url: ident?.avatar_url ?? alias?.avatar_url ?? null,
         status: "active",
         tags: [],
         last_interaction_at: null,
@@ -470,8 +509,11 @@ export const listMembers = createServerFn({ method: "POST" })
         birthday: prof?.birthday ?? null,
         groups: groupName ? [groupName] : [],
         source: "participant",
+        name_source: resolved.source,
+        has_original_name: resolved.strong,
       });
     }
+
 
     // Tags e última interação — apenas para gcom_members (têm UUID).
     const gcomIds = Array.from(byPhone.values())

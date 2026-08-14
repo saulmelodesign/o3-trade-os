@@ -1020,6 +1020,51 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_contact_identity: {
+        Row: {
+          avatar_url: string | null
+          awaiting_first_message: boolean
+          confidence: number
+          created_at: string
+          first_seen_at: string
+          last_attempt_at: string | null
+          last_confirmed_at: string | null
+          lid: string | null
+          name: string | null
+          name_source: string
+          phone: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          awaiting_first_message?: boolean
+          confidence?: number
+          created_at?: string
+          first_seen_at?: string
+          last_attempt_at?: string | null
+          last_confirmed_at?: string | null
+          lid?: string | null
+          name?: string | null
+          name_source?: string
+          phone: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          awaiting_first_message?: boolean
+          confidence?: number
+          created_at?: string
+          first_seen_at?: string
+          last_attempt_at?: string | null
+          last_confirmed_at?: string | null
+          lid?: string | null
+          name?: string | null
+          name_source?: string
+          phone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       whatsapp_events: {
         Row: {
           event_type: string | null

@@ -20,6 +20,7 @@ import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
 import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
+import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
 
 const AuthRoute = AuthRouteImport.update({
@@ -76,6 +77,12 @@ const AppGruposGroupIdRoute = AppGruposGroupIdRouteImport.update({
   path: '/grupos/$groupId',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiPublicHooksSyncContactNamesRoute =
+  ApiPublicHooksSyncContactNamesRouteImport.update({
+    id: '/api/public/hooks/sync-contact-names',
+    path: '/api/public/hooks/sync-contact-names',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRunBroadcastsRoute =
   ApiPublicHooksRunBroadcastsRouteImport.update({
     id: '/api/public/hooks/run-broadcasts',
@@ -95,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
+  '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -108,6 +116,7 @@ export interface FileRoutesByTo {
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos': typeof AppGruposIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
+  '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -123,6 +132,7 @@ export interface FileRoutesById {
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_app/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
+  '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/api/public/zapi-webhook'
     | '/grupos/'
     | '/api/public/hooks/run-broadcasts'
+    | '/api/public/hooks/sync-contact-names'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/api/public/zapi-webhook'
     | '/grupos'
     | '/api/public/hooks/run-broadcasts'
+    | '/api/public/hooks/sync-contact-names'
   id:
     | '__root__'
     | '/'
@@ -165,6 +177,7 @@ export interface FileRouteTypes {
     | '/api/public/zapi-webhook'
     | '/_app/grupos/'
     | '/api/public/hooks/run-broadcasts'
+    | '/api/public/hooks/sync-contact-names'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -173,6 +186,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
+  ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -254,6 +268,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGruposGroupIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/public/hooks/sync-contact-names': {
+      id: '/api/public/hooks/sync-contact-names'
+      path: '/api/public/hooks/sync-contact-names'
+      fullPath: '/api/public/hooks/sync-contact-names'
+      preLoaderRoute: typeof ApiPublicHooksSyncContactNamesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/run-broadcasts': {
       id: '/api/public/hooks/run-broadcasts'
       path: '/api/public/hooks/run-broadcasts'
@@ -292,6 +313,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
+  ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -118,30 +118,37 @@ export const Route = createFileRoute("/api/public/zapi-webhook")({
               console.error("[zapi-webhook] message upsert exception:", e);
             }
 
+            // Captura automática de identidade: nome original + LID + foto.
             const cleanedName = typeof norm.sender_name === "string" ? norm.sender_name.trim() : "";
-            const senderDigits = phoneDigits(norm.sender_phone);
-            if (!fromMe && isGroup && senderDigits && cleanedName) {
-              try {
-                const { data: current } = await supabaseAdmin
-                  .from("whatsapp_contact_aliases")
-                  .select("alias, name_source")
-                  .eq("phone", senderDigits)
-                  .maybeSingle();
-                if ((current as { name_source?: string | null } | null)?.name_source !== "manual") {
-                  await supabaseAdmin.from("whatsapp_contact_aliases").upsert(
-                    { phone: senderDigits, alias: cleanedName, name_source: "sender_name" } as never,
-                    { onConflict: "phone" },
-                  );
-                  await supabaseAdmin
-                    .from("whatsapp_group_participants")
-                    .update({ name: cleanedName } as never)
-                    .eq("group_id", phone)
-                    .eq("phone", senderDigits);
-                }
-              } catch (e) {
-                console.error("[zapi-webhook] sender_name alias update exception:", e);
+            const senderLid =
+              asString(payload.participantLid) ??
+              asString(payload.senderLid) ??
+              asString(payload.chatLid) ??
+              null;
+            let senderDigits = phoneDigits(norm.sender_phone);
+            try {
+              const { recordContactIdentity, resolvePhoneFromLid } = await import(
+                "@/lib/contact-identity.server"
+              );
+              if (!senderDigits && senderLid) {
+                senderDigits = (await resolvePhoneFromLid(supabaseAdmin, senderLid)) ?? "";
               }
+              if (!fromMe && senderDigits) {
+                const vname = asString(payload.vname) ?? asString((payload.senderVname as string) ?? null);
+                await recordContactIdentity(supabaseAdmin, {
+                  phone: senderDigits,
+                  lid: senderLid,
+                  name: vname ?? cleanedName ?? null,
+                  source: vname ? "vname" : "pushname",
+                  avatarUrl: asString(payload.senderPhoto) ?? asString(payload.photo) ?? null,
+                  groupId: isGroup ? phone : null,
+                  seenMessage: true,
+                });
+              }
+            } catch (e) {
+              console.error("[zapi-webhook] contact identity update exception:", e);
             }
+
           }
 
           // Autopilot: inbound mensagem (DM ou grupo) com texto → tenta responder com IA

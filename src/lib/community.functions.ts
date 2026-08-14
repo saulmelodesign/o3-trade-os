@@ -725,9 +725,13 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           namesFound++;
           bySource.tilde++;
         } else if (avatar_url) {
+          // Só atualiza a foto: nunca apaga um alias já existente.
           await sb
             .from("whatsapp_contact_aliases")
-            .upsert({ phone, alias: "", avatar_url, lid, name_source: "avatar" } as never, { onConflict: "phone" });
+            .upsert(
+              { phone, alias: alias?.alias ?? "", avatar_url, lid, name_source: alias?.alias ? alias.name_source ?? "avatar" : "avatar" } as never,
+              { onConflict: "phone" },
+            );
           stillMissing++;
         } else {
           if (alias?.alias && looksLikePlaceholder(alias.alias)) {
@@ -737,6 +741,7 @@ export const syncGroupMemberNames = createServerFn({ method: "POST" })
           }
           stillMissing++;
         }
+
       }
       return {
         updated,
