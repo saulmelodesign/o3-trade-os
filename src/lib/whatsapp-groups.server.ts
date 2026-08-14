@@ -163,30 +163,38 @@ export async function syncGroupsFromZapiImpl(): Promise<SyncResult> {
       { onConflict: "group_id" },
     );
 
+    const { recordContactIdentity, resolvePhoneFromLid } = await import("./contact-identity.server");
+
     for (const p of parts as unknown as Record<string, unknown>[]) {
-      const phone = participantPhone(p.phone);
+      const lid = (p.lid ?? p.senderLid ?? null) as string | null;
+      let phone = participantPhone(p.phone);
+      // Participante que só veio com @lid: recupera o telefone já conhecido.
+      if (!phone && lid) phone = (await resolvePhoneFromLid(sb, lid)) ?? "";
       if (!phone) continue;
       const display = participantDisplay(p);
+      // Não grava o nome aqui: metadata do grupo é a fonte mais fraca e
+      // sobrescrevia nomes melhores já resolvidos. A identidade decide.
       await sb.from("whatsapp_group_participants").upsert(
         {
           group_id: gid,
           phone,
-          name: display,
           is_admin: Boolean(p.isAdmin),
           is_super_admin: Boolean(p.isSuperAdmin),
-          lid: p.lid ?? p.senderLid ?? null,
+          lid: lid ?? null,
         } as never,
         { onConflict: "group_id,phone" },
       );
       participants++;
-      if (display) {
-        const { error } = await sb.from("whatsapp_contact_aliases").upsert(
-          { phone, alias: display, name_source: "group_metadata" } as never,
-          { onConflict: "phone", ignoreDuplicates: true },
-        );
-        if (!error) aliases++;
-      }
+      const res = await recordContactIdentity(sb, {
+        phone,
+        lid,
+        name: display || null,
+        source: "group_metadata",
+        groupId: gid,
+      });
+      if (res.nameApplied) aliases++;
     }
+
 
     await sb.from("whatsapp_messages").upsert(
       {
