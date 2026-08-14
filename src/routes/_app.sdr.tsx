@@ -188,8 +188,10 @@ function SdrPage() {
 
   async function generateSuggestion() {
     if (!objective.trim()) return toast.error("Descreva o objetivo da abordagem");
-    if (selectedArr.length === 0)
-      return toast.error("Selecione ao menos 1 contato para gerar contexto");
+    if (selectedArr.length === 0) {
+      toast.error("Selecione ao menos 1 contato para gerar contexto");
+      return;
+    }
     setSuggestBusy(true);
     try {
       const r = await suggestFn({ data: { phone: selectedArr[0].phone, objective } });
