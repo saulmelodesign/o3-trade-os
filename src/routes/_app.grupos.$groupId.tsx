@@ -56,6 +56,8 @@ import {
 } from "@/lib/group-ai.functions";
 import { sendWhatsappText, sendWhatsappImage, sendWhatsappLink, sendWhatsappButtons, sendWhatsappDocument } from "@/lib/whatsapp.functions";
 import { listAutopilot, setAutopilot } from "@/lib/sdr-actions.functions";
+import { revalidateGroupMembers } from "@/lib/whatsapp-groups.functions";
+
 import { MessageComposer } from "@/components/message-composer";
 
 import {
