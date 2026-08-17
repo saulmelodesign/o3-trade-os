@@ -127,20 +127,41 @@ export async function recordContactIdentity(sb: Sb, input: IdentityInput): Promi
 }
 
 // Resolves the phone for an inbound event that may only carry a LID.
-export async function resolvePhoneFromLid(sb: Sb, lidRaw: unknown): Promise<string | null> {
+// `preferGroupId` avoids cross-group contamination: the link inside the same
+// group wins, and the global lookup is only trusted when it is unambiguous.
+export async function resolvePhoneFromLid(
+  sb: Sb,
+  lidRaw: unknown,
+  preferGroupId?: string | null,
+): Promise<string | null> {
   const lid = normalizeLid(lidRaw);
   if (!lid) return null;
+
+  if (preferGroupId) {
+    const { data: inGroup } = await sb
+      .from("whatsapp_group_participants")
+      .select("phone")
+      .eq("lid", lid)
+      .eq("group_id", preferGroupId)
+      .limit(1)
+      .maybeSingle();
+    if (inGroup?.phone) return digits(inGroup.phone);
+  }
+
   const { data } = await sb
     .from("whatsapp_contact_identity")
     .select("phone")
     .eq("lid", lid)
-    .maybeSingle();
-  if (data?.phone) return digits(data.phone);
-  const { data: part } = await sb
+    .limit(2);
+  const identityPhones = [...new Set((data ?? []).map((r: { phone: string }) => digits(r.phone)).filter(Boolean))];
+  if (identityPhones.length === 1) return identityPhones[0]!;
+
+  const { data: parts } = await sb
     .from("whatsapp_group_participants")
     .select("phone")
     .eq("lid", lid)
-    .limit(1)
-    .maybeSingle();
-  return part?.phone ? digits(part.phone) : null;
+    .limit(5);
+  const partPhones = [...new Set((parts ?? []).map((r: { phone: string }) => digits(r.phone)).filter(Boolean))];
+  return partPhones.length === 1 ? partPhones[0]! : null;
 }
+
