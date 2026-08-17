@@ -880,10 +880,31 @@ function GroupDetailPage() {
                         )}
                         Sincronizar nomes
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={revalidateMembers}
+                        disabled={revalBusy}
+                      >
+                        {revalBusy ? (
+                          <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                        ) : (
+                          <ListChecks className="mr-1 h-3 w-3" />
+                        )}
+                        Revalidar membros
+                      </Button>
                     </div>
                   </CardHeader>
                   <CardContent>
+                    {d.participants_count > 0 && d.participants_count !== d.members.length && (
+                      <div className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
+                        O WhatsApp informa <strong>{d.participants_count}</strong> participantes, mas há{" "}
+                        <strong>{d.members.length}</strong> salvos aqui. Clique em “Revalidar membros” para
+                        remover quem já saiu do grupo.
+                      </div>
+                    )}
                     <ScrollArea className="h-[60vh]">
+
                       <div className="space-y-1">
                         {d.members.map((m) => {
                           const initials = (m.name || "?")
