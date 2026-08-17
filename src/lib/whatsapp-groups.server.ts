@@ -32,10 +32,12 @@ export type SyncResult = {
   groups: number;
   participants: number;
   aliases: number;
+  removed: number;
   connected: boolean;
   source: "groups" | "chats" | "mixed" | "none";
   error?: string;
 };
+
 
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
