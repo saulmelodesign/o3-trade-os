@@ -222,6 +222,7 @@ export type CommunityGroupDetail = {
   description: string | null;
   picture_url: string | null;
   members: CommunityMember[];
+  participants_count: number;
   messages_total_7d: number;
   birthdays_today: CommunityMember[];
   welcome_enabled: boolean;
@@ -236,7 +237,7 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
       await Promise.all([
         sb
           .from("whatsapp_groups")
-          .select("group_id, name, description, picture_url")
+          .select("group_id, name, description, picture_url, participants_count")
           .eq("group_id", data.groupId)
           .maybeSingle(),
         sb
@@ -319,6 +320,7 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
       description: g?.description ?? null,
       picture_url: g?.picture_url ?? null,
       members,
+      participants_count: (g as { participants_count?: number } | null)?.participants_count ?? members.length,
       messages_total_7d: total,
       birthdays_today: members.filter((m) => m.is_birthday_today),
       welcome_enabled: welcome?.enabled ?? false,
