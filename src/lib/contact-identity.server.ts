@@ -153,7 +153,7 @@ export async function resolvePhoneFromLid(
     .select("phone")
     .eq("lid", lid)
     .limit(2);
-  const identityPhones = [...new Set((data ?? []).map((r: { phone: string }) => digits(r.phone)).filter(Boolean))];
+  const identityPhones = [...new Set(((data ?? []) as { phone: string }[]).map((r) => digits(r.phone)).filter((v) => v.length > 0))];
   if (identityPhones.length === 1) return identityPhones[0]!;
 
   const { data: parts } = await sb
@@ -161,7 +161,7 @@ export async function resolvePhoneFromLid(
     .select("phone")
     .eq("lid", lid)
     .limit(5);
-  const partPhones = [...new Set((parts ?? []).map((r: { phone: string }) => digits(r.phone)).filter(Boolean))];
+  const partPhones = [...new Set(((parts ?? []) as { phone: string }[]).map((r) => digits(r.phone)).filter((v) => v.length > 0))];
   return partPhones.length === 1 ? partPhones[0]! : null;
 }
 
