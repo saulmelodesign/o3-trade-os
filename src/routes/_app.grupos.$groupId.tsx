@@ -119,6 +119,8 @@ function GroupDetailPage() {
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
   const setAutoFn = useServerFn(setAutopilot);
+  const revalidateFn = useServerFn(revalidateGroupMembers);
+
 
   const dq = useQuery({
     queryKey: ["wa", "group-detail", groupId],
