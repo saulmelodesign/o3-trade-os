@@ -82,6 +82,8 @@ export async function syncGroupsFromZapiImpl(): Promise<SyncResult> {
       groups: 0,
       participants: 0,
       aliases: 0,
+      removed: 0,
+
       connected: false,
       source: "none",
       error: "A instância WhatsApp da Z-API não está conectada. Reconecte o número na Z-API e rode a sincronização novamente.",
