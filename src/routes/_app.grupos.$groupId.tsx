@@ -56,6 +56,8 @@ import {
 } from "@/lib/group-ai.functions";
 import { sendWhatsappText, sendWhatsappImage, sendWhatsappLink, sendWhatsappButtons, sendWhatsappDocument } from "@/lib/whatsapp.functions";
 import { listAutopilot, setAutopilot } from "@/lib/sdr-actions.functions";
+import { revalidateGroupMembers } from "@/lib/whatsapp-groups.functions";
+
 import { MessageComposer } from "@/components/message-composer";
 
 import {
@@ -119,6 +121,8 @@ function GroupDetailPage() {
   const syncHistoryFn = useServerFn(syncChatHistory);
   const listAutoFn = useServerFn(listAutopilot);
   const setAutoFn = useServerFn(setAutopilot);
+  const revalidateFn = useServerFn(revalidateGroupMembers);
+
 
   const dq = useQuery({
     queryKey: ["wa", "group-detail", groupId],
@@ -186,6 +190,28 @@ function GroupDetailPage() {
   const [draft, setDraft] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
   const [namesBusy, setNamesBusy] = useState(false);
+  const [revalBusy, setRevalBusy] = useState(false);
+
+  async function revalidateMembers() {
+    setRevalBusy(true);
+    try {
+      const r = await revalidateFn({ data: { groupId } });
+      toast.success(
+        r.removed > 0
+          ? `${r.removed} participante(s) removido(s) do grupo`
+          : "Lista de membros já está correta",
+        { description: `${r.participants} participantes confirmados no WhatsApp` },
+      );
+      await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
+    } catch (e) {
+      toast.error("Falha ao revalidar", {
+        description: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setRevalBusy(false);
+    }
+  }
+
 
   // Ao abrir o grupo, roda a sincronização forte de nomes em segundo plano.
   const autoSyncedRef = useRef(false);
@@ -880,10 +906,31 @@ function GroupDetailPage() {
                         )}
                         Sincronizar nomes
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={revalidateMembers}
+                        disabled={revalBusy}
+                      >
+                        {revalBusy ? (
+                          <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                        ) : (
+                          <ListChecks className="mr-1 h-3 w-3" />
+                        )}
+                        Revalidar membros
+                      </Button>
                     </div>
                   </CardHeader>
                   <CardContent>
+                    {d.participants_count > 0 && d.participants_count !== d.members.length && (
+                      <div className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
+                        O WhatsApp informa <strong>{d.participants_count}</strong> participantes, mas há{" "}
+                        <strong>{d.members.length}</strong> salvos aqui. Clique em “Revalidar membros” para
+                        remover quem já saiu do grupo.
+                      </div>
+                    )}
                     <ScrollArea className="h-[60vh]">
+
                       <div className="space-y-1">
                         {d.members.map((m) => {
                           const initials = (m.name || "?")

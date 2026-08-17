@@ -32,10 +32,12 @@ export type SyncResult = {
   groups: number;
   participants: number;
   aliases: number;
+  removed: number;
   connected: boolean;
   source: "groups" | "chats" | "mixed" | "none";
   error?: string;
 };
+
 
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -80,6 +82,8 @@ export async function syncGroupsFromZapiImpl(): Promise<SyncResult> {
       groups: 0,
       participants: 0,
       aliases: 0,
+      removed: 0,
+
       connected: false,
       source: "none",
       error: "A instância WhatsApp da Z-API não está conectada. Reconecte o número na Z-API e rode a sincronização novamente.",
@@ -125,102 +129,161 @@ export async function syncGroupsFromZapiImpl(): Promise<SyncResult> {
   let groupsSeen = 0;
   let participants = 0;
   let aliases = 0;
+  let removed = 0;
   for (const g of groupMap.values()) {
     const gid = normalizeGroupId(g.phone);
     if (!gid) continue;
     groupsSeen++;
-
-    let meta = g;
-    try {
-      const m = await z.getGroupMetadata(gid);
-      if (m.ok && m.data) meta = { ...g, ...m.data };
-    } catch {
-      // noop
-    }
-    if (!meta.participants || meta.participants.length === 0) {
-      try {
-        const m = await z.getLightGroupMetadata(gid);
-        if (m.ok && m.data) meta = { ...meta, ...m.data };
-      } catch {
-        // noop
-      }
-    }
-
-    const name = stripTildePrefix(meta.subject || meta.name || gid);
-    const parts = meta.participants ?? [];
-
-    await sb.from("whatsapp_groups").upsert(
-      {
-        group_id: gid,
-        name,
-        description: meta.description ?? null,
-        picture_url: meta.imageUrl ?? null,
-        owner_phone: meta.owner ?? null,
-        participants_count: parts.length > 0 ? parts.length : undefined,
-        is_admin: false,
-        last_sync_at: new Date().toISOString(),
-      } as never,
-      { onConflict: "group_id" },
-    );
-
-    const { recordContactIdentity, resolvePhoneFromLid } = await import("./contact-identity.server");
-
-    for (const p of parts as unknown as Record<string, unknown>[]) {
-      const lid = (p.lid ?? p.senderLid ?? null) as string | null;
-      let phone = participantPhone(p.phone);
-      // Participante que só veio com @lid: recupera o telefone já conhecido.
-      if (!phone && lid) phone = (await resolvePhoneFromLid(sb, lid)) ?? "";
-      if (!phone) continue;
-      const display = participantDisplay(p);
-      // Não grava o nome aqui: metadata do grupo é a fonte mais fraca e
-      // sobrescrevia nomes melhores já resolvidos. A identidade decide.
-      await sb.from("whatsapp_group_participants").upsert(
-        {
-          group_id: gid,
-          phone,
-          is_admin: Boolean(p.isAdmin),
-          is_super_admin: Boolean(p.isSuperAdmin),
-          lid: lid ?? null,
-        } as never,
-        { onConflict: "group_id,phone" },
-      );
-      participants++;
-      const res = await recordContactIdentity(sb, {
-        phone,
-        lid,
-        name: display || null,
-        source: "group_metadata",
-        groupId: gid,
-      });
-      if (res.nameApplied) aliases++;
-    }
-
-
-    await sb.from("whatsapp_messages").upsert(
-      {
-        message_id: `seed:${gid}`,
-        chat_id: gid,
-        is_group: true,
-        group_id: gid,
-        sender_phone: null,
-        sender_name: name,
-        direction: "in",
-        body: `(grupo "${name}" importado da Z-API)`,
-        message_type: "group-seed",
-        sent_at: new Date().toISOString(),
-      } as never,
-      { onConflict: "message_id", ignoreDuplicates: false },
-    );
+    const res = await syncOneGroup(sb, z, g);
+    participants += res.participants;
+    aliases += res.aliases;
+    removed += res.removed;
   }
 
   return {
     groups: groupsSeen,
     participants,
     aliases,
+    removed,
     connected: true,
     source: groupsEndpointOk && chatsEndpointOk ? "mixed" : groupsEndpointOk ? "groups" : chatsEndpointOk ? "chats" : "none",
   };
 }
+
+// Sincroniza um grupo: metadata + participantes, reconciliando a lista
+// (remove quem não pertence mais ao grupo).
+async function syncOneGroup(
+  sb: Awaited<ReturnType<typeof admin>>,
+  z: Awaited<ReturnType<typeof zapi>>,
+  g: ZGroup,
+): Promise<{ participants: number; aliases: number; removed: number }> {
+  const gid = normalizeGroupId(g.phone);
+  let participants = 0;
+  let aliases = 0;
+  let removed = 0;
+
+  let meta = g;
+  try {
+    const m = await z.getGroupMetadata(gid);
+    if (m.ok && m.data) meta = { ...g, ...m.data };
+  } catch {
+    // noop
+  }
+  if (!meta.participants || meta.participants.length === 0) {
+    try {
+      const m = await z.getLightGroupMetadata(gid);
+      if (m.ok && m.data) meta = { ...meta, ...m.data };
+    } catch {
+      // noop
+    }
+  }
+
+  const name = stripTildePrefix(meta.subject || meta.name || gid);
+  const parts = meta.participants ?? [];
+
+  await sb.from("whatsapp_groups").upsert(
+    {
+      group_id: gid,
+      name,
+      description: meta.description ?? null,
+      picture_url: meta.imageUrl ?? null,
+      owner_phone: meta.owner ?? null,
+      participants_count: parts.length > 0 ? parts.length : undefined,
+      is_admin: false,
+      last_sync_at: new Date().toISOString(),
+    } as never,
+    { onConflict: "group_id" },
+  );
+
+  const { recordContactIdentity, resolvePhoneFromLid } = await import("./contact-identity.server");
+
+  const seenPhones = new Set<string>();
+  for (const p of parts as unknown as Record<string, unknown>[]) {
+    const lid = (p.lid ?? p.senderLid ?? null) as string | null;
+    let phone = participantPhone(p.phone);
+    // Participante que só veio com @lid: recupera o telefone já conhecido,
+    // preferindo o vínculo dentro do próprio grupo.
+    if (!phone && lid) phone = (await resolvePhoneFromLid(sb, lid, gid)) ?? "";
+    if (!phone) continue;
+    seenPhones.add(phone);
+    const display = participantDisplay(p);
+    // Não grava o nome aqui: metadata do grupo é a fonte mais fraca e
+    // sobrescrevia nomes melhores já resolvidos. A identidade decide.
+    await sb.from("whatsapp_group_participants").upsert(
+      {
+        group_id: gid,
+        phone,
+        is_admin: Boolean(p.isAdmin),
+        is_super_admin: Boolean(p.isSuperAdmin),
+        lid: lid ?? null,
+      } as never,
+      { onConflict: "group_id,phone" },
+    );
+    participants++;
+    const res = await recordContactIdentity(sb, {
+      phone,
+      lid,
+      name: display || null,
+      source: "group_metadata",
+      groupId: gid,
+    });
+    if (res.nameApplied) aliases++;
+  }
+
+  // Reconciliação: só remove quando a resposta do WhatsApp é confiável.
+  if (seenPhones.size > 0) {
+    const { data: stored } = await sb
+      .from("whatsapp_group_participants")
+      .select("phone")
+      .eq("group_id", gid);
+    const storedPhones = (stored ?? []).map((r) => participantPhone(r.phone)).filter(Boolean);
+    const stale = storedPhones.filter((p) => !seenPhones.has(p));
+    // Piso de segurança: nunca apagar mais de 20% (ou 25 linhas) de uma vez,
+    // para uma resposta parcial da API não zerar o grupo.
+    const maxRemovals = Math.max(25, Math.floor(storedPhones.length * 0.2));
+    if (stale.length > 0 && stale.length <= maxRemovals) {
+      const { error } = await sb
+        .from("whatsapp_group_participants")
+        .delete()
+        .eq("group_id", gid)
+        .in("phone", stale);
+      if (!error) removed = stale.length;
+    }
+  }
+
+  await sb.from("whatsapp_messages").upsert(
+    {
+      message_id: `seed:${gid}`,
+      chat_id: gid,
+      is_group: true,
+      group_id: gid,
+      sender_phone: null,
+      sender_name: name,
+      direction: "in",
+      body: `(grupo "${name}" importado da Z-API)`,
+      message_type: "group-seed",
+      sent_at: new Date().toISOString(),
+    } as never,
+    { onConflict: "message_id", ignoreDuplicates: false },
+  );
+
+  return { participants, aliases, removed };
+}
+
+// Revalida apenas um grupo (usado pelo botão "Revalidar membros").
+export async function revalidateGroupMembersImpl(groupId: string) {
+  const sb = await admin();
+  const z = await zapi();
+  const gid = normalizeGroupId(groupId);
+  const res = await syncOneGroup(sb, z, { phone: gid } as ZGroup);
+  const { data: g } = await sb
+    .from("whatsapp_groups")
+    .select("participants_count")
+    .eq("group_id", gid)
+    .maybeSingle();
+  return { ...res, participants_count: g?.participants_count ?? 0 };
+}
+
 
 export async function listGroupsImpl(): Promise<GroupRow[]> {
   const sb = await admin();
