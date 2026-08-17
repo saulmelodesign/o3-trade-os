@@ -186,6 +186,28 @@ function GroupDetailPage() {
   const [draft, setDraft] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
   const [namesBusy, setNamesBusy] = useState(false);
+  const [revalBusy, setRevalBusy] = useState(false);
+
+  async function revalidateMembers() {
+    setRevalBusy(true);
+    try {
+      const r = await revalidateFn({ data: { groupId } });
+      toast.success(
+        r.removed > 0
+          ? `${r.removed} participante(s) removido(s) do grupo`
+          : "Lista de membros já está correta",
+        { description: `${r.participants} participantes confirmados no WhatsApp` },
+      );
+      await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
+    } catch (e) {
+      toast.error("Falha ao revalidar", {
+        description: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setRevalBusy(false);
+    }
+  }
+
 
   // Ao abrir o grupo, roda a sincronização forte de nomes em segundo plano.
   const autoSyncedRef = useRef(false);
