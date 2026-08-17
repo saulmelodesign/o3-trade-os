@@ -1,45 +1,47 @@
-# Nomes via API + CRM de botões interativos
+# Corrigir membros aparecendo em grupos onde não participam
 
-## Situação medida agora
+## O que foi medido agora
 
-- `whatsapp_contact_identity`: 438 contatos, **15 com nome** e 238 com foto.
-- No histórico (`whatsapp_messages`) existem apenas **15 remetentes distintos** — ou seja, hoje o nome só chega para quem já mandou mensagem. Os outros 423 nunca produziram evento com nome.
-- O pipeline já tenta várias fontes (`/contacts`, `/contacts/{phone}`, metadata de grupo, histórico). **Não está confirmado** se a API está devolvendo nome para esses 423 e o app descarta, ou se a API realmente não devolve nada. Isso será medido antes de mudar a estratégia.
-- Não existe nenhum registro de clique em botão: nenhuma tabela/coluna de eventos de botão, e o normalizador não reconhece `buttonsResponseMessage` (por isso a resposta aparece como "unknown").
+Comparando a contagem oficial do WhatsApp com o que está salvo:
 
-## Etapa 1 — Diagnóstico dos nomes via API (primeiro passo, obrigatório)
+| Grupo | WhatsApp diz | Salvo no app |
+|---|---|---|
+| Azify News | 34 | **36** |
+| Azify Partners | 34 | **35** |
+| Fintech Community Brazil | 355 | 355 |
+| Azify Team | 27 | 27 |
 
-Rodar um probe de leitura sobre uma amostra (~30) de participantes sem nome, registrando por telefone o que cada endpoint devolve (`/contacts` paginado, `/contacts/{phone}`, `/chats/{phone}`, `group-metadata`), com o campo bruto retornado.
+Ou seja: existem participantes salvos a mais em pelo menos dois grupos. Todas as linhas de participantes foram criadas na importação inicial (24/07) e nunca foram removidas depois.
 
-Resultado possível A — a API devolve nome e estamos descartando: corrigir a leitura/prioridade de campos e reprocessar tudo em lote.
-Resultado possível B — a API não devolve nome (privacidade/`@lid`): a Etapa 2 passa a ser o caminho oficial e o app deixa isso explícito na tela, sem prometer o impossível.
+Causa confirmada na sincronização: ela apenas **insere/atualiza** participantes vindos do WhatsApp e **nunca apaga** quem saiu ou nunca deveria estar ali. Então quem sai do grupo continua listado para sempre, e qualquer linha inserida errado no passado permanece.
 
-## Etapa 2 — Nome garantido na tela
+Risco adicional identificado no mesmo trecho: quando o WhatsApp entrega um participante apenas com identificador interno (`@lid`, sem telefone), o app procura esse identificador em **qualquer** grupo para descobrir o telefone. Se essa busca errar, um telefone de outro grupo entra no grupo atual.
 
-- Prioridade final: nome original da API (`vname` > `notify`/`pushname` > `senderName` do webhook) > **nome alternativo manual** > `Participante • 6880`.
-- Botão “Buscar nomes ausentes” passa a mostrar um relatório real: quantos consultados, quantos resolvidos, e quantos bloqueados por privacidade — com a fonte de cada nome.
-- Edição de nome manual direto na lista de Membros e na aba do grupo, gravando com a fonte `manual` (nunca sobrescrita pela API).
+## Correções
 
-## Etapa 3 — CRM: registro dos cliques em botões
+### 1. Sincronização passa a reconciliar a lista (não só somar)
 
-- Reconhecer no webhook as respostas de botão (`buttonsResponseMessage`, `listResponseMessage`, `templateButtonReplyMessage`): a mensagem passa a exibir o rótulo do botão em vez de “unknown”.
-- Nova tabela de interações de botão guardando: telefone, grupo/chat, id e rótulo do botão, mensagem de origem, e **horário exato do clique**.
-- Cada clique também atualiza a “última interação” do membro.
+- Ao sincronizar um grupo, montar a lista de telefones que o WhatsApp devolveu e **remover** do app os participantes daquele grupo que não estão nessa lista.
+- Trava de segurança: a remoção só acontece quando a consulta ao grupo devolveu uma lista de participantes válida e coerente (nunca apaga tudo por causa de resposta vazia, erro ou lista suspeita muito menor que a contagem oficial do grupo).
+- O resultado da sincronização passa a informar quantos participantes foram adicionados e **quantos foram removidos por não pertencerem mais ao grupo**.
 
-## Etapa 4 — Insights do membro
+### 2. Limpeza única do estado atual
 
-Nova seção de insights ao abrir um membro em **Membros**:
+Rodar a reconciliação em todos os grupos para eliminar as sobras existentes (as 3 linhas extras hoje e o que mais aparecer), e conferir depois que contagem salva = contagem do WhatsApp em cada grupo.
 
-- Histórico cronológico de cliques (rótulo do botão, grupo/chat, data e hora).
-- Filtro por período: 7 dias, 30 dias, 90 dias e intervalo personalizado.
-- Contadores: total de cliques, botão mais clicado, último clique.
-- Contexto: últimas mensagens do membro ao lado do histórico de botões.
+### 3. Impedir contaminação por identificador interno
+
+- A conversão de `@lid` para telefone passa a considerar primeiro o próprio grupo; só usa a identidade global quando ela é única e confirmada.
+- Participante que vem apenas com `@lid` e sem telefone confiável deixa de gerar linha em outro grupo.
+
+### 4. Sinal na tela
+
+- Na aba do grupo, mostrar a contagem oficial do WhatsApp junto da contagem listada e, quando divergirem, um aviso com o botão "Revalidar membros" (dispara a reconciliação só daquele grupo).
+- Em **Membros**, a origem de cada membro continua sendo os grupos reais, então a lista unificada corrige junto.
 
 ## Detalhes técnicos
 
-- Probe da Etapa 1 como server fn de diagnóstico (somente leitura), reaproveitando `src/lib/zapi.server.ts`; saída consolidada por telefone/endpoint/campo.
-- Escrita de nome continua exclusivamente por `recordContactIdentity` em `src/lib/contact-identity.server.ts` (regra de confiança já existente, `manual` = 100).
-- `extractBody` em `src/lib/whatsapp-normalize.server.ts` ganha os tipos de resposta de botão → `message_type = 'button_reply'`, `body` = rótulo, vínculo com a mensagem original via `referenceMessageId`.
-- Migração cria `public.whatsapp_button_events` (phone, chat_id, group_id, button_id, button_label, source_message_id, clicked_at) com índices por telefone/data, RLS habilitada, GRANTs para `authenticated`/`service_role` e escrita apenas pelo webhook (service role).
-- Gravação do evento em `src/routes/api/public/zapi-webhook.ts`, idempotente por `message_id`.
-- Leitura dos insights por server fn nova em `src/lib/gcom.functions.ts` (agregados + lista paginada por período); UI em `src/routes/_app.membros.tsx`.
+- `src/lib/whatsapp-groups.server.ts` (`syncGroupsFromZapiImpl`): acumular `seenPhones` por grupo e, após o loop de participantes, apagar de `whatsapp_group_participants` as linhas daquele `group_id` fora do conjunto — condicionado a `parts.length > 0` e a um piso de segurança em relação a `participants_count`. `SyncResult` ganha `removed`.
+- Ajustar `resolvePhoneFromLid` em `src/lib/contact-identity.server.ts` para aceitar um `groupId` preferencial e só cair no lookup global quando houver exatamente um vínculo conhecido.
+- Nova server fn `revalidateGroupMembers({ groupId })` em `src/lib/whatsapp-groups.functions.ts` reaproveitando a mesma reconciliação de um único grupo.
+- UI: aviso + botão em `src/routes/_app.grupos.$groupId.tsx`; `getCommunityGroupDetail` passa a devolver `participants_count` oficial junto de `members`.
