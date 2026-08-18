@@ -24,6 +24,8 @@ import {
 } from "@/lib/broadcasts.functions";
 import { suggestFromIdea, suggestGroupContent } from "@/lib/group-ai.functions";
 import { MessageComposer, type ComposerPayload } from "@/components/message-composer";
+import { CommunityInsightsPanel } from "@/components/insights-panels";
+
 import {
   Users, MessageSquare, Download, Loader2, UsersRound, Send,
   CalendarClock, X, Play, CalendarRange, List, ChevronRight, Sparkles,
@@ -84,7 +86,18 @@ function GroupsPage() {
   });
 
   const [syncing, setSyncing] = useState(false);
-  const groups = q.data ?? [];
+  const rawGroups = q.data ?? [];
+  // Nomes repetidos ganham sufixo para não confundir a leitura dos membros.
+  const groups = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const g of rawGroups) counts.set(g.name, (counts.get(g.name) ?? 0) + 1);
+    return rawGroups.map((g) =>
+      (counts.get(g.name) ?? 0) > 1
+        ? { ...g, name: `${g.name} (#${g.group_id.replace(/\D/g, "").slice(-4)})` }
+        : g,
+    );
+  }, [rawGroups]);
+
   const broadcasts = bq.data ?? [];
 
   // Broadcast dialog state
@@ -354,12 +367,16 @@ function GroupsPage() {
           </section>
         )}
 
-        {/* Broadcasts — calendar default */}
-        <Card>
+        {/* Insights + Agenda de Posts */}
+        <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+          <CommunityInsightsPanel />
+
+          <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-primary" /> Agenda de Posts
             </CardTitle>
+
             <Tabs value={bView} onValueChange={(v) => setBView(v as typeof bView)}>
               <TabsList className="h-8">
                 <TabsTrigger value="calendar" className="h-7 text-xs"><CalendarRange className="mr-1 h-3 w-3" />Calendário</TabsTrigger>
@@ -407,8 +424,10 @@ function GroupsPage() {
               </div>
             )}
           </CardContent>
-        </Card>
+          </Card>
+        </div>
       </div>
+
     </>
   );
 }

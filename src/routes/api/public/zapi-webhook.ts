@@ -103,7 +103,7 @@ export const Route = createFileRoute("/api/public/zapi-webhook")({
         if (!phone) return Response.json({ ok: true });
 
         try {
-          const { normalizeMessage } = await import("@/lib/whatsapp-normalize.server");
+          const { normalizeMessage, extractButtonReply } = await import("@/lib/whatsapp-normalize.server");
           const norm = normalizeMessage(payload, phone);
           const senderPhone = norm?.sender_phone ?? null;
           const body = norm?.body ?? null;
@@ -117,6 +117,30 @@ export const Route = createFileRoute("/api/public/zapi-webhook")({
             } catch (e) {
               console.error("[zapi-webhook] message upsert exception:", e);
             }
+
+            // CRM: registra cliques em botões interativos.
+            try {
+              const reply = extractButtonReply(payload);
+              if (reply && !fromMe) {
+                const { error } = await supabaseAdmin.from("whatsapp_button_events").upsert(
+                  {
+                    group_id: isGroup ? phone : null,
+                    chat_id: phone,
+                    phone: phoneDigits(senderPhone) || null,
+                    message_id: messageId,
+                    source_message_id: reply.sourceMessageId,
+                    button_id: reply.buttonId,
+                    button_text: reply.buttonText,
+                    clicked_at: norm.sent_at,
+                  } as never,
+                  { onConflict: "message_id", ignoreDuplicates: true },
+                );
+                if (error) console.error("[zapi-webhook] button event error:", error);
+              }
+            } catch (e) {
+              console.error("[zapi-webhook] button event exception:", e);
+            }
+
 
             // Captura automática de identidade: nome original + LID + foto.
             const cleanedName = typeof norm.sender_name === "string" ? norm.sender_name.trim() : "";
@@ -149,7 +173,10 @@ export const Route = createFileRoute("/api/public/zapi-webhook")({
                   lid: senderLid,
                   name: originalName,
                   source: vname ? "vname" : "sender_name",
-                  avatarUrl: asString(payload.senderPhoto) ?? asString(payload.photo) ?? null,
+                  // `payload.photo` é a foto do CHAT (em grupo, a foto do grupo).
+                  // Só a foto do próprio remetente pode virar avatar da pessoa.
+                  avatarUrl: asString(payload.senderPhoto) ?? (isGroup ? null : asString(payload.photo)) ?? null,
+
                   groupId: isGroup ? phone : null,
                   seenMessage: true,
                 });
