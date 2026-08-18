@@ -388,8 +388,14 @@ export const listMembers = createServerFn({ method: "POST" })
         sb.from("whatsapp_contact_identity").select("phone, name, name_source, confidence, avatar_url"),
       ]);
 
-    const groupNameById = new Map<string, string>();
-    for (const g of groupsRows ?? []) groupNameById.set(g.group_id, g.name ?? g.group_id);
+    const { disambiguateGroupNames } = await import("./community-name");
+    const groupNameById = disambiguateGroupNames(
+      ((groupsRows ?? []) as { group_id: string; name: string | null }[]).map((g) => ({
+        group_id: g.group_id,
+        name: g.name ?? g.group_id,
+      })),
+    );
+
 
     const aliasMap = new Map<string, { alias: string; avatar_url: string | null }>();
     for (const a of aliases ?? [])
