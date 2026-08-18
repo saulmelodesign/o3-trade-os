@@ -81,7 +81,9 @@ export function extractButtonReply(p: AnyJson): ButtonReply | null {
       asString(r.referencedMessage) ??
       asString((r.referencedMessage as AnyJson | undefined)?.messageId) ??
       asString((p.referencedMessage as AnyJson | undefined)?.messageId) ??
+      asString(p.referenceMessageId) ??
       null,
+
   };
 }
 
