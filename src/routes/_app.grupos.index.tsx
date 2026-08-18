@@ -354,12 +354,16 @@ function GroupsPage() {
           </section>
         )}
 
-        {/* Broadcasts — calendar default */}
-        <Card>
+        {/* Insights + Agenda de Posts */}
+        <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+          <CommunityInsightsPanel />
+
+          <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-primary" /> Agenda de Posts
             </CardTitle>
+
             <Tabs value={bView} onValueChange={(v) => setBView(v as typeof bView)}>
               <TabsList className="h-8">
                 <TabsTrigger value="calendar" className="h-7 text-xs"><CalendarRange className="mr-1 h-3 w-3" />Calendário</TabsTrigger>
