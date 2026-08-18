@@ -23,6 +23,7 @@ import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$grou
 import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
 import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
+import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -96,6 +97,12 @@ const ApiPublicHooksRunBroadcastsRoute =
     path: '/api/public/hooks/run-broadcasts',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksBackfillButtonsRoute =
+  ApiPublicHooksBackfillButtonsRouteImport.update({
+    id: '/api/public/hooks/backfill-buttons',
+    path: '/api/public/hooks/backfill-buttons',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos/': typeof AppGruposIndexRoute
+  '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
@@ -123,6 +131,7 @@ export interface FileRoutesByTo {
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos': typeof AppGruposIndexRoute
+  '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
@@ -140,6 +149,7 @@ export interface FileRoutesById {
   '/_app/grupos/$groupId': typeof AppGruposGroupIdRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_app/grupos/': typeof AppGruposIndexRoute
+  '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/grupos/$groupId'
     | '/api/public/zapi-webhook'
     | '/grupos/'
+    | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/grupos/$groupId'
     | '/api/public/zapi-webhook'
     | '/grupos'
+    | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
@@ -188,6 +200,7 @@ export interface FileRouteTypes {
     | '/_app/grupos/$groupId'
     | '/api/public/zapi-webhook'
     | '/_app/grupos/'
+    | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
@@ -198,6 +211,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
+  ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
   ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
   ApiPublicHooksSyncProfilePhotosRoute: typeof ApiPublicHooksSyncProfilePhotosRoute
@@ -303,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRunBroadcastsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/backfill-buttons': {
+      id: '/api/public/hooks/backfill-buttons'
+      path: '/api/public/hooks/backfill-buttons'
+      fullPath: '/api/public/hooks/backfill-buttons'
+      preLoaderRoute: typeof ApiPublicHooksBackfillButtonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -333,6 +354,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
+  ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
   ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
   ApiPublicHooksSyncProfilePhotosRoute: ApiPublicHooksSyncProfilePhotosRoute,
