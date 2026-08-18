@@ -120,7 +120,18 @@ export function extractBody(p: AnyJson): {
   const sticker = p.sticker as AnyJson | undefined;
   if (sticker) return { body: "(sticker)", type: "sticker",
     mediaUrl: asString(sticker.stickerUrl) ?? null, mediaMime: null };
+  const contact = p.contact as AnyJson | undefined;
+  if (contact) return { body: `(contato: ${asString(contact.displayName) ?? asString(contact.name) ?? "compartilhado"})`,
+    type: "contact", mediaUrl: null, mediaMime: null };
+  if (p.callId) return { body: "(chamada)", type: "call", mediaUrl: null, mediaMime: null };
+  const notification = asString(p.notification);
+  if (notification) {
+    const params = (p.notificationParameters ?? null) as unknown;
+    const who = Array.isArray(params) && params.length ? ` — ${params.join(", ")}` : "";
+    return { body: `(aviso do grupo: ${notification}${who})`, type: "notification", mediaUrl: null, mediaMime: null };
+  }
   return { body: null, type: asString(p.messageType) ?? "unknown", mediaUrl: null, mediaMime: null };
+
 }
 
 
