@@ -31,7 +31,10 @@ import {
   Trash2,
   Bot,
   RefreshCw,
+  BarChart3,
 } from "lucide-react";
+import { GroupInsightsPanel } from "@/components/insights-panels";
+
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
