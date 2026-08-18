@@ -411,8 +411,10 @@ function GroupsPage() {
               </div>
             )}
           </CardContent>
-        </Card>
+          </Card>
+        </div>
       </div>
+
     </>
   );
 }
