@@ -29,9 +29,76 @@ export function tsToIso(t: unknown): string {
   return new Date().toISOString();
 }
 
+// Botões interativos (Z-API): `buttonsMessage` no envio e
+// `buttonsResponseMessage` na resposta do participante.
+type ButtonOption = { id: string | null; text: string };
+
+export function extractButtonOptions(p: AnyJson): ButtonOption[] {
+  const bm = (p.buttonsMessage ?? p.buttonsMessages ?? p.buttonList ?? null) as AnyJson | null;
+  const raw = (bm?.buttons ?? bm?.buttonList ?? null) as unknown;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((b) => {
+      const o = b as AnyJson;
+      const label =
+        asString(o.buttonText) ??
+        asString((o.buttonText as AnyJson | undefined)?.displayText) ??
+        asString(o.label) ??
+        asString(o.text) ??
+        asString(o.title);
+      if (!label) return null;
+      return { id: asString(o.buttonId) ?? asString(o.id), text: label } as ButtonOption;
+    })
+    .filter((v): v is ButtonOption => v !== null);
+}
+
+export type ButtonReply = {
+  buttonId: string | null;
+  buttonText: string;
+  sourceMessageId: string | null;
+};
+
+export function extractButtonReply(p: AnyJson): ButtonReply | null {
+  const r = (p.buttonsResponseMessage ??
+    p.buttonReply ??
+    p.templateButtonReplyMessage ??
+    p.listResponseMessage ??
+    null) as AnyJson | null;
+  if (!r) return null;
+  const text =
+    asString(r.message) ??
+    asString(r.buttonText) ??
+    asString(r.selectedDisplayText) ??
+    asString(r.title) ??
+    asString(r.text);
+  const buttonId =
+    asString(r.buttonId) ?? asString(r.selectedButtonId) ?? asString(r.selectedRowId) ?? null;
+  if (!text && !buttonId) return null;
+  return {
+    buttonId,
+    buttonText: text ?? buttonId ?? "",
+    sourceMessageId:
+      asString(r.referencedMessage) ??
+      asString((r.referencedMessage as AnyJson | undefined)?.messageId) ??
+      asString((p.referencedMessage as AnyJson | undefined)?.messageId) ??
+      null,
+  };
+}
+
 export function extractBody(p: AnyJson): {
   body: string | null; type: string; mediaUrl: string | null; mediaMime: string | null;
 } {
+  const reply = extractButtonReply(p);
+  if (reply) {
+    return { body: reply.buttonText, type: "button_reply", mediaUrl: null, mediaMime: null };
+  }
+  const buttonsMsg = (p.buttonsMessage ?? p.buttonsMessages ?? null) as AnyJson | null;
+  if (buttonsMsg) {
+    const options = extractButtonOptions(p);
+    const head = asString(buttonsMsg.message) ?? asString(buttonsMsg.text) ?? asString(p.body) ?? "";
+    const list = options.length ? `\n\n[botões: ${options.map((o) => o.text).join(" · ")}]` : "";
+    return { body: `${head}${list}`.trim() || "(mensagem com botões)", type: "buttons", mediaUrl: null, mediaMime: null };
+  }
   const textMaybe = (p.text as AnyJson | undefined)?.message ?? p.body ?? p.message ?? null;
   if (typeof textMaybe === "string" && textMaybe) {
     return { body: textMaybe, type: "text", mediaUrl: null, mediaMime: null };
@@ -53,6 +120,7 @@ export function extractBody(p: AnyJson): {
     mediaUrl: asString(sticker.stickerUrl) ?? null, mediaMime: null };
   return { body: null, type: asString(p.messageType) ?? "unknown", mediaUrl: null, mediaMime: null };
 }
+
 
 export type NormalizedMessage = {
   message_id: string | null;
