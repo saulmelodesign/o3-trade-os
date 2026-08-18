@@ -86,7 +86,18 @@ function GroupsPage() {
   });
 
   const [syncing, setSyncing] = useState(false);
-  const groups = q.data ?? [];
+  const rawGroups = q.data ?? [];
+  // Nomes repetidos ganham sufixo para não confundir a leitura dos membros.
+  const groups = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const g of rawGroups) counts.set(g.name, (counts.get(g.name) ?? 0) + 1);
+    return rawGroups.map((g) =>
+      (counts.get(g.name) ?? 0) > 1
+        ? { ...g, name: `${g.name} (#${g.group_id.replace(/\D/g, "").slice(-4)})` }
+        : g,
+    );
+  }, [rawGroups]);
+
   const broadcasts = bq.data ?? [];
 
   // Broadcast dialog state
