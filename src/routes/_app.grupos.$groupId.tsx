@@ -539,7 +539,16 @@ function GroupDetailPage() {
                 <Users className="mr-1 h-3 w-3" />
                 Membros & Gestão ({d.members.length})
               </TabsTrigger>
+              <TabsTrigger value="insights">
+                <BarChart3 className="mr-1 h-3 w-3" />
+                Insights
+              </TabsTrigger>
             </TabsList>
+
+            <TabsContent value="insights" className="mt-3">
+              <GroupInsightsPanel groupId={groupId} />
+            </TabsContent>
+
 
             <TabsContent value="historico" className="mt-3">
               <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
