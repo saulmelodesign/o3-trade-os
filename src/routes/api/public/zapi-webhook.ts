@@ -173,7 +173,10 @@ export const Route = createFileRoute("/api/public/zapi-webhook")({
                   lid: senderLid,
                   name: originalName,
                   source: vname ? "vname" : "sender_name",
-                  avatarUrl: asString(payload.senderPhoto) ?? asString(payload.photo) ?? null,
+                  // `payload.photo` é a foto do CHAT (em grupo, a foto do grupo).
+                  // Só a foto do próprio remetente pode virar avatar da pessoa.
+                  avatarUrl: asString(payload.senderPhoto) ?? (isGroup ? null : asString(payload.photo)) ?? null,
+
                   groupId: isGroup ? phone : null,
                   seenMessage: true,
                 });
