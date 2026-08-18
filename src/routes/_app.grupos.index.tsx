@@ -24,6 +24,8 @@ import {
 } from "@/lib/broadcasts.functions";
 import { suggestFromIdea, suggestGroupContent } from "@/lib/group-ai.functions";
 import { MessageComposer, type ComposerPayload } from "@/components/message-composer";
+import { CommunityInsightsPanel } from "@/components/insights-panels";
+
 import {
   Users, MessageSquare, Download, Loader2, UsersRound, Send,
   CalendarClock, X, Play, CalendarRange, List, ChevronRight, Sparkles,
