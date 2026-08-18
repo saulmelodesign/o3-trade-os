@@ -993,6 +993,45 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_button_events: {
+        Row: {
+          button_id: string | null
+          button_text: string | null
+          chat_id: string
+          clicked_at: string
+          created_at: string
+          group_id: string | null
+          id: string
+          message_id: string | null
+          phone: string | null
+          source_message_id: string | null
+        }
+        Insert: {
+          button_id?: string | null
+          button_text?: string | null
+          chat_id: string
+          clicked_at?: string
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          message_id?: string | null
+          phone?: string | null
+          source_message_id?: string | null
+        }
+        Update: {
+          button_id?: string | null
+          button_text?: string | null
+          chat_id?: string
+          clicked_at?: string
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          message_id?: string | null
+          phone?: string | null
+          source_message_id?: string | null
+        }
+        Relationships: []
+      }
       whatsapp_contact_aliases: {
         Row: {
           alias: string
