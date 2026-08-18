@@ -99,3 +99,18 @@ export function resolveDisplayName(input: {
   }
   return { name: "Membro", source: "generic" };
 }
+
+// Dois grupos podem ter o mesmo nome no WhatsApp. Para não parecer que um
+// membro está no grupo errado, acrescenta um sufixo curto do id nos repetidos.
+export function disambiguateGroupNames<T extends { group_id: string; name: string }>(
+  groups: T[],
+): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const g of groups) counts.set(g.name, (counts.get(g.name) ?? 0) + 1);
+  const out = new Map<string, string>();
+  for (const g of groups) {
+    const suffix = (counts.get(g.name) ?? 0) > 1 ? ` (#${g.group_id.replace(/\D/g, "").slice(-4)})` : "";
+    out.set(g.group_id, `${g.name}${suffix}`);
+  }
+  return out;
+}
