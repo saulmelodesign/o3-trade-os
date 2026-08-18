@@ -24,10 +24,23 @@ export const Route = createFileRoute("/api/public/hooks/backfill-buttons")({
           let messagesFixed = 0;
           let buttonEvents = 0;
 
+          const { data: unknownRows } = await supabaseAdmin
+            .from("whatsapp_messages")
+            .select("message_id")
+            .eq("message_type", "unknown")
+            .limit(2000);
+          const unknownIds = new Set(
+            ((unknownRows ?? []) as { message_id: string | null }[])
+              .map((r) => r.message_id)
+              .filter((v): v is string => Boolean(v)),
+          );
+
           for (const e of (events ?? []) as { payload: AnyJson }[]) {
             const p = (e.payload ?? {}) as AnyJson;
             const hasButtons = Boolean(p.buttonsMessage || p.buttonsResponseMessage || p.buttonReply);
-            if (!hasButtons) continue;
+            const isUnknown = typeof p.messageId === "string" && unknownIds.has(p.messageId);
+            if (!hasButtons && !isUnknown) continue;
+
             const chatId = (p.phone ?? p.chatId) as string | undefined;
             if (!chatId) continue;
             const norm = normalizeMessage(p, chatId);
