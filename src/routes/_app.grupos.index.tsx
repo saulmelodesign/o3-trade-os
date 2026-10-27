@@ -237,13 +237,13 @@ function GroupsPage() {
         title={q.isLoading ? "Carregando seus grupos…" : <>Você acompanha {groups.length} grupos<br />e {groups.reduce((n, g) => n + (g.members ?? 0), 0)} participantes.</>}
       >
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="secondary" disabled={groups.length === 0}>
+            <Button asChild variant="secondary" className="rounded-full" disabled={groups.length === 0}>
               <Link to="/grupos/novo-disparo"><Send className="mr-2 h-4 w-4" /> Novo disparo</Link>
             </Button>
-            <Button variant="outline" onClick={handleRunNow} title="Executar runner de disparos manualmente">
+            <Button variant="ghost" className="text-hero-foreground hover:bg-hero-foreground/10 hover:text-hero-foreground" onClick={handleRunNow} title="Executar runner de disparos manualmente">
               <Play className="mr-2 h-4 w-4" /> Rodar agora
             </Button>
-            <Button onClick={sync} disabled={syncing}>
+            <Button variant="secondary" className="rounded-full" onClick={sync} disabled={syncing}>
               {syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               Sincronizar grupos
             </Button>
