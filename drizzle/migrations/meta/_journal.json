@@ -8,6 +8,13 @@
       "when": 1793107993889,
       "tag": "0000_broadcast_recurrence",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793115212681,
+      "tag": "0001_group_announcement_flags",
+      "breakpoints": true
     }
   ]
 }

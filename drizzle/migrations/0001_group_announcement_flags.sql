@@ -1,0 +1,1 @@
+ALTER TABLE public.whatsapp_groups ADD COLUMN IF NOT EXISTS is_announcement boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS community_id text, ADD COLUMN IF NOT EXISTS instance_is_admin boolean;
