@@ -61,6 +61,7 @@ import {
   SDR_DEFAULTS,
 } from "@/lib/sdr-broadcasts.functions";
 import { setAutopilot } from "@/lib/sdr-actions.functions";
+import { listBroadcasts, runDueBroadcasts } from "@/lib/broadcasts.functions";
 
 export const Route = createFileRoute("/_app/sdr")({
   head: () => ({
@@ -105,6 +106,16 @@ function SdrPage() {
   const statsFn = useServerFn(getSdrStats);
   const setAutoFn = useServerFn(setAutopilot);
   const createLeadFn = useServerFn(createSdrLead);
+  const historyFn = useServerFn(listBroadcasts);
+  const runNowFn = useServerFn(runDueBroadcasts);
+  const historyQ = useQuery({
+    queryKey: ["sdr-history"],
+    queryFn: () => historyFn(),
+    refetchInterval: 15_000,
+  });
+  const history = (historyQ.data ?? []).filter((b) =>
+    b.target_group_ids.every((t) => !t.includes("-") && !t.includes("@g.us")),
+  );
 
   const [leadOpen, setLeadOpen] = useState(false);
   const [leadPhone, setLeadPhone] = useState("");
@@ -238,7 +249,14 @@ function SdrPage() {
         })`,
       );
       setSelected(new Set());
+      // Dispara já o que estiver vencido, sem esperar o agendador.
+      try {
+        await runNowFn();
+      } catch {
+        // o agendador tenta de novo
+      }
       qc.invalidateQueries({ queryKey: ["sdr-stats"] });
+      qc.invalidateQueries({ queryKey: ["sdr-history"] });
     } catch (e) {
       toast.error("Falha", { description: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -680,6 +698,53 @@ function SdrPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Clock className="h-4 w-4" /> Histórico de disparos
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={async () => { await runNowFn(); qc.invalidateQueries({ queryKey: ["sdr-history"] }); }}>
+              <Send className="mr-1 h-3 w-3" /> Enviar pendentes agora
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Contato</TableHead>
+                  <TableHead>Mensagem</TableHead>
+                  <TableHead>Agendado</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {history.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-sm text-muted-foreground">
+                      Nenhum disparo ainda.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  history.map((b) => (
+                    <TableRow key={b.id}>
+                      <TableCell className="tabular-nums text-sm">+{b.target_group_ids.join(", +")}</TableCell>
+                      <TableCell className="max-w-[360px] truncate text-sm">{b.body}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {new Date(b.scheduled_at).toLocaleString("pt-BR")}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={b.status === "sent" ? "default" : b.status === "failed" ? "destructive" : "outline"}>
+                          {({ sent: "Enviado", failed: "Falhou", scheduled: "Na fila", sending: "Enviando", partial: "Parcial", cancelled: "Cancelado" } as Record<string, string>)[b.status] ?? b.status}
+                        </Badge>
+                        {b.last_error && <div className="mt-1 max-w-[220px] truncate text-[10px] text-destructive">{b.last_error}</div>}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       </main>
     </>
   );

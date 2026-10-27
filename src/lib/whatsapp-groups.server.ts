@@ -130,14 +130,16 @@ export async function syncGroupsFromZapiImpl(): Promise<SyncResult> {
   let participants = 0;
   let aliases = 0;
   let removed = 0;
-  for (const g of groupMap.values()) {
-    const gid = normalizeGroupId(g.phone);
-    if (!gid) continue;
-    groupsSeen++;
-    const res = await syncOneGroup(sb, z, g);
-    participants += res.participants;
-    aliases += res.aliases;
-    removed += res.removed;
+  // Sincroniza vários grupos em paralelo (lotes de 4) em vez de um a um.
+  const list = [...groupMap.values()].filter((g) => normalizeGroupId(g.phone));
+  groupsSeen = list.length;
+  for (let i = 0; i < list.length; i += 4) {
+    const results = await Promise.all(list.slice(i, i + 4).map((g) => syncOneGroup(sb, z, g)));
+    for (const res of results) {
+      participants += res.participants;
+      aliases += res.aliases;
+      removed += res.removed;
+    }
   }
 
   return {
@@ -178,8 +180,8 @@ async function syncOneGroup(
     }
   }
 
-  // Foto atual do grupo (a metadata nem sempre traz ou vem desatualizada).
-  try {
+  // Foto: só consulta de novo se a metadata não trouxe.
+  if (!meta.imageUrl) try {
     const pic = await z.getProfilePicture(gid);
     const link = pic.ok ? (pic.data as { link?: string } | null)?.link : undefined;
     if (link && /^https?:/.test(link)) meta = { ...meta, imageUrl: link };
@@ -207,36 +209,38 @@ async function syncOneGroup(
   const { recordContactIdentity, resolvePhoneFromLid } = await import("./contact-identity.server");
 
   const seenPhones = new Set<string>();
+  const rows: { phone: string; lid: string | null; display: string | null; p: Record<string, unknown> }[] = [];
   for (const p of parts as unknown as Record<string, unknown>[]) {
     const lid = (p.lid ?? p.senderLid ?? null) as string | null;
     let phone = participantPhone(p.phone);
-    // Participante que só veio com @lid: recupera o telefone já conhecido,
-    // preferindo o vínculo dentro do próprio grupo.
     if (!phone && lid) phone = (await resolvePhoneFromLid(sb, lid, gid)) ?? "";
-    if (!phone) continue;
+    if (!phone || seenPhones.has(phone)) continue;
     seenPhones.add(phone);
-    const display = participantDisplay(p);
-    // Não grava o nome aqui: metadata do grupo é a fonte mais fraca e
-    // sobrescrevia nomes melhores já resolvidos. A identidade decide.
+    rows.push({ phone, lid, display: participantDisplay(p), p });
+  }
+  // Uma única gravação para todos os participantes do grupo.
+  if (rows.length > 0) {
     await sb.from("whatsapp_group_participants").upsert(
-      {
+      rows.map((r) => ({
         group_id: gid,
-        phone,
-        is_admin: Boolean(p.isAdmin),
-        is_super_admin: Boolean(p.isSuperAdmin),
-        lid: lid ?? null,
-      } as never,
+        phone: r.phone,
+        is_admin: Boolean(r.p.isAdmin),
+        is_super_admin: Boolean(r.p.isSuperAdmin),
+        lid: r.lid ?? null,
+      })) as never,
       { onConflict: "group_id,phone" },
     );
-    participants++;
-    const res = await recordContactIdentity(sb, {
-      phone,
-      lid,
-      name: display || null,
-      source: "group_metadata",
-      groupId: gid,
-    });
-    if (res.nameApplied) aliases++;
+    participants = rows.length;
+  }
+  // Identidade só para quem trouxe nome ou LID (evita milhares de gravações inúteis).
+  const needIdentity = rows.filter((r) => r.display || r.lid);
+  for (let i = 0; i < needIdentity.length; i += 10) {
+    const out = await Promise.all(
+      needIdentity.slice(i, i + 10).map((r) =>
+        recordContactIdentity(sb, { phone: r.phone, lid: r.lid, name: r.display || null, source: "group_metadata", groupId: gid }),
+      ),
+    );
+    aliases += out.filter((o) => o.nameApplied).length;
   }
 
   // Reconciliação: só remove quando a resposta do WhatsApp é confiável.
