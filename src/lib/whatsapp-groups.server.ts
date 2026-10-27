@@ -178,6 +178,15 @@ async function syncOneGroup(
     }
   }
 
+  // Foto atual do grupo (a metadata nem sempre traz ou vem desatualizada).
+  try {
+    const pic = await z.getProfilePicture(gid);
+    const link = pic.ok ? (pic.data as { link?: string } | null)?.link : undefined;
+    if (link && /^https?:/.test(link)) meta = { ...meta, imageUrl: link };
+  } catch {
+    // noop
+  }
+
   const name = stripTildePrefix(meta.subject || meta.name || gid);
   const parts = meta.participants ?? [];
 
@@ -186,7 +195,7 @@ async function syncOneGroup(
       group_id: gid,
       name,
       description: meta.description ?? null,
-      picture_url: meta.imageUrl ?? null,
+      ...(meta.imageUrl ? { picture_url: meta.imageUrl } : {}),
       owner_phone: meta.owner ?? null,
       participants_count: parts.length > 0 ? parts.length : undefined,
       is_admin: false,
