@@ -364,6 +364,7 @@ export const enqueueSdrBroadcast = createServerFn({ method: "POST" })
         .from("whatsapp_messages")
         .select("sender_phone")
         .eq("direction", "in")
+        .eq("is_group", false) // só conversa 1:1 conta como "respondeu"; mensagem em grupo não
         .gte("sent_at", cutoffReply)
         .not("sender_phone", "is", null);
       const repliedRecently = new Set<string>();
@@ -385,16 +386,18 @@ export const enqueueSdrBroadcast = createServerFn({ method: "POST" })
 
       // Janela horária: se cair fora, empurra para próximo dia útil às windowStartHour local.
       function nextInWindow(t: number): number {
-        const d = new Date(t);
-        const h = d.getHours();
+        // Horário de São Paulo (UTC-3).
+        const SP = 3 * 3_600_000;
+        const d = new Date(t - SP);
+        const h = d.getUTCHours();
         if (h < SDR_DEFAULTS.windowStartHour) {
-          d.setHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
-          return d.getTime();
+          d.setUTCHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
+          return d.getTime() + SP;
         }
         if (h >= SDR_DEFAULTS.windowEndHour) {
-          d.setDate(d.getDate() + 1);
-          d.setHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
-          return d.getTime();
+          d.setUTCDate(d.getUTCDate() + 1);
+          d.setUTCHours(SDR_DEFAULTS.windowStartHour, 0, 0, 0);
+          return d.getTime() + SP;
         }
         return t;
       }

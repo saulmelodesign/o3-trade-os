@@ -243,14 +243,14 @@ function SdrPage() {
       const r = await enqueueFn({
         data: { phones: selectedArr.map((l) => l.phone), body },
       });
-      toast.success(
-        `${r.enqueued} enfileirados · ${r.skipped} pulados (${
-          Object.entries(r.reasons)
-            .filter(([, v]) => v > 0)
-            .map(([k, v]) => `${k}:${v}`)
-            .join(", ") || "—"
-        })`,
-      );
+      const labels: Record<string, string> = {
+        replied: "conversou com você nas últimas 24h",
+        recent_broadcast: "já recebeu disparo nos últimos 7 dias",
+        invalid: "telefone inválido",
+      };
+      const why = Object.entries(r.reasons).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${labels[k] ?? k}`).join(" · ");
+      if (r.enqueued === 0) toast.error("Nenhuma mensagem enviada", { description: why || "Todos foram pulados." });
+      else toast.success(`${r.enqueued} enviada(s)${r.skipped ? ` · ${r.skipped} pulada(s)` : ""}`, { description: why || undefined });
       setSelected(new Set());
       // Dispara já o que estiver vencido, sem esperar o agendador.
       try {
