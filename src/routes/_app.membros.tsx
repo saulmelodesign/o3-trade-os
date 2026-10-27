@@ -97,6 +97,34 @@ function fmtRelative(iso: string | null) {
   return d.toLocaleDateString("pt-BR");
 }
 
+type SortKey = "status" | "name" | "recent" | "groups" | "birthday";
+type SortableMember = {
+  name: string;
+  active: boolean;
+  groups: string[];
+  birthday: string | null;
+  last_interaction_at: string | null;
+};
+function sortMembers<T extends SortableMember>(list: T[], key: SortKey): T[] {
+  const byName = (a: T, b: T) => a.name.localeCompare(b.name, "pt-BR");
+  const ts = (m: T) => (m.last_interaction_at ? new Date(m.last_interaction_at).getTime() : 0);
+  const md = (m: T) => (m.birthday ? m.birthday.slice(5, 10) : "99-99");
+  return [...list].sort((a, b) => {
+    switch (key) {
+      case "status":
+        return Number(b.active) - Number(a.active) || ts(b) - ts(a) || byName(a, b);
+      case "recent":
+        return ts(b) - ts(a) || byName(a, b);
+      case "groups":
+        return b.groups.length - a.groups.length || byName(a, b);
+      case "birthday":
+        return md(a).localeCompare(md(b)) || byName(a, b);
+      default:
+        return byName(a, b);
+    }
+  });
+}
+
 function MembrosPage() {
   const qc = useQueryClient();
   const [role] = useRole();
@@ -113,6 +141,7 @@ function MembrosPage() {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [activeOnly, setActiveOnly] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
+  const [sortBy, setSortBy] = useState<SortKey>("status");
   const [photosBusy, setPhotosBusy] = useState(false);
   const photosFn = useServerFn(runProfilePhotoSync);
 
@@ -190,7 +219,7 @@ function MembrosPage() {
     }
   }
 
-  const members = membersQ.data ?? [];
+  const members = sortMembers(membersQ.data ?? [], sortBy);
   const total = members.length;
   const activeCount = members.filter((m) => m.active).length;
   const withBday = members.filter((m) => m.birthday).length;
@@ -254,6 +283,18 @@ function MembrosPage() {
                   className="pl-7"
                 />
               </div>
+              <select
+                aria-label="Ordenar por"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+              >
+                <option value="status">Ordenar: Status (ativos primeiro)</option>
+                <option value="name">Ordenar: Nome (A–Z)</option>
+                <option value="recent">Ordenar: Última interação</option>
+                <option value="groups">Ordenar: Nº de grupos</option>
+                <option value="birthday">Ordenar: Aniversário</option>
+              </select>
               <div className="flex items-center gap-2">
                 <Switch id="active-only" checked={activeOnly} onCheckedChange={setActiveOnly} />
                 <Label htmlFor="active-only" className="text-xs">
