@@ -40,6 +40,7 @@ import {
   TrendingUp,
   MessageCircle,
   UserPlus,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -57,6 +58,7 @@ import {
   enqueueSdrBroadcast,
   getSdrStats,
   createSdrLead,
+  deleteSdrLead,
   SDR_DAY_LABELS,
   SDR_DEFAULTS,
 } from "@/lib/sdr-broadcasts.functions";
@@ -106,6 +108,7 @@ function SdrPage() {
   const statsFn = useServerFn(getSdrStats);
   const setAutoFn = useServerFn(setAutopilot);
   const createLeadFn = useServerFn(createSdrLead);
+  const deleteLeadFn = useServerFn(deleteSdrLead);
   const historyFn = useServerFn(listBroadcasts);
   const runNowFn = useServerFn(runDueBroadcasts);
   const historyQ = useQuery({
@@ -449,6 +452,26 @@ function SdrPage() {
                                   +{l.phone} · {l.messages_count} msgs
                                 </div>
                               </div>
+                              {l.origin === "manual" && (
+                                <button
+                                  type="button"
+                                  title="Excluir lead"
+                                  className="ml-auto rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    if (!confirm(`Excluir o lead ${l.name}?`)) return;
+                                    try {
+                                      await deleteLeadFn({ data: { phone: l.phone } });
+                                      toast.success("Lead excluído");
+                                      qc.invalidateQueries({ queryKey: ["sdr-leads"] });
+                                    } catch (err) {
+                                      toast.error("Falha ao excluir", { description: err instanceof Error ? err.message : String(err) });
+                                    }
+                                  }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell>
