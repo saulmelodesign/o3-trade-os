@@ -51,7 +51,16 @@ function extractYoutubeId(text: string): string | null {
 }
 
 function youtubeThumb(id: string) {
-  return `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+  return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+
+async function youtubeInfo(id: string): Promise<{ title: string | null; author: string | null }> {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
+    if (!r.ok) return { title: null, author: null };
+    const j = (await r.json()) as { title?: string; author_name?: string };
+    return { title: j.title ?? null, author: j.author_name ?? null };
+  } catch { return { title: null, author: null }; }
 }
 
 function saoPauloParts(date = new Date()) {
@@ -228,6 +237,9 @@ export async function runDueBroadcastsImpl(): Promise<{ ran: number; sent: numbe
     .limit(20);
 
   const rows = (due ?? []) as BroadcastRow[];
+  const { data: blockedRows } = await sb.from("whatsapp_groups")
+    .select("group_id").eq("is_announcement", true).eq("instance_is_admin", false);
+  const blocked = new Set((blockedRows ?? []).map((g) => g.group_id as string));
   let totalSent = 0;
 
   for (const b of rows) {
@@ -238,6 +250,10 @@ export async function runDueBroadcastsImpl(): Promise<{ ran: number; sent: numbe
     let lastErr: string | null = null;
 
     for (const gid of b.target_group_ids) {
+      if (blocked.has(gid)) {
+        lastErr = `${gid}: número não é administrador do grupo de avisos`;
+        continue;
+      }
       try {
         let res;
         const payload = b.payload ?? {};
@@ -262,7 +278,17 @@ export async function runDueBroadcastsImpl(): Promise<{ ran: number; sent: numbe
           if (b.body) await z.sendText(gid, b.body, 1);
         } else {
           const ytId = extractYoutubeId(b.body);
-          res = ytId ? await z.sendImage(gid, youtubeThumb(ytId), b.body) : await z.sendText(gid, b.body, 1);
+          if (ytId) {
+            const yt = await youtubeInfo(ytId);
+            res = await z.sendLink(gid, {
+              message: b.body,
+              linkUrl: `https://www.youtube.com/watch?v=${ytId}`,
+              title: yt.title ?? "YouTube",
+              description: yt.author ?? undefined,
+              image: youtubeThumb(ytId),
+              linkType: "LARGE",
+            });
+          } else res = await z.sendText(gid, b.body, 1);
         }
         // Só conta como enviado se a Z-API devolveu o ID da mensagem.
         const d = (res.data ?? {}) as { messageId?: string; id?: string; zaapId?: string };

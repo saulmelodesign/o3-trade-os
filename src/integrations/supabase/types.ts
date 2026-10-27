@@ -1177,10 +1177,13 @@ export type Database = {
       }
       whatsapp_groups: {
         Row: {
+          community_id: string | null
           created_at: string
           description: string | null
           group_id: string
+          instance_is_admin: boolean | null
           is_admin: boolean
+          is_announcement: boolean
           last_sync_at: string
           name: string
           owner_phone: string | null
@@ -1189,10 +1192,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          community_id?: string | null
           created_at?: string
           description?: string | null
           group_id: string
+          instance_is_admin?: boolean | null
           is_admin?: boolean
+          is_announcement?: boolean
           last_sync_at?: string
           name: string
           owner_phone?: string | null
@@ -1201,10 +1207,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          community_id?: string | null
           created_at?: string
           description?: string | null
           group_id?: string
+          instance_is_admin?: boolean | null
           is_admin?: boolean
+          is_announcement?: boolean
           last_sync_at?: string
           name?: string
           owner_phone?: string | null

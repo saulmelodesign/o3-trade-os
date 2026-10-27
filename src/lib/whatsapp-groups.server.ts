@@ -17,6 +17,8 @@ export type GroupRow = {
   picture_url: string | null;
   members: number;
   is_admin: boolean;
+  /** Grupo de avisos onde o número conectado não é admin — envio é descartado. */
+  post_blocked: boolean;
   messages7d: number;
   active_members7d: number;
   top_sender: string;
@@ -152,6 +154,18 @@ export async function syncGroupsFromZapiImpl(): Promise<SyncResult> {
   };
 }
 
+let identityCache: { phone: string; lid: string | null; at: number } | null = null;
+async function getInstanceIdentity() {
+  if (identityCache && Date.now() - identityCache.at < 600_000) return identityCache;
+  try {
+    const z = await import("./zapi.server");
+    const r = await z.zapiGET<{ phone?: string; lid?: string }>("/device");
+    if (!r.data?.phone) return null;
+    identityCache = { phone: String(r.data.phone).replace(/\D/g, ""), lid: r.data.lid?.split("@")[0] ?? null, at: Date.now() };
+    return identityCache;
+  } catch { return null; }
+}
+
 // Sincroniza um grupo: metadata + participantes, reconciliando a lista
 // (remove quem não pertence mais ao grupo).
 async function syncOneGroup(
@@ -192,6 +206,25 @@ async function syncOneGroup(
   const name = stripTildePrefix(meta.subject || meta.name || gid);
   const parts = meta.participants ?? [];
 
+  // Grupo de avisos de comunidade: só administradores postam.
+  const m2 = meta as unknown as { isGroupAnnouncement?: boolean; communityId?: string };
+  const me = await getInstanceIdentity();
+  // O metadata do grupo nem sempre marca o grupo de avisos; a comunidade marca.
+  let isAnnouncement = Boolean(m2.isGroupAnnouncement);
+  if (!isAnnouncement && m2.communityId) {
+    try {
+      const z = await import("./zapi.server");
+      const c = await z.zapiGET<{ subGroups?: { phone?: string; isGroupAnnouncement?: boolean }[] }>(`/communities-metadata/${m2.communityId}`);
+      isAnnouncement = Boolean(c.data?.subGroups?.find((sg) => sg.phone === gid)?.isGroupAnnouncement);
+    } catch { /* mantém */ }
+  }
+  const meAdmin = me
+    ? (parts as Array<{ phone?: string; lid?: string; isAdmin?: boolean; isSuperAdmin?: boolean }>).some(
+        (p) => (p.isAdmin || p.isSuperAdmin) &&
+          (String(p.phone ?? "").replace(/\D/g, "") === me.phone || (me.lid && String(p.lid ?? p.phone ?? "").startsWith(me.lid))),
+      )
+    : null;
+
   await sb.from("whatsapp_groups").upsert(
     {
       group_id: gid,
@@ -200,7 +233,10 @@ async function syncOneGroup(
       ...(meta.imageUrl ? { picture_url: meta.imageUrl } : {}),
       owner_phone: meta.owner ?? null,
       participants_count: parts.length > 0 ? parts.length : undefined,
-      is_admin: false,
+      is_admin: meAdmin ?? false,
+      is_announcement: isAnnouncement,
+      community_id: m2.communityId ?? null,
+      instance_is_admin: meAdmin,
       last_sync_at: new Date().toISOString(),
     } as never,
     { onConflict: "group_id" },
@@ -351,6 +387,7 @@ export async function listGroupsImpl(): Promise<GroupRow[]> {
       picture_url: g.picture_url,
       members: g.participants_count ?? 0,
       is_admin: g.is_admin ?? false,
+      post_blocked: Boolean(g.is_announcement) && g.instance_is_admin === false,
       messages7d: recent.length,
       active_members7d: senders.size,
       top_sender: top?.[0] ?? "—",

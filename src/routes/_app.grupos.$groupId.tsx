@@ -61,7 +61,7 @@ import {
 } from "@/lib/group-ai.functions";
 import { sendWhatsappText, sendWhatsappImage, sendWhatsappLink, sendWhatsappButtons, sendWhatsappDocument } from "@/lib/whatsapp.functions";
 import { listAutopilot, setAutopilot } from "@/lib/sdr-actions.functions";
-import { revalidateGroupMembers } from "@/lib/whatsapp-groups.functions";
+import { revalidateGroupMembers, listGroups } from "@/lib/whatsapp-groups.functions";
 
 import { MessageComposer } from "@/components/message-composer";
 
@@ -104,6 +104,9 @@ function fmtTime(iso: string) {
 
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
+  const listGroupsFn = useServerFn(listGroups);
+  const groupsQ = useQuery({ queryKey: ["wa", "groups"], queryFn: () => listGroupsFn() });
+  const postBlocked = Boolean(groupsQ.data?.find((g) => g.group_id === groupId)?.post_blocked);
   const qc = useQueryClient();
   const detailFn = useServerFn(getCommunityGroupDetail);
   const msgsFn = useServerFn(getGroupMessages);
@@ -655,6 +658,11 @@ function GroupDetailPage() {
                           })}
                       </div>
                     </ScrollArea>
+                    {postBlocked && (
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                        Este é o grupo de avisos de uma comunidade: só administradores podem postar. O WhatsApp descarta mensagens enviadas pelo número conectado. Torne o número conectado ao app administrador da comunidade e sincronize os grupos.
+                      </div>
+                    )}
                     <MessageComposer
                       placeholder="Escrever para o grupo…"
                       busy={sendBusy}
