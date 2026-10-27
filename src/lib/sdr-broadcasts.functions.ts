@@ -5,7 +5,7 @@
 // intervalo aleatório e janela horária para preservar a linha (não parecer spam).
 
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { previewAdminAuth as requireSupabaseAuth } from "./preview-auth-middleware";
 import { z } from "zod";
 import { looksLikePlaceholder, stripTildePrefix } from "./community-name";
 
