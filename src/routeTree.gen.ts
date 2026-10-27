@@ -19,6 +19,7 @@ import { Route as AppSdrRouteImport } from './routes/_app.sdr'
 import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
 import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
 import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
+import { Route as AppGruposNovoDisparoRouteImport } from './routes/_app.grupos.novo-disparo'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
@@ -75,6 +76,11 @@ const AppGruposGroupIdRoute = AppGruposGroupIdRouteImport.update({
   path: '/grupos/$groupId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGruposNovoDisparoRoute = AppGruposNovoDisparoRouteImport.update({
+  id: '/grupos/novo-disparo',
+  path: '/grupos/novo-disparo',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
   id: '/api/public/zapi-webhook',
   path: '/api/public/zapi-webhook',
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/sdr': typeof AppSdrRoute
   '/usuarios': typeof AppUsuariosRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
+  '/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/sdr': typeof AppSdrRoute
   '/usuarios': typeof AppUsuariosRoute
   '/grupos/$groupId': typeof AppGruposGroupIdRoute
+  '/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/_app/sdr': typeof AppSdrRoute
   '/_app/usuarios': typeof AppUsuariosRoute
   '/_app/grupos/$groupId': typeof AppGruposGroupIdRoute
+  '/_app/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_app/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/sdr'
     | '/usuarios'
     | '/grupos/$groupId'
+    | '/grupos/novo-disparo'
     | '/api/public/zapi-webhook'
     | '/grupos/'
     | '/api/public/hooks/backfill-buttons'
@@ -192,6 +202,7 @@ export interface FileRouteTypes {
     | '/sdr'
     | '/usuarios'
     | '/grupos/$groupId'
+    | '/grupos/novo-disparo'
     | '/api/public/zapi-webhook'
     | '/grupos'
     | '/api/public/hooks/backfill-buttons'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/_app/sdr'
     | '/_app/usuarios'
     | '/_app/grupos/$groupId'
+    | '/_app/grupos/novo-disparo'
     | '/api/public/zapi-webhook'
     | '/_app/grupos/'
     | '/api/public/hooks/backfill-buttons'
@@ -303,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGruposGroupIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/grupos/novo-disparo': {
+      id: '/_app/grupos/novo-disparo'
+      path: '/grupos/novo-disparo'
+      fullPath: '/grupos/novo-disparo'
+      preLoaderRoute: typeof AppGruposNovoDisparoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/public/zapi-webhook': {
       id: '/api/public/zapi-webhook'
       path: '/api/public/zapi-webhook'
@@ -355,6 +374,7 @@ interface AppRouteChildren {
   AppSdrRoute: typeof AppSdrRoute
   AppUsuariosRoute: typeof AppUsuariosRoute
   AppGruposGroupIdRoute: typeof AppGruposGroupIdRoute
+  AppGruposNovoDisparoRoute: typeof AppGruposNovoDisparoRoute
   AppGruposIndexRoute: typeof AppGruposIndexRoute
 }
 
@@ -365,6 +385,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSdrRoute: AppSdrRoute,
   AppUsuariosRoute: AppUsuariosRoute,
   AppGruposGroupIdRoute: AppGruposGroupIdRoute,
+  AppGruposNovoDisparoRoute: AppGruposNovoDisparoRoute,
   AppGruposIndexRoute: AppGruposIndexRoute,
 }
 
