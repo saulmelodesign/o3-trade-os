@@ -105,10 +105,15 @@ export function AppSidebar() {
             <AzifyMark className="h-4 w-4" />
           </div>
           <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-semibold">Azify</span>
-            <span className="text-xs text-muted-foreground">Sales Hub</span>
+            <span className="text-lg font-semibold tracking-tight">azify</span>
+            <span className="text-[10px] text-sidebar-foreground/60">Comunidades</span>
           </div>
         </Link>
+        <div className="mx-1 mt-1 rounded-xl bg-sidebar-foreground/5 px-3 py-2.5 group-data-[collapsible=icon]:hidden">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/50">Workspace</div>
+          <div className="text-sm font-semibold">Marketing Azify</div>
+          <div className="text-xs text-sidebar-foreground/60">Gestão de comunidades</div>
+        </div>
       </SidebarHeader>
 
       <SidebarContent>
@@ -116,7 +121,7 @@ export function AppSidebar() {
           <div key={g}>
             {idx > 0 && <SidebarSeparator />}
             <SidebarGroup>
-              <SidebarGroupLabel>{g}</SidebarGroupLabel>
+              <SidebarGroupLabel className="text-sidebar-foreground/45">{g}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {visible
@@ -125,7 +130,7 @@ export function AppSidebar() {
                       const active = !item.external && pathname === item.url;
                       return (
                         <SidebarMenuItem key={item.url}>
-                          <SidebarMenuButton asChild isActive={active}>
+                          <SidebarMenuButton asChild isActive={active} className="h-9 rounded-lg data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:font-semibold hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground">
                             {item.external ? (
                               <a
                                 href={item.url}
@@ -171,29 +176,29 @@ export function AppSidebar() {
         {authenticated && (
           <Link
             to="/gcom-admin"
-            className="mx-2 mb-1 rounded-md border bg-muted/40 px-2 py-1.5 hover:bg-muted transition-colors group-data-[collapsible=icon]:hidden"
+            className="mx-2 mb-1 rounded-lg border border-sidebar-border bg-sidebar-foreground/5 px-2 py-1.5 hover:bg-sidebar-foreground/10 transition-colors group-data-[collapsible=icon]:hidden"
             title="Ver detalhes de consumo"
           >
             <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-sidebar-foreground/60">
                 <Coins className="h-3 w-3" /> IA este mês
               </span>
               <span className="font-semibold tabular-nums">{used}</span>
             </div>
-            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-sidebar-foreground/10">
               <div
                 className="h-full rounded-full bg-primary transition-all"
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <div className="mt-0.5 text-[10px] text-muted-foreground">
+            <div className="mt-0.5 text-[10px] text-sidebar-foreground/60">
               {creditsQ.data?.last7Days ?? 0} nos últimos 7 dias
             </div>
           </Link>
         )}
         {authenticated && (
           <div className="mx-2 mb-1 hidden items-center justify-center rounded-md border bg-muted/40 py-1.5 group-data-[collapsible=icon]:flex">
-            <Coins className="h-3 w-3 text-muted-foreground" />
+            <Coins className="h-3 w-3 text-sidebar-foreground/60" />
           </div>
         )}
         <SidebarMenu>
