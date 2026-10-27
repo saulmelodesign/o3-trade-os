@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { AppHeader } from "@/components/app-header";
+import { PageHero } from "@/components/page-hero";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -231,83 +232,14 @@ function GroupsPage() {
   return (
     <>
       <AppHeader title="Gestão de Comunidade" subtitle="Marketing Hub — clique em um grupo para abrir o painel completo" />
-      <div className="space-y-6 p-6">
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {q.isLoading ? "Carregando…" : `${groups.length} grupos monitorados`}
-          </p>
+      <PageHero
+        eyebrow="Gestão de comunidade"
+        title={q.isLoading ? "Carregando seus grupos…" : <>Você acompanha {groups.length} grupos<br />e {groups.reduce((n, g) => n + (g.members ?? 0), 0)} participantes.</>}
+      >
           <div className="flex flex-wrap items-center gap-2">
-            <Dialog open={bOpen} onOpenChange={setBOpen}>
-              <DialogTrigger asChild>
-                <Button variant="default" disabled={groups.length === 0}>
-                  <Send className="mr-2 h-4 w-4" /> Novo disparo
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>Novo disparo para grupos</DialogTitle>
-                  <DialogDescription>
-                    Selecione grupos, escreva a mensagem, anexe mídia (URL pública) e escolha quando enviar.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>Grupos ({selectedTargetCount} selecionados)</Label>
-                    <ScrollArea className="h-64 rounded-md border p-2">
-                      <div className="space-y-1">
-                        {groups.map((g) => (
-                          <label key={g.group_id} className="flex cursor-pointer items-center gap-2 rounded p-1.5 text-sm hover:bg-muted">
-                            <Checkbox
-                              checked={Boolean(bTargets[g.group_id])}
-                              onCheckedChange={(v) => setBTargets((p) => ({ ...p, [g.group_id]: v === true }))}
-                            />
-                            <span className="truncate">{g.name}</span>
-                            <span className="ml-auto text-xs text-muted-foreground">{g.members}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                    <div className="flex gap-2 text-xs">
-                      <button className="text-primary hover:underline" onClick={() => setBTargets(Object.fromEntries(groups.map((g) => [g.group_id, true])))}>Selecionar todos</button>
-                      <button className="text-muted-foreground hover:underline" onClick={() => setBTargets({})}>Limpar</button>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="space-y-1.5">
-                      <Label>Quando enviar</Label>
-                      <Select value={bScheduleType} onValueChange={(v) => setBScheduleType(v as typeof bScheduleType)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="now">Enviar agora</SelectItem>
-                          <SelectItem value="later">Agendar</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {bScheduleType === "later" && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="bsa">Data e hora</Label>
-                        <Input id="bsa" type="datetime-local" value={bScheduledAt} onChange={(e) => setBScheduledAt(e.target.value)} />
-                      </div>
-                    )}
-                    <MessageComposer
-                      value={bBody}
-                      onValueChange={setBBody}
-                      placeholder="Escreva a mensagem do disparo…"
-                      onSubmit={handleSchedule}
-                      onRequestSuggestions={handleSuggestions}
-                      busy={bSubmitting}
-                      allowPoll
-                      allowButtons
-                      allowLink
-                      allowDocument
-                      sendLabel={bScheduleType === "now" ? "Enviar agora" : "Agendar"}
-                      helper={`${selectedTargetCount} grupo(s) selecionado(s)`}
-                    />
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <Button asChild variant="secondary" disabled={groups.length === 0}>
+              <Link to="/grupos/novo-disparo"><Send className="mr-2 h-4 w-4" /> Novo disparo</Link>
+            </Button>
             <Button variant="outline" onClick={handleRunNow} title="Executar runner de disparos manualmente">
               <Play className="mr-2 h-4 w-4" /> Rodar agora
             </Button>
@@ -316,7 +248,8 @@ function GroupsPage() {
               Sincronizar grupos
             </Button>
           </div>
-        </div>
+      </PageHero>
+      <div className="relative -mt-12 space-y-6 px-6 pb-6">
 
         {q.isLoading && <Skeleton className="h-40 w-full" />}
 
