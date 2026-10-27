@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { YoutubePreview } from "@/components/youtube-preview";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -230,7 +231,8 @@ function NewBroadcastPage() {
             <CardContent className="space-y-3 p-5">
               <div className="eyebrow">Prévia</div>
               <div className="rounded-xl bg-muted p-4">
-                <div className="ml-auto max-w-[90%] whitespace-pre-wrap rounded-lg rounded-tr-none bg-card p-3 text-sm shadow-[var(--shadow-sm)]">
+                <div className="ml-auto max-w-[90%] space-y-2 whitespace-pre-wrap rounded-lg rounded-tr-none bg-card p-3 text-sm shadow-[var(--shadow-sm)]">
+                  {body && <YoutubePreview text={body} />}
                   {body || <span className="text-muted-foreground">Sua mensagem aparece aqui…</span>}
                 </div>
               </div>
