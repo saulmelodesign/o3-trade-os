@@ -21,7 +21,7 @@ function expectedUrl(): string {
   const explicit = process.env.PUBLIC_WEBHOOK_URL;
   if (explicit) return explicit;
   const projectId = process.env.VITE_SUPABASE_PROJECT_ID;
-  const base = process.env.LOVABLE_PROJECT_URL ?? "https://project--4bafbe0b-416b-4a89-a468-b376a76713fd-dev.lovable.app";
+  const base = process.env.LOVABLE_PROJECT_URL ?? "https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app";
   void projectId;
   return `${base.replace(/\/$/, "")}/api/public/zapi-webhook`;
 }
