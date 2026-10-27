@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 // Título da seção (sem barra de pesquisa). No celular inclui o botão do menu.
