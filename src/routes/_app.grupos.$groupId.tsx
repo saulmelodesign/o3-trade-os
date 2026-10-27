@@ -611,7 +611,7 @@ function GroupDetailPage() {
                             (mantenha "Notificar mensagens enviadas por mim" ligado):
                           </p>
                           <code className="mt-2 block break-all rounded bg-background/50 p-2 font-mono text-[11px]">
-                            https://project--9db72bfa-347b-4ddf-8588-42521bf9edad-dev.lovable.app/api/public/zapi-webhook
+                            https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app/api/public/zapi-webhook
                           </code>
                         </div>
                       )}

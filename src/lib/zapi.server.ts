@@ -3,10 +3,18 @@
 
 const BASE = "https://api.z-api.io";
 
+// Aceita o valor puro ou a URL completa da API colada no lugar do ID/token.
+function extract(raw: string | undefined, key: "instances" | "token"): string | undefined {
+  const v = raw?.trim();
+  if (!v) return undefined;
+  const m = v.match(new RegExp(`/${key}/([A-Za-z0-9]+)`));
+  return m ? m[1] : v;
+}
+
 function creds() {
-  const id = process.env.ZAPI_INSTANCE_ID;
-  const token = process.env.ZAPI_TOKEN;
-  const clientToken = process.env.ZAPI_CLIENT_TOKEN;
+  const id = extract(process.env.ZAPI_INSTANCE_ID, "instances");
+  const token = extract(process.env.ZAPI_TOKEN, "token");
+  const clientToken = process.env.ZAPI_CLIENT_TOKEN?.trim();
   if (!id || !token || !clientToken) {
     throw new Error("ZAPI_INSTANCE_ID / ZAPI_TOKEN / ZAPI_CLIENT_TOKEN ausentes");
   }
