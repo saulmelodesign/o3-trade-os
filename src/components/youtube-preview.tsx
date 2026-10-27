@@ -1,24 +1,34 @@
-// Detecta links de YouTube em um texto e mostra o player oficial (carrega ao clicar).
+// Detecta links de YouTube em um texto e mostra o player oficial (carrega ao clicar) com o título real.
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getYoutubeInfo } from "@/lib/youtube.functions";
 
 export function extractYoutubeId(text: string): string | null {
   const m = text.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   return m ? m[1] : null;
 }
 
-export function YoutubePreview({ text }: { text: string }) {
+export function YoutubePreview({ text, className }: { text: string; className?: string }) {
   const id = useMemo(() => extractYoutubeId(text), [text]);
   const [playing, setPlaying] = useState(false);
   useEffect(() => setPlaying(false), [id]);
+  const infoFn = useServerFn(getYoutubeInfo);
+  const info = useQuery({
+    queryKey: ["yt-info", id],
+    queryFn: () => infoFn({ data: { id: id! } }),
+    enabled: Boolean(id),
+    staleTime: Infinity,
+  });
   if (!id) return null;
   return (
-    <div className="overflow-hidden rounded-md border bg-card">
+    <div className={`overflow-hidden rounded-md border bg-card text-card-foreground ${className ?? ""}`}>
       <div className="relative aspect-video w-full bg-muted">
         {playing ? (
           <iframe
             className="absolute inset-0 h-full w-full"
             src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`}
-            title="YouTube"
+            title={info.data?.title ?? "YouTube"}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
           />
@@ -37,8 +47,9 @@ export function YoutubePreview({ text }: { text: string }) {
           </button>
         )}
       </div>
-      <a href={`https://youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer" className="block px-2 py-1 text-xs text-muted-foreground hover:underline">
-        youtube.com/watch?v={id}
+      <a href={`https://youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer" className="block px-2 py-1.5 hover:underline">
+        <span className="line-clamp-2 text-xs font-semibold">{info.data?.title ?? "Vídeo do YouTube"}</span>
+        <span className="block text-[11px] text-muted-foreground">{info.data?.author ?? "youtube.com"}</span>
       </a>
     </div>
   );

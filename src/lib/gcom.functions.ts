@@ -439,21 +439,26 @@ export const listMembers = createServerFn({ method: "POST" })
       has_original_name: boolean;
     };
 
-    const strongSources = new Set(["vname", "pushname", "sender_name", "notify", "event_history", "contact_metadata", "contact_list"]);
-    const resolveName = (phone: string, fallbacks: (string | null | undefined)[]) => {
-      const prof = profMap.get(phone);
-      const ident = identityMap.get(phone);
-      if (ident?.name?.trim() && strongSources.has(ident.name_source ?? "")) {
-        const src = ident.name_source ?? "pushname";
-        return { name: ident.name.trim(), source: src, strong: strongSources.has(src) };
-      }
-      if (prof?.display_name?.trim()) {
-        return { name: prof.display_name.trim(), source: "manual", strong: false };
-      }
-      const fb = fallbacks.find((f) => Boolean(f && f.trim()));
-      if (fb) return { name: fb.trim(), source: "legacy", strong: false };
-      return { name: `Participante • ${phone.slice(-4)}`, source: "missing", strong: false };
-    };
+    const { resolveMemberName } = await import("./member-name");
+    const groupNameSet = new Set(
+      ((groupsRows ?? []) as { name: string | null }[]).map((g) => (g.name ?? "").trim().toLowerCase()).filter(Boolean),
+    );
+    const partNamesByPhone = new Map<string, string[]>();
+    for (const p of parts ?? []) {
+      const ph = String(p.phone ?? "").replace(/\D/g, "");
+      if (!ph || !p.name) continue;
+      const arr = partNamesByPhone.get(ph) ?? [];
+      arr.push(p.name);
+      partNamesByPhone.set(ph, arr);
+    }
+    const resolveName = (phone: string, fallbacks: (string | null | undefined)[]) =>
+      resolveMemberName({
+        phone,
+        identity: identityMap.get(phone) ?? null,
+        manual: profMap.get(phone)?.display_name ?? null,
+        legacy: [aliasMap.get(phone)?.alias, ...(partNamesByPhone.get(phone) ?? []), ...fallbacks],
+        groupNames: groupNameSet,
+      });
 
     const byPhone = new Map<string, MemberRow>();
 

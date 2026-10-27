@@ -34,6 +34,8 @@ import {
   BarChart3,
 } from "lucide-react";
 import { GroupInsightsPanel } from "@/components/insights-panels";
+import { YoutubePreview, extractYoutubeId } from "@/components/youtube-preview";
+import { getYoutubeInfo } from "@/lib/youtube.functions";
 
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -130,6 +132,7 @@ function GroupDetailPage() {
   const dq = useQuery({
     queryKey: ["wa", "group-detail", groupId],
     queryFn: () => detailFn({ data: { groupId } }),
+    staleTime: 30_000,
     refetchInterval: 60_000,
   });
   const mq = useQuery({
@@ -215,21 +218,6 @@ function GroupDetailPage() {
     }
   }
 
-
-  // Ao abrir o grupo, roda a sincronização forte de nomes em segundo plano.
-  const autoSyncedRef = useRef(false);
-  useEffect(() => {
-    if (!d || autoSyncedRef.current || d.members.length === 0) return;
-    autoSyncedRef.current = true;
-    (async () => {
-      try {
-        await syncNamesFn({ data: { groupId } });
-        await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
-      } catch {
-        /* silencioso */
-      }
-    })();
-  }, [d, groupId, qc, syncNamesFn]);
 
   async function sendToGroup() {
     if (!draft.trim()) return;
@@ -650,6 +638,9 @@ function GroupDetailPage() {
                                   <p className="whitespace-pre-line">
                                     {m.body ?? `(${m.message_type ?? "mídia"})`}
                                   </p>
+                                  {m.body && extractYoutubeId(m.body) && (
+                                    <YoutubePreview text={m.body} className="mt-1.5 w-64 max-w-full" />
+                                  )}
                                   <div
                                     className={cn(
                                       "mt-1 text-[10px]",
@@ -726,18 +717,19 @@ function GroupDetailPage() {
                               await sendDmFn({ data: { phone: groupId, message: p.text } });
                           } else {
                             const ytMatch = p.text.match(
-                              /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+                              /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
                             );
                             let sent = false;
                             if (ytMatch) {
                               const id = ytMatch[1];
+                              const yt = await getYoutubeInfo({ data: { id } }).catch(() => null);
                               const r = await sendLinkFn({
                                 data: {
                                   phone: groupId,
                                   message: p.text,
                                   linkUrl: `https://youtube.com/watch?v=${id}`,
-                                  title: "YouTube",
-                                  description: p.text.slice(0, 120),
+                                  title: yt?.title ?? "YouTube",
+                                  description: yt?.author ?? p.text.slice(0, 120),
                                   image: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
                                   linkType: "LARGE",
                                 },
