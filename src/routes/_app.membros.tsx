@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AppHeader } from "@/components/app-header";
+import { PageHero } from "@/components/page-hero";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -204,7 +205,8 @@ function MembrosPage() {
         title="Membros"
         subtitle="Todos os contatos — comunidade + participantes de grupos"
       />
-      <main className="flex-1 space-y-4 p-4 md:p-6">
+      <PageHero eyebrow="Membros" title={<>Todos os participantes<br />da sua comunidade em um só lugar.</>} />
+      <main className="relative -mt-12 flex-1 space-y-4 px-4 pb-6 md:px-6">
         <WhatsappHealthCard />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
 
