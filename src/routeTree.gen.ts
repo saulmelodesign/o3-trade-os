@@ -9,50 +9,40 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
-import { Route as AppSdrRouteImport } from './routes/_app.sdr'
-import { Route as AppMembrosRouteImport } from './routes/_app.membros'
-import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
+import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
+import { Route as AppMembrosRouteImport } from './routes/_app.membros'
+import { Route as AppSdrRouteImport } from './routes/_app.sdr'
+import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
 import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
-import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
-import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
-import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
-import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
-import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
+import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
+import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
+import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
+import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
+import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
 
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppUsuariosRoute = AppUsuariosRouteImport.update({
-  id: '/usuarios',
-  path: '/usuarios',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSdrRoute = AppSdrRouteImport.update({
-  id: '/sdr',
-  path: '/sdr',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMembrosRoute = AppMembrosRouteImport.update({
-  id: '/membros',
-  path: '/membros',
+const AppGcomAdminRoute = AppGcomAdminRouteImport.update({
+  id: '/gcom-admin',
+  path: '/gcom-admin',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGcomPlaybooksRoute = AppGcomPlaybooksRouteImport.update({
@@ -60,9 +50,19 @@ const AppGcomPlaybooksRoute = AppGcomPlaybooksRouteImport.update({
   path: '/gcom-playbooks',
   getParentRoute: () => AppRoute,
 } as any)
-const AppGcomAdminRoute = AppGcomAdminRouteImport.update({
-  id: '/gcom-admin',
-  path: '/gcom-admin',
+const AppMembrosRoute = AppMembrosRouteImport.update({
+  id: '/membros',
+  path: '/membros',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSdrRoute = AppSdrRouteImport.update({
+  id: '/sdr',
+  path: '/sdr',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsuariosRoute = AppUsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGruposIndexRoute = AppGruposIndexRouteImport.update({
@@ -70,32 +70,20 @@ const AppGruposIndexRoute = AppGruposIndexRouteImport.update({
   path: '/grupos/',
   getParentRoute: () => AppRoute,
 } as any)
-const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
-  id: '/api/public/zapi-webhook',
-  path: '/api/public/zapi-webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AppGruposGroupIdRoute = AppGruposGroupIdRouteImport.update({
   id: '/grupos/$groupId',
   path: '/grupos/$groupId',
   getParentRoute: () => AppRoute,
 } as any)
-const ApiPublicHooksSyncProfilePhotosRoute =
-  ApiPublicHooksSyncProfilePhotosRouteImport.update({
-    id: '/api/public/hooks/sync-profile-photos',
-    path: '/api/public/hooks/sync-profile-photos',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSyncContactNamesRoute =
-  ApiPublicHooksSyncContactNamesRouteImport.update({
-    id: '/api/public/hooks/sync-contact-names',
-    path: '/api/public/hooks/sync-contact-names',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksRunBroadcastsRoute =
-  ApiPublicHooksRunBroadcastsRouteImport.update({
-    id: '/api/public/hooks/run-broadcasts',
-    path: '/api/public/hooks/run-broadcasts',
+const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
+  id: '/api/public/zapi-webhook',
+  path: '/api/public/zapi-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksBackfillButtonsRoute =
+  ApiPublicHooksBackfillButtonsRouteImport.update({
+    id: '/api/public/hooks/backfill-buttons',
+    path: '/api/public/hooks/backfill-buttons',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksReconcileGroupsRoute =
@@ -104,10 +92,22 @@ const ApiPublicHooksReconcileGroupsRoute =
     path: '/api/public/hooks/reconcile-groups',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksBackfillButtonsRoute =
-  ApiPublicHooksBackfillButtonsRouteImport.update({
-    id: '/api/public/hooks/backfill-buttons',
-    path: '/api/public/hooks/backfill-buttons',
+const ApiPublicHooksRunBroadcastsRoute =
+  ApiPublicHooksRunBroadcastsRouteImport.update({
+    id: '/api/public/hooks/run-broadcasts',
+    path: '/api/public/hooks/run-broadcasts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSyncContactNamesRoute =
+  ApiPublicHooksSyncContactNamesRouteImport.update({
+    id: '/api/public/hooks/sync-contact-names',
+    path: '/api/public/hooks/sync-contact-names',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSyncProfilePhotosRoute =
+  ApiPublicHooksSyncProfilePhotosRouteImport.update({
+    id: '/api/public/hooks/sync-profile-photos',
+    path: '/api/public/hooks/sync-profile-photos',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -233,11 +233,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app': {
@@ -247,32 +247,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/usuarios': {
-      id: '/_app/usuarios'
-      path: '/usuarios'
-      fullPath: '/usuarios'
-      preLoaderRoute: typeof AppUsuariosRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/sdr': {
-      id: '/_app/sdr'
-      path: '/sdr'
-      fullPath: '/sdr'
-      preLoaderRoute: typeof AppSdrRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/membros': {
-      id: '/_app/membros'
-      path: '/membros'
-      fullPath: '/membros'
-      preLoaderRoute: typeof AppMembrosRouteImport
+    '/_app/gcom-admin': {
+      id: '/_app/gcom-admin'
+      path: '/gcom-admin'
+      fullPath: '/gcom-admin'
+      preLoaderRoute: typeof AppGcomAdminRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/gcom-playbooks': {
@@ -282,11 +268,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGcomPlaybooksRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/gcom-admin': {
-      id: '/_app/gcom-admin'
-      path: '/gcom-admin'
-      fullPath: '/gcom-admin'
-      preLoaderRoute: typeof AppGcomAdminRouteImport
+    '/_app/membros': {
+      id: '/_app/membros'
+      path: '/membros'
+      fullPath: '/membros'
+      preLoaderRoute: typeof AppMembrosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/sdr': {
+      id: '/_app/sdr'
+      path: '/sdr'
+      fullPath: '/sdr'
+      preLoaderRoute: typeof AppSdrRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/usuarios': {
+      id: '/_app/usuarios'
+      path: '/usuarios'
+      fullPath: '/usuarios'
+      preLoaderRoute: typeof AppUsuariosRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/grupos/': {
@@ -296,13 +296,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGruposIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/api/public/zapi-webhook': {
-      id: '/api/public/zapi-webhook'
-      path: '/api/public/zapi-webhook'
-      fullPath: '/api/public/zapi-webhook'
-      preLoaderRoute: typeof ApiPublicZapiWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_app/grupos/$groupId': {
       id: '/_app/grupos/$groupId'
       path: '/grupos/$groupId'
@@ -310,25 +303,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGruposGroupIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/api/public/hooks/sync-profile-photos': {
-      id: '/api/public/hooks/sync-profile-photos'
-      path: '/api/public/hooks/sync-profile-photos'
-      fullPath: '/api/public/hooks/sync-profile-photos'
-      preLoaderRoute: typeof ApiPublicHooksSyncProfilePhotosRouteImport
+    '/api/public/zapi-webhook': {
+      id: '/api/public/zapi-webhook'
+      path: '/api/public/zapi-webhook'
+      fullPath: '/api/public/zapi-webhook'
+      preLoaderRoute: typeof ApiPublicZapiWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/sync-contact-names': {
-      id: '/api/public/hooks/sync-contact-names'
-      path: '/api/public/hooks/sync-contact-names'
-      fullPath: '/api/public/hooks/sync-contact-names'
-      preLoaderRoute: typeof ApiPublicHooksSyncContactNamesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/run-broadcasts': {
-      id: '/api/public/hooks/run-broadcasts'
-      path: '/api/public/hooks/run-broadcasts'
-      fullPath: '/api/public/hooks/run-broadcasts'
-      preLoaderRoute: typeof ApiPublicHooksRunBroadcastsRouteImport
+    '/api/public/hooks/backfill-buttons': {
+      id: '/api/public/hooks/backfill-buttons'
+      path: '/api/public/hooks/backfill-buttons'
+      fullPath: '/api/public/hooks/backfill-buttons'
+      preLoaderRoute: typeof ApiPublicHooksBackfillButtonsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/reconcile-groups': {
@@ -338,11 +324,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksReconcileGroupsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/backfill-buttons': {
-      id: '/api/public/hooks/backfill-buttons'
-      path: '/api/public/hooks/backfill-buttons'
-      fullPath: '/api/public/hooks/backfill-buttons'
-      preLoaderRoute: typeof ApiPublicHooksBackfillButtonsRouteImport
+    '/api/public/hooks/run-broadcasts': {
+      id: '/api/public/hooks/run-broadcasts'
+      path: '/api/public/hooks/run-broadcasts'
+      fullPath: '/api/public/hooks/run-broadcasts'
+      preLoaderRoute: typeof ApiPublicHooksRunBroadcastsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sync-contact-names': {
+      id: '/api/public/hooks/sync-contact-names'
+      path: '/api/public/hooks/sync-contact-names'
+      fullPath: '/api/public/hooks/sync-contact-names'
+      preLoaderRoute: typeof ApiPublicHooksSyncContactNamesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sync-profile-photos': {
+      id: '/api/public/hooks/sync-profile-photos'
+      path: '/api/public/hooks/sync-profile-photos'
+      fullPath: '/api/public/hooks/sync-profile-photos'
+      preLoaderRoute: typeof ApiPublicHooksSyncProfilePhotosRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
