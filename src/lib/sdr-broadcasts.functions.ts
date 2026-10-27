@@ -512,3 +512,15 @@ export const createSdrLead = createServerFn({ method: "POST" })
     return { ok: true as const, lead: row };
   });
 
+
+// Excluir lead cadastrado manualmente.
+export const deleteSdrLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ phone: z.string().min(8) }).parse(d))
+  .handler(async ({ data }) => {
+    const sb = await admin();
+    const phone = data.phone.replace(/\D/g, "");
+    const { error } = await sb.from("sdr_leads").delete().eq("phone", phone);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
