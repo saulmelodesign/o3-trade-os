@@ -511,6 +511,7 @@ function GroupDetailPage() {
     <>
       <AppHeader
         title={d?.name ?? "Grupo"}
+        meta={<span className="select-all font-mono">ID: {groupId}</span>}
         subtitle={d?.description ?? "Painel completo da comunidade"}
       />
       <div className="space-y-4 p-6">
