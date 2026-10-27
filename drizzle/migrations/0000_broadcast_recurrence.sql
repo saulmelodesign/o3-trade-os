@@ -1,0 +1,1 @@
+ALTER TABLE public.whatsapp_broadcasts ADD COLUMN IF NOT EXISTS recurrence text NOT NULL DEFAULT 'none';

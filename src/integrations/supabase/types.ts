@@ -950,6 +950,7 @@ export type Database = {
           media_type: string | null
           media_url: string | null
           payload: Json
+          recurrence: string
           scheduled_at: string
           sent_count: number
           status: string
@@ -967,6 +968,7 @@ export type Database = {
           media_type?: string | null
           media_url?: string | null
           payload?: Json
+          recurrence?: string
           scheduled_at?: string
           sent_count?: number
           status?: string
@@ -984,6 +986,7 @@ export type Database = {
           media_type?: string | null
           media_url?: string | null
           payload?: Json
+          recurrence?: string
           scheduled_at?: string
           sent_count?: number
           status?: string

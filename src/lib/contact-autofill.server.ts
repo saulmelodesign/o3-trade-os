@@ -46,8 +46,26 @@ export async function autofillContactNames(opts: { limit?: number; refreshAvatar
   const sb = supabaseAdmin as unknown as Sb;
   const z = await import("./zapi.server");
 
-  const limit = opts.limit ?? 120;
+  const limit = opts.limit ?? 200;
   const avatarBudget = opts.avatarBudget ?? 40;
+
+  // Garante que todo participante de grupo tenha uma linha de identidade,
+  // senão quem nunca foi registrado jamais entra na fila de busca.
+  const { data: partRows } = await sb
+    .from("whatsapp_group_participants")
+    .select("phone, lid, name")
+    .limit(5000);
+  const { data: knownRows } = await sb.from("whatsapp_contact_identity").select("phone").limit(10000);
+  const known = new Set(((knownRows ?? []) as { phone: string }[]).map((r) => digits(r.phone)));
+  const lidToPhone = new Map<string, string>();
+  const seed: Record<string, unknown>[] = [];
+  for (const p of (partRows ?? []) as { phone: string; lid: string | null }[]) {
+    const ph = digits(p.phone);
+    const l = normalizeLid(p.lid);
+    if (ph && l) lidToPhone.set(l, ph);
+    if (ph && !known.has(ph)) { known.add(ph); seed.push({ phone: ph, lid: l, name_source: "missing", confidence: 0 }); }
+  }
+  if (seed.length) await sb.from("whatsapp_contact_identity").upsert(seed as never, { onConflict: "phone", ignoreDuplicates: true });
 
   const { data: pending } = await sb
     .from("whatsapp_contact_identity")
@@ -80,13 +98,16 @@ export async function autofillContactNames(opts: { limit?: number; refreshAvatar
   const { data: eventRows } = await sb
     .from("whatsapp_events")
     .select("payload, received_at")
-    .eq("event_type", "ReceivedCallback")
     .order("received_at", { ascending: false })
-    .limit(5000);
+    .limit(8000);
   for (const event of eventRows ?? []) {
     const payload = event.payload as Record<string, unknown> | null;
     if (!payload) continue;
-    const phone = digits(payload.participantPhone ?? payload.senderPhone ?? payload.phone);
+    if (payload.fromMe === true) continue;
+    const isGroup = payload.isGroup === true || String(payload.phone ?? "").includes("-group");
+    const evLid = normalizeLid(payload.participantLid ?? payload.senderLid ?? (isGroup ? null : payload.phone));
+    let phone = digits(payload.participantPhone ?? payload.senderPhone ?? (isGroup ? "" : payload.phone));
+    if ((!phone || phone.length > 15) && evLid) phone = lidToPhone.get(evLid) ?? "";
     if (!phone || !targets.has(phone) || found.has(phone)) continue;
     const name = cleanCandidate(payload.senderName) ?? cleanCandidate(payload.notifyName) ??
       cleanCandidate(payload.notify) ?? cleanCandidate(payload.pushName) ?? cleanCandidate(payload.pushname);

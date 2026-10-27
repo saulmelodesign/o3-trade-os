@@ -24,6 +24,7 @@ export const scheduleBroadcast = createServerFn({ method: "POST" })
       mediaType: z.enum(["image", "document"]).optional().nullable(),
       mediaFilename: z.string().optional().nullable(),
       scheduledAt: z.string().optional(), // ISO; default = now
+      recurrence: z.enum(["none", "daily", "weekly"]).optional(),
       kind: z.enum(["text", "image", "document", "link", "poll", "buttons"]).optional(),
       payload: z
         .object({

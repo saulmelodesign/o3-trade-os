@@ -19,6 +19,7 @@ export type BroadcastRow = {
   last_error: string | null;
   kind: string;
   payload: BroadcastPayload | null;
+  recurrence?: string;
   created_at: string;
   updated_at: string;
 };
@@ -30,6 +31,7 @@ export type BroadcastInput = {
   mediaType?: "image" | "document" | null;
   mediaFilename?: string | null;
   scheduledAt?: string;
+  recurrence?: "none" | "daily" | "weekly";
   kind?: "text" | "image" | "document" | "link" | "poll" | "buttons" | "birthday";
   payload?: BroadcastPayload | null;
 };
@@ -107,6 +109,7 @@ export async function scheduleBroadcastImpl(data: BroadcastInput): Promise<Broad
       status: "scheduled",
       kind: data.kind ?? (data.mediaType === "image" ? "image" : data.mediaType === "document" ? "document" : "text"),
       payload: data.payload ?? {},
+      recurrence: data.recurrence ?? "none",
     } as never)
     .select()
     .single();
@@ -277,6 +280,20 @@ export async function runDueBroadcastsImpl(): Promise<{ ran: number; sent: numbe
         sent_count: sent,
         last_error: lastErr,
       } as never).eq("id", b.id);
+
+    // Repetição: cria a próxima ocorrência a partir do horário original.
+    const rec = b.recurrence ?? "none";
+    if (rec === "daily" || rec === "weekly") {
+      const next = new Date(b.scheduled_at);
+      const step = rec === "daily" ? 1 : 7;
+      do next.setUTCDate(next.getUTCDate() + step); while (next.getTime() <= Date.now());
+      await sb.from("whatsapp_broadcasts").insert({
+        target_group_ids: b.target_group_ids, body: b.body, media_url: b.media_url,
+        media_type: b.media_type, media_filename: b.media_filename,
+        scheduled_at: next.toISOString(), total_count: b.target_group_ids.length,
+        status: "scheduled", kind: b.kind, payload: b.payload ?? {}, recurrence: rec,
+      } as never);
+    }
 
     totalSent += sent;
   }
