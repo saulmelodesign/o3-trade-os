@@ -209,6 +209,15 @@ async function syncOneGroup(
   // Grupo de avisos de comunidade: só administradores postam.
   const m2 = meta as unknown as { isGroupAnnouncement?: boolean; communityId?: string };
   const me = await getInstanceIdentity();
+  // O metadata do grupo nem sempre marca o grupo de avisos; a comunidade marca.
+  let isAnnouncement = Boolean(m2.isGroupAnnouncement);
+  if (!isAnnouncement && m2.communityId) {
+    try {
+      const z = await import("./zapi.server");
+      const c = await z.zapiGET<{ subGroups?: { phone?: string; isGroupAnnouncement?: boolean }[] }>(`/communities-metadata/${m2.communityId}`);
+      isAnnouncement = Boolean(c.data?.subGroups?.find((sg) => sg.phone === gid)?.isGroupAnnouncement);
+    } catch { /* mantém */ }
+  }
   const meAdmin = me
     ? (parts as Array<{ phone?: string; lid?: string; isAdmin?: boolean; isSuperAdmin?: boolean }>).some(
         (p) => (p.isAdmin || p.isSuperAdmin) &&
@@ -225,7 +234,7 @@ async function syncOneGroup(
       owner_phone: meta.owner ?? null,
       participants_count: parts.length > 0 ? parts.length : undefined,
       is_admin: meAdmin ?? false,
-      is_announcement: Boolean(m2.isGroupAnnouncement),
+      is_announcement: isAnnouncement,
       community_id: m2.communityId ?? null,
       instance_is_admin: meAdmin,
       last_sync_at: new Date().toISOString(),
