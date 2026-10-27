@@ -264,7 +264,9 @@ export async function runDueBroadcastsImpl(): Promise<{ ran: number; sent: numbe
           const ytId = extractYoutubeId(b.body);
           res = ytId ? await z.sendImage(gid, youtubeThumb(ytId), b.body) : await z.sendText(gid, b.body, 1);
         }
-        if (res.ok) sent++;
+        // Só conta como enviado se a Z-API devolveu o ID da mensagem.
+        const d = (res.data ?? {}) as { messageId?: string; id?: string; zaapId?: string };
+        if (res.ok && (d.messageId || d.id || d.zaapId)) sent++;
         else lastErr = `${gid}: ${res.status} ${res.raw.slice(0, 120)}`;
       } catch (e) {
         lastErr = `${gid}: ${e instanceof Error ? e.message : String(e)}`;
