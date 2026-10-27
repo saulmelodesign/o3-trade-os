@@ -31,6 +31,7 @@ export type BroadcastInput = {
   mediaType?: "image" | "document" | null;
   mediaFilename?: string | null;
   scheduledAt?: string;
+  recurrence?: "none" | "daily" | "weekly";
   kind?: "text" | "image" | "document" | "link" | "poll" | "buttons" | "birthday";
   payload?: BroadcastPayload | null;
 };
