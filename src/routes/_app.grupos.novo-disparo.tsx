@@ -61,7 +61,8 @@ function NewBroadcastPage() {
     () => groups.filter((g) => g.name.toLowerCase().includes(search.toLowerCase())),
     [groups, search],
   );
-  const selected = Object.entries(targets).filter(([, v]) => v).map(([k]) => k);
+  const blockedIds = new Set(groups.filter((g) => g.post_blocked).map((g) => g.group_id));
+  const selected = Object.entries(targets).filter(([k, v]) => v && !blockedIds.has(k)).map(([k]) => k);
   const reach = groups.filter((g) => targets[g.group_id]).reduce((n, g) => n + (g.members ?? 0), 0);
 
   // Horário digitado é sempre de São Paulo (UTC-3).
@@ -201,7 +202,7 @@ function NewBroadcastPage() {
               <div className="flex items-center justify-between">
                 <div className="eyebrow">Grupos</div>
                 <div className="flex gap-3 text-xs">
-                  <button className="text-primary hover:underline" onClick={() => setTargets(Object.fromEntries(filtered.map((g) => [g.group_id, true])))}>Selecionar todos</button>
+                  <button className="text-primary hover:underline" onClick={() => setTargets(Object.fromEntries(filtered.filter((g) => !g.post_blocked).map((g) => [g.group_id, true])))}>Selecionar todos</button>
                   <button className="text-muted-foreground hover:underline" onClick={() => setTargets({})}>Limpar</button>
                 </div>
               </div>
@@ -213,12 +214,14 @@ function NewBroadcastPage() {
                 <div className="space-y-1 pr-2">
                   {q.isLoading && <p className="p-2 text-sm text-muted-foreground">Carregando…</p>}
                   {filtered.map((g) => (
-                    <label key={g.group_id} className="flex cursor-pointer items-center gap-2 rounded-lg p-2 text-sm hover:bg-muted">
+                    <label key={g.group_id} title={g.post_blocked ? "Grupo de avisos: só administradores podem postar. Torne o número conectado administrador." : undefined} className={`flex items-center gap-2 rounded-lg p-2 text-sm ${g.post_blocked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted"}`}>
                       <Checkbox
-                        checked={Boolean(targets[g.group_id])}
+                        disabled={g.post_blocked}
+                        checked={Boolean(targets[g.group_id]) && !g.post_blocked}
                         onCheckedChange={(v) => setTargets((p) => ({ ...p, [g.group_id]: v === true }))}
                       />
                       <span className="truncate">{g.name}</span>
+                      {g.post_blocked && <span className="shrink-0 rounded bg-destructive/10 px-1.5 text-[10px] text-destructive">só admins</span>}
                       <span className="ml-auto text-xs text-muted-foreground">{g.members}</span>
                     </label>
                   ))}
