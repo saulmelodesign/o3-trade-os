@@ -130,6 +130,7 @@ function GroupDetailPage() {
   const dq = useQuery({
     queryKey: ["wa", "group-detail", groupId],
     queryFn: () => detailFn({ data: { groupId } }),
+    staleTime: 30_000,
     refetchInterval: 60_000,
   });
   const mq = useQuery({
@@ -215,21 +216,6 @@ function GroupDetailPage() {
     }
   }
 
-
-  // Ao abrir o grupo, roda a sincronização forte de nomes em segundo plano.
-  const autoSyncedRef = useRef(false);
-  useEffect(() => {
-    if (!d || autoSyncedRef.current || d.members.length === 0) return;
-    autoSyncedRef.current = true;
-    (async () => {
-      try {
-        await syncNamesFn({ data: { groupId } });
-        await qc.invalidateQueries({ queryKey: ["wa", "group-detail", groupId] });
-      } catch {
-        /* silencioso */
-      }
-    })();
-  }, [d, groupId, qc, syncNamesFn]);
 
   async function sendToGroup() {
     if (!draft.trim()) return;

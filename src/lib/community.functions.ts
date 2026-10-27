@@ -233,7 +233,7 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ groupId: z.string().min(1) }).parse(d))
   .handler(async ({ data }): Promise<CommunityGroupDetail> => {
     const sb = await admin();
-    const [{ data: g }, { data: parts }, { data: identities }, { data: profiles }, { data: welcome }] =
+    const [{ data: g }, { data: parts }, { data: identities }, { data: profiles }, { data: welcome }, { data: allGroups }, { data: aliases }] =
       await Promise.all([
         sb
           .from("whatsapp_groups")
@@ -251,7 +251,23 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
           .select("enabled, template")
           .eq("group_id", data.groupId)
           .maybeSingle(),
+        sb.from("whatsapp_groups").select("name"),
+        sb.from("whatsapp_contact_aliases").select("phone, alias"),
       ]);
+    const phonesHere = (parts ?? []).map((p) => String(p.phone).replace(/\D/g, ""));
+    const { data: crossNames } = phonesHere.length
+      ? await sb.from("whatsapp_group_participants").select("phone, name").in("phone", phonesHere).not("name", "is", null)
+      : { data: [] as { phone: string; name: string | null }[] };
+    const legacyByPhone = new Map<string, string[]>();
+    for (const r of [...(crossNames ?? []), ...((aliases ?? []) as { phone: string; alias: string | null }[]).map((a) => ({ phone: a.phone, name: a.alias }))]) {
+      const ph = String(r.phone).replace(/\D/g, "");
+      if (!r.name) continue;
+      const arr = legacyByPhone.get(ph) ?? [];
+      arr.push(r.name);
+      legacyByPhone.set(ph, arr);
+    }
+    const groupNameSet = new Set(((allGroups ?? []) as { name: string | null }[]).map((x) => (x.name ?? "").trim().toLowerCase()).filter(Boolean));
+    const { resolveMemberName } = await import("./member-name");
 
     const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
     const { data: msgs } = await sb
@@ -292,11 +308,15 @@ export const getCommunityGroupDetail = createServerFn({ method: "GET" })
         const phone = String(p.phone).replace(/\D/g, "");
         const prof = profMap.get(phone);
         const identity = identityMap.get(phone);
-        const originalSources = new Set(["vname", "pushname", "sender_name", "notify", "event_history", "contact_metadata", "contact_list"]);
-        const original = identity?.name && originalSources.has(identity.name_source ?? "") ? identity.name.trim() : null;
-        const manual = prof?.display_name?.trim() || null;
-        const name = original || manual || `Participante • ${phone.slice(-4)}`;
-        const source: NameSource = original ? "pushname" : manual ? "profile" : "phone";
+        const r = resolveMemberName({
+          phone,
+          identity: identity ?? null,
+          manual: prof?.display_name ?? null,
+          legacy: legacyByPhone.get(phone) ?? [],
+          groupNames: groupNameSet,
+        });
+        const name = r.name;
+        const source: NameSource = r.strong ? "pushname" : r.source === "missing" ? "phone" : "profile";
         const c = counts.get(phone) ?? 0;
         const bday = prof?.birthday ?? null;
         const md = bday ? bday.slice(5, 10) : null;
