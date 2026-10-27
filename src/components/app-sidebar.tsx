@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   Users,
-  Bell,
   LogOut,
   Settings,
   UsersRound,
@@ -24,12 +23,10 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
 } from "@/components/ui/sidebar";
 
 type Item = {
@@ -78,7 +75,6 @@ export function AppSidebar() {
   const navigate = useNavigate();
   const [role, , { authenticated }] = useRole();
   const visible = items.filter((i) => i.roles.includes(role));
-  const groups = Array.from(new Set(visible.map((i) => i.group)));
 
   const creditsFn = useServerFn(getCreditsSummary);
   const creditsQ = useQuery({
@@ -109,23 +105,15 @@ export function AppSidebar() {
             <span className="text-[10px] text-sidebar-foreground/60">Comunidades</span>
           </div>
         </Link>
-        <div className="mx-1 mt-1 rounded-xl bg-sidebar-foreground/5 px-3 py-2.5 group-data-[collapsible=icon]:hidden">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/50">Workspace</div>
-          <div className="text-sm font-semibold">Marketing Azify</div>
-          <div className="text-xs text-sidebar-foreground/60">Gestão de comunidades</div>
-        </div>
       </SidebarHeader>
 
-      <SidebarContent>
-        {groups.map((g, idx) => (
-          <div key={g}>
-            {idx > 0 && <SidebarSeparator />}
+      <SidebarContent className="overflow-hidden">
+        {[0].map(() => (
+          <div key="menu">
             <SidebarGroup>
-              <SidebarGroupLabel className="text-sidebar-foreground/45">{g}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {visible
-                    .filter((i) => i.group === g)
                     .map((item) => {
                       const active = !item.external && pathname === item.url;
                       return (
@@ -157,19 +145,6 @@ export function AppSidebar() {
           </div>
         ))}
 
-        <SidebarGroup>
-          <SidebarGroupLabel>Notificações</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton>
-                  <Bell className="h-4 w-4" />
-                  <span>Alertas (3)</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
