@@ -101,7 +101,7 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
   }
 }
 
-export type CommunitySupport = SupportInsights & {
+export type CommunitySupport = Omit<SupportInsights, "criticalUsers"> & {
   criticalUsers: (SupportInsights["criticalUsers"][number] & { group_id: string; group_name: string })[];
   criticalGroups: { group_id: string; name: string; mood: string; negative: number; unanswered: number; critical: number; score: number }[];
   groupsAnalyzed: number;
