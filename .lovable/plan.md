@@ -18,13 +18,9 @@ Faixa azul no topo (mesmo visual das outras páginas) e cartões com:
 - Faixa recolhível acima das mensagens mostrando: humor atual do grupo, usuários críticos do momento e perguntas sem resposta.
 - **Sugestão de resposta:** botão que gera uma resposta com IA para a última reclamação/pergunta pendente. Um clique coloca o texto na caixa de mensagem, para você revisar antes de enviar.
 
-## 4. Contador de créditos
-Hoje o contador do menu soma só o que o app gastou com IA. Ele não mostra o saldo da sua conta, porque o app não consegue ler o saldo da conta Lovable automaticamente.
-
-Proposta:
-- Em "Z-API & Créditos", um campo **Saldo atual da conta** (você digita 77,8).
-- O menu passa a mostrar **"77,8 créditos"** e desconta automaticamente o que o app gastar com IA depois disso.
-- Quando o saldo real mudar (recarga, por exemplo), basta atualizar o número.
+## 4. Remover créditos do app
+- Sai o contador de créditos do menu lateral.
+- "Z-API & Créditos" passa a se chamar "Z-API".
 
 ## Detalhes técnicos
 - Nova rota `src/routes/_app.dashboard.tsx`; item no sidebar; redirect inicial continua em `/grupos` (ou passa para `/dashboard`, se preferir).
@@ -32,4 +28,4 @@ Proposta:
 - `getSupportInsights` ganha modo "todos os grupos" e cache em nova tabela `support_insights_cache` (escopo, período, resultado JSON, gerado_em), usado pelo Dashboard, Gestão de Comunidade e faixa do grupo.
 - Grupos críticos derivados do cache por grupo (score = negativos + gravidade + perguntas pendentes).
 - Nova server fn `suggestSupportReply(groupId)` via Lovable AI; registra uso em `credit_usage`.
-- Saldo: chave `credits_balance` + `credits_balance_set_at` em `gcom_app_settings`; `getCreditsSummary` retorna `balance - consumo desde set_at`.
+- Remover o rodapé de créditos do `app-sidebar.tsx` e o uso de `getCreditsSummary`; renomear o item do menu.
