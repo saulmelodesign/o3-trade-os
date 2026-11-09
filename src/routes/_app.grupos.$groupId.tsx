@@ -65,6 +65,9 @@ import { revalidateGroupMembers, listGroups } from "@/lib/whatsapp-groups.functi
 
 import { MessageComposer } from "@/components/message-composer";
 import { GroupMoodStrip } from "@/components/group-mood-strip";
+import { GroupPlaybookPanel } from "@/components/group-playbook-panel";
+import { GROUP_CATEGORIES, getGroupCategory, setGroupCategory, type GroupCategory } from "@/lib/group-playbook.functions";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import {
   Dialog,
@@ -152,6 +155,32 @@ function GroupDetailPage() {
   const autopilotOn = (apq.data ?? []).some((a) => a.chat_id === groupId && a.enabled);
 
   const d = dq.data;
+
+  const getCatFn = useServerFn(getGroupCategory);
+  const setCatFn = useServerFn(setGroupCategory);
+  const catQ = useQuery({ queryKey: ["group-category", groupId], queryFn: () => getCatFn({ data: { groupId } }) });
+  const category = catQ.data?.category ?? null;
+  async function changeCategory(v: string) {
+    const c = v === "none" ? null : (v as GroupCategory);
+    const r = await setCatFn({ data: { groupId, category: c } });
+    if (!r.ok) return toast.error("Erro", { description: r.error });
+    qc.setQueryData(["group-category", groupId], { category: c });
+    qc.invalidateQueries({ queryKey: ["group-categories"] });
+    toast.success("Categoria atualizada");
+  }
+
+  const chatRef = useRef<HTMLDivElement>(null);
+  const stickBottom = useRef(true);
+  const lastCount = useRef(0);
+  useEffect(() => {
+    const el = chatRef.current;
+    const n = mq.data?.length ?? 0;
+    if (!el || n === 0) return;
+    if (lastCount.current === 0 || stickBottom.current) {
+      requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+    }
+    lastCount.current = n;
+  }, [mq.data]);
 
   const [bdayBusy, setBdayBusy] = useState<string | null>(null);
   const [bdayMsg, setBdayMsg] = useState<Record<string, string>>({});
@@ -513,7 +542,20 @@ function GroupDetailPage() {
     <>
       <AppHeader
         title={d?.name ?? "Grupo"}
-        meta={<span className="select-all font-mono">ID: {groupId}</span>}
+        meta={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="select-all font-mono">ID: {groupId}</span>
+            <Select value={category ?? "none"} onValueChange={changeCategory}>
+              <SelectTrigger className="h-7 w-[150px] text-xs"><SelectValue placeholder="Categoria" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sem categoria</SelectItem>
+                {GROUP_CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>{CATEGORY_LABEL[c]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </span>
+        }
         subtitle={d?.description ?? "Painel completo da comunidade"}
       />
       <div className="space-y-4 p-6">
@@ -540,7 +582,18 @@ function GroupDetailPage() {
                 <BarChart3 className="mr-1 h-3 w-3" />
                 Insights
               </TabsTrigger>
+              {category === "suporte" && (
+                <TabsTrigger value="playbook">
+                  <BarChart3 className="mr-1 h-3 w-3" />
+                  Playbook
+                </TabsTrigger>
+              )}
             </TabsList>
+            {category === "suporte" && (
+              <TabsContent value="playbook" className="mt-3">
+                <GroupPlaybookPanel groupId={groupId} />
+              </TabsContent>
+            )}
 
             <TabsContent value="insights" className="mt-3">
               <GroupInsightsPanel groupId={groupId} />
@@ -611,8 +664,15 @@ function GroupDetailPage() {
                       )}
 
                     <GroupMoodStrip groupId={groupId} onUseReply={setComposerText} />
-                    <ScrollArea className="h-[26vh] rounded-md border bg-muted/20 p-3">
-                      <div className="space-y-3">
+                    <div
+                      ref={chatRef}
+                      onScroll={(e) => {
+                        const el = e.currentTarget;
+                        stickBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+                      }}
+                      className="h-[26vh] w-full min-w-0 overflow-y-auto overflow-x-hidden rounded-md border bg-muted/20 p-3"
+                    >
+                      <div className="min-w-0 space-y-3">
                         {(mq.data ?? [])
                           .filter(
                             (m) => m.message_type !== "group-seed" && m.message_type !== "seed",
@@ -626,7 +686,7 @@ function GroupDetailPage() {
                               >
                                 <div
                                   className={cn(
-                                    "max-w-[80%] rounded-lg p-2.5 text-sm shadow-sm",
+                                    "min-w-0 max-w-[80%] overflow-hidden break-words rounded-lg p-2.5 text-sm shadow-sm [overflow-wrap:anywhere]",
                                     out ? "bg-[#25D366] text-white" : "bg-card",
                                   )}
                                 >
@@ -642,7 +702,7 @@ function GroupDetailPage() {
                                       className="mb-1 max-h-48 rounded"
                                     />
                                   )}
-                                  <p className="whitespace-pre-line">
+                                  <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">
                                     {m.body ?? `(${m.message_type ?? "mídia"})`}
                                   </p>
                                   {m.body && extractYoutubeId(m.body) && (
@@ -661,7 +721,7 @@ function GroupDetailPage() {
                             );
                           })}
                       </div>
-                    </ScrollArea>
+                    </div>
                     {postBlocked && (
                       <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
                         Este é o grupo de avisos de uma comunidade: só administradores podem postar. O WhatsApp descarta mensagens enviadas pelo número conectado. Torne o número conectado ao app administrador da comunidade e sincronize os grupos.
@@ -1223,3 +1283,11 @@ function GroupDetailPage() {
     </>
   );
 }
+
+const CATEGORY_LABEL: Record<GroupCategory, string> = {
+  suporte: "Suporte",
+  interno: "Interno",
+  vendas: "Vendas",
+  gestores: "Gestores",
+  externo: "Externo",
+};
