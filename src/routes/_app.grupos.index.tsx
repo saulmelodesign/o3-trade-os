@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { GROUP_CATEGORIES, listGroupCategories } from "@/lib/group-playbook.functions";
 import { AppHeader } from "@/components/app-header";
 import { PageHero } from "@/components/page-hero";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,6 +88,9 @@ function GroupsPage() {
     refetchInterval: 45_000,
   });
 
+  const catsQ = useQuery({ queryKey: ["group-categories"], queryFn: () => listGroupCategories() });
+  const cats = catsQ.data ?? {};
+  const [catFilter, setCatFilter] = useState<string>("all");
   const [syncing, setSyncing] = useState(false);
   const rawGroups = q.data ?? [];
   // Nomes repetidos ganham sufixo para não confundir a leitura dos membros.
@@ -264,8 +268,17 @@ function GroupsPage() {
         )}
 
         {groups.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {["all", ...GROUP_CATEGORIES, "none"].map((c) => (
+              <Button key={c} size="sm" variant={catFilter === c ? "default" : "outline"} className="h-7 text-xs capitalize" onClick={() => setCatFilter(c)}>
+                {c === "all" ? "Todos" : c === "none" ? "Sem categoria" : c}
+              </Button>
+            ))}
+          </div>
+        )}
+        {groups.length > 0 && (
           <section className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {groups.map((g) => (
+            {groups.filter((g) => catFilter === "all" || (catFilter === "none" ? !cats[g.group_id] : cats[g.group_id] === catFilter)).map((g) => (
               <button
                 key={g.group_id}
                 onClick={() => navigate({ to: "/grupos/$groupId", params: { groupId: g.group_id } })}
@@ -291,6 +304,9 @@ function GroupsPage() {
                         <Badge variant="outline" className="h-4 px-1 text-[9px]">
                           {g.health_score}
                         </Badge>
+                        {cats[g.group_id] && (
+                          <Badge variant="secondary" className="h-4 px-1 text-[9px] capitalize">{cats[g.group_id]}</Badge>
+                        )}
                       </div>
                     </div>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

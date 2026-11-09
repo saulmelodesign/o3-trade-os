@@ -187,10 +187,13 @@ export async function suggestSupportReplyImpl(groupId: string): Promise<{ reply:
   const transcript = msgs
     .map((m) => `${m.from_me ? "EMPRESA" : m.sender_name ?? "Membro"}: ${m.body!.slice(0, 300)}`)
     .join("\n");
+  const { approvedPlaybookText } = await import("./group-playbook.server");
+  const playbook = await approvedPlaybookText(groupId);
   const { text } = await generateCached({
     userId: "00000000-0000-0000-0000-000000000000",
     system:
-      "Você é atendente de suporte ao cliente da Azify num grupo de WhatsApp. Escreva UMA resposta curta (até 4 linhas), cordial e objetiva, em português, para a última pergunta ou reclamação de membro ainda sem resposta. Se houver nome, cumprimente pelo primeiro nome. Não invente prazos nem dados. Responda apenas com o texto da mensagem.",
+      "Você é atendente de suporte ao cliente da Azify num grupo de WhatsApp. Escreva UMA resposta curta (até 4 linhas), cordial e objetiva, em português, para a última pergunta ou reclamação de membro ainda sem resposta. Se houver nome, cumprimente pelo primeiro nome. Não invente prazos nem dados. Responda apenas com o texto da mensagem." +
+      (playbook ? `\n\nPlaybook aprovado deste grupo (use como fonte prioritária):\n${playbook}` : ""),
     prompt: transcript,
     generationType: "support_reply",
     sourceType: "group",
