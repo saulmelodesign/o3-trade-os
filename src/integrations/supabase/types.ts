@@ -631,6 +631,60 @@ export type Database = {
           },
         ]
       }
+      group_playbook_items: {
+        Row: {
+          content: string
+          created_at: string
+          group_id: string
+          id: string
+          kind: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          group_id: string
+          id?: string
+          kind: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          kind?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      group_playbook_state: {
+        Row: {
+          group_id: string
+          last_learned_at: string | null
+          last_message_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          group_id: string
+          last_learned_at?: string | null
+          last_message_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          group_id?: string
+          last_learned_at?: string | null
+          last_message_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       podcast_episodes: {
         Row: {
           created_at: string
@@ -1177,6 +1231,7 @@ export type Database = {
       }
       whatsapp_groups: {
         Row: {
+          category: string | null
           community_id: string | null
           created_at: string
           description: string | null
@@ -1192,6 +1247,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          category?: string | null
           community_id?: string | null
           created_at?: string
           description?: string | null
@@ -1207,6 +1263,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          category?: string | null
           community_id?: string | null
           created_at?: string
           description?: string | null
