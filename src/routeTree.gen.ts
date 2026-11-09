@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
 import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
 import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
 import { Route as AppMembrosRouteImport } from './routes/_app.membros'
@@ -40,6 +41,11 @@ const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppGcomAdminRoute = AppGcomAdminRouteImport.update({
   id: '/gcom-admin',
@@ -120,6 +126,7 @@ const ApiPublicHooksSyncProfilePhotosRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/dashboard': typeof AppDashboardRoute
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/membros': typeof AppMembrosRoute
@@ -138,6 +145,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/dashboard': typeof AppDashboardRoute
   '/gcom-admin': typeof AppGcomAdminRoute
   '/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/membros': typeof AppMembrosRoute
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_app/dashboard': typeof AppDashboardRoute
   '/_app/gcom-admin': typeof AppGcomAdminRoute
   '/_app/gcom-playbooks': typeof AppGcomPlaybooksRoute
   '/_app/membros': typeof AppMembrosRoute
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/dashboard'
     | '/gcom-admin'
     | '/gcom-playbooks'
     | '/membros'
@@ -196,6 +206,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/dashboard'
     | '/gcom-admin'
     | '/gcom-playbooks'
     | '/membros'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/auth'
+    | '/_app/dashboard'
     | '/_app/gcom-admin'
     | '/_app/gcom-playbooks'
     | '/_app/membros'
@@ -265,6 +277,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/gcom-admin': {
       id: '/_app/gcom-admin'
@@ -368,6 +387,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppDashboardRoute: typeof AppDashboardRoute
   AppGcomAdminRoute: typeof AppGcomAdminRoute
   AppGcomPlaybooksRoute: typeof AppGcomPlaybooksRoute
   AppMembrosRoute: typeof AppMembrosRoute
@@ -379,6 +399,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppDashboardRoute: AppDashboardRoute,
   AppGcomAdminRoute: AppGcomAdminRoute,
   AppGcomPlaybooksRoute: AppGcomPlaybooksRoute,
   AppMembrosRoute: AppMembrosRoute,
