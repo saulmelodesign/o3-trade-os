@@ -73,7 +73,7 @@ export function HeatGrid({ heat }: { heat: { day: number; hour: number; count: n
               key={b}
               title={`${DAY_LABELS[day]} ${String(b * 3).padStart(2, "0")}h — ${count} msg`}
               className="h-5 rounded-sm border border-border/40"
-              style={{ backgroundColor: `hsl(var(--primary) / ${count === 0 ? 0.04 : 0.12 + (count / max) * 0.78})` }}
+              style={{ backgroundColor: `color-mix(in oklch, var(--primary) ${count === 0 ? 4 : Math.round(12 + (count / max) * 78)}%, transparent)` }}
             />
           ))}
         </div>
