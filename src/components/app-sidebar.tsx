@@ -1,6 +1,4 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   Users,
@@ -9,7 +7,7 @@ import {
   UsersRound,
   BookOpen,
   Contact,
-  Coins,
+  LayoutDashboard,
   Send,
 } from "lucide-react";
 
@@ -73,7 +71,7 @@ const items: Item[] = [
 export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const [role, , { authenticated }] = useRole();
+  const [role] = useRole();
   const visible = items.filter((i) => i.roles.includes(role));
 
   async function handleSignOut(e: React.MouseEvent) {
