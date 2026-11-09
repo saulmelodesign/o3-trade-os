@@ -175,12 +175,15 @@ function GroupDetailPage() {
   useEffect(() => {
     const el = chatRef.current;
     const n = mq.data?.length ?? 0;
-    if (!el || n === 0) return;
+    if (!el || n === 0) {
+      lastCount.current = 0;
+      return;
+    }
     if (lastCount.current === 0 || stickBottom.current) {
       requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
     }
     lastCount.current = n;
-  }, [mq.data]);
+  }, [mq.data, d]);
 
   const [bdayBusy, setBdayBusy] = useState<string | null>(null);
   const [bdayMsg, setBdayMsg] = useState<Record<string, string>>({});
@@ -601,7 +604,7 @@ function GroupDetailPage() {
 
 
             <TabsContent value="historico" className="mt-3">
-              <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 {/* Conversa */}
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
@@ -948,7 +951,7 @@ function GroupDetailPage() {
             </TabsContent>
 
             <TabsContent value="membros" className="mt-3">
-              <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
                     <CardTitle className="text-base">Membros ({d.members.length})</CardTitle>
