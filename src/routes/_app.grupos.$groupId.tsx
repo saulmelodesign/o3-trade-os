@@ -64,6 +64,7 @@ import { listAutopilot, setAutopilot } from "@/lib/sdr-actions.functions";
 import { revalidateGroupMembers, listGroups } from "@/lib/whatsapp-groups.functions";
 
 import { MessageComposer } from "@/components/message-composer";
+import { GroupMoodStrip } from "@/components/group-mood-strip";
 
 import {
   Dialog,
@@ -197,6 +198,7 @@ function GroupDetailPage() {
 
   // Composer + autopilot
   const [draft, setDraft] = useState("");
+  const [composerText, setComposerText] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
   const [namesBusy, setNamesBusy] = useState(false);
   const [revalBusy, setRevalBusy] = useState(false);
@@ -608,6 +610,7 @@ function GroupDetailPage() {
                         </div>
                       )}
 
+                    <GroupMoodStrip groupId={groupId} onUseReply={setComposerText} />
                     <ScrollArea className="h-[26vh] rounded-md border bg-muted/20 p-3">
                       <div className="space-y-3">
                         {(mq.data ?? [])
@@ -665,6 +668,8 @@ function GroupDetailPage() {
                       </div>
                     )}
                     <MessageComposer
+                      value={composerText}
+                      onValueChange={setComposerText}
                       placeholder="Escrever para o grupo…"
                       busy={sendBusy}
                       compact
