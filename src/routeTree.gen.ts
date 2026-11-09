@@ -23,6 +23,7 @@ import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$grou
 import { Route as AppGruposNovoDisparoRouteImport } from './routes/_app.grupos.novo-disparo'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
+import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
 import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
@@ -98,6 +99,12 @@ const ApiPublicHooksBackfillButtonsRoute =
     path: '/api/public/hooks/backfill-buttons',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLearnPlaybooksRoute =
+  ApiPublicHooksLearnPlaybooksRouteImport.update({
+    id: '/api/public/hooks/learn-playbooks',
+    path: '/api/public/hooks/learn-playbooks',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksReconcileGroupsRoute =
   ApiPublicHooksReconcileGroupsRouteImport.update({
     id: '/api/public/hooks/reconcile-groups',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
+  '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
@@ -156,6 +164,7 @@ export interface FileRoutesByTo {
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/grupos': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
+  '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
@@ -177,6 +186,7 @@ export interface FileRoutesById {
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_app/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
+  '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/api/public/zapi-webhook'
     | '/grupos/'
     | '/api/public/hooks/backfill-buttons'
+    | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | '/api/public/zapi-webhook'
     | '/grupos'
     | '/api/public/hooks/backfill-buttons'
+    | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
@@ -237,6 +249,7 @@ export interface FileRouteTypes {
     | '/api/public/zapi-webhook'
     | '/_app/grupos/'
     | '/api/public/hooks/backfill-buttons'
+    | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
@@ -249,6 +262,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
+  ApiPublicHooksLearnPlaybooksRoute: typeof ApiPublicHooksLearnPlaybooksRoute
   ApiPublicHooksReconcileGroupsRoute: typeof ApiPublicHooksReconcileGroupsRoute
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
   ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
@@ -355,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBackfillButtonsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/learn-playbooks': {
+      id: '/api/public/hooks/learn-playbooks'
+      path: '/api/public/hooks/learn-playbooks'
+      fullPath: '/api/public/hooks/learn-playbooks'
+      preLoaderRoute: typeof ApiPublicHooksLearnPlaybooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/reconcile-groups': {
       id: '/api/public/hooks/reconcile-groups'
       path: '/api/public/hooks/reconcile-groups'
@@ -418,6 +439,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,
+  ApiPublicHooksLearnPlaybooksRoute: ApiPublicHooksLearnPlaybooksRoute,
   ApiPublicHooksReconcileGroupsRoute: ApiPublicHooksReconcileGroupsRoute,
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
   ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
