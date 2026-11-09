@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ const PERIODS = [
   { value: "90", label: "90d" },
 ];
 
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
+export function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
   return (
     <div className="rounded-md border p-3">
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -31,7 +31,7 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
   );
 }
 
-function PeriodTabs({ days, onChange }: { days: number; onChange: (d: number) => void }) {
+export function PeriodTabs({ days, onChange }: { days: number; onChange: (d: number) => void }) {
   return (
     <Tabs value={String(days)} onValueChange={(v) => onChange(Number(v))}>
       <TabsList className="h-8">
@@ -46,7 +46,7 @@ function PeriodTabs({ days, onChange }: { days: number; onChange: (d: number) =>
 }
 
 // Mapa hora x dia da semana (agrupado em blocos de 3h para caber na tela).
-function HeatGrid({ heat }: { heat: { day: number; hour: number; count: number }[] }) {
+export function HeatGrid({ heat }: { heat: { day: number; hour: number; count: number }[] }) {
   const blocks = useMemo(() => {
     const grid: number[][] = Array.from({ length: 7 }, () => new Array(8).fill(0) as number[]);
     for (const c of heat) {
@@ -73,7 +73,7 @@ function HeatGrid({ heat }: { heat: { day: number; hour: number; count: number }
               key={b}
               title={`${DAY_LABELS[day]} ${String(b * 3).padStart(2, "0")}h — ${count} msg`}
               className="h-5 rounded-sm border border-border/40"
-              style={{ backgroundColor: `hsl(var(--primary) / ${count === 0 ? 0.04 : 0.12 + (count / max) * 0.78})` }}
+              style={{ backgroundColor: `color-mix(in oklch, var(--primary) ${count === 0 ? 4 : Math.round(12 + (count / max) * 78)}%, transparent)` }}
             />
           ))}
         </div>
@@ -82,7 +82,7 @@ function HeatGrid({ heat }: { heat: { day: number; hour: number; count: number }
   );
 }
 
-function Bars({ items }: { items: { label: string; count: number }[] }) {
+export function Bars({ items }: { items: { label: string; count: number }[] }) {
   const max = Math.max(1, ...items.map((i) => i.count));
   return (
     <div className="space-y-1.5">
@@ -158,14 +158,14 @@ export function CommunityInsightsPanel() {
   );
 }
 
-const SEV_CLASS: Record<string, string> = {
+export const SEV_CLASS: Record<string, string> = {
   alta: "text-destructive",
   media: "text-amber-600",
   baixa: "text-muted-foreground",
 };
-const SEV_BAR: Record<string, string> = { alta: "bg-destructive", media: "bg-amber-500", baixa: "bg-primary" };
+export const SEV_BAR: Record<string, string> = { alta: "bg-destructive", media: "bg-amber-500", baixa: "bg-primary" };
 
-function SupportMoodPanel({ groupId }: { groupId: string }) {
+export function SupportMoodPanel({ groupId }: { groupId: string }) {
   const [days, setDays] = useState(7);
   const fetchSupport = useServerFn(getSupportInsights);
   const q = useQuery({
@@ -173,6 +173,17 @@ function SupportMoodPanel({ groupId }: { groupId: string }) {
     queryFn: () => fetchSupport({ data: { groupId, days } }),
     staleTime: 10 * 60_000,
   });
+  const qc = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      const r = await fetchSupport({ data: { groupId, days, force: true } });
+      qc.setQueryData(["support-insights", groupId, days], r);
+    } finally {
+      setRefreshing(false);
+    }
+  }
   const s = q.data;
 
   return (
@@ -183,8 +194,8 @@ function SupportMoodPanel({ groupId }: { groupId: string }) {
         </CardTitle>
         <div className="flex items-center gap-2">
           <PeriodTabs days={days} onChange={setDays} />
-          <Button size="sm" variant="outline" className="h-8" onClick={() => q.refetch()} disabled={q.isFetching}>
-            <RefreshCw className={cn("h-3.5 w-3.5", q.isFetching && "animate-spin")} />
+          <Button size="sm" variant="outline" className="h-8" onClick={refresh} disabled={refreshing || q.isFetching} title="Atualizar análise">
+            <RefreshCw className={cn("h-3.5 w-3.5", (refreshing || q.isFetching) && "animate-spin")} />
           </Button>
         </div>
       </CardHeader>

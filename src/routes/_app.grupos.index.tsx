@@ -26,6 +26,7 @@ import {
 import { suggestFromIdea, suggestGroupContent } from "@/lib/group-ai.functions";
 import { MessageComposer, type ComposerPayload } from "@/components/message-composer";
 import { CommunityInsightsPanel } from "@/components/insights-panels";
+import { CriticalPanels } from "@/components/community-support";
 
 import {
   Users, MessageSquare, Download, Loader2, UsersRound, Send,
@@ -299,6 +300,8 @@ function GroupsPage() {
             ))}
           </section>
         )}
+
+        {groups.length > 0 && <CriticalPanels />}
 
         {/* Insights + Agenda de Posts */}
         <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">

@@ -9,20 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Save, RefreshCw, Activity, Coins } from "lucide-react";
+import { Save, RefreshCw, Activity } from "lucide-react";
 import { toast } from "sonner";
 import {
   getZapiSettings,
   saveZapiSettings,
   probeZapiStatus,
-  listRecentCreditUsage,
 } from "@/lib/zapi-admin.functions";
 
 export const Route = createFileRoute("/_app/gcom-admin")({
   head: () => ({
     meta: [
-      { title: "Admin — Z-API & Créditos" },
-      { name: "description", content: "Configuração da Z-API e consumo de créditos de IA." },
+      { title: "Admin — Z-API" },
+      { name: "description", content: "Configuração da conexão Z-API." },
     ],
   }),
   component: AdminPage,
@@ -33,10 +32,8 @@ function AdminPage() {
   const getFn = useServerFn(getZapiSettings);
   const saveFn = useServerFn(saveZapiSettings);
   const probeFn = useServerFn(probeZapiStatus);
-  const usageFn = useServerFn(listRecentCreditUsage);
 
   const settingsQ = useQuery({ queryKey: ["zapi-settings"], queryFn: () => getFn() });
-  const usageQ = useQuery({ queryKey: ["credit-usage"], queryFn: () => usageFn() });
 
   const [instanceId, setInstanceId] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -69,16 +66,14 @@ function AdminPage() {
   });
 
   const s = settingsQ.data;
-  const usage = usageQ.data;
 
   return (
     <>
-      <AppHeader title="Admin" subtitle="Z-API e consumo de créditos de IA" />
+      <AppHeader title="Admin" subtitle="Conexão com o WhatsApp (Z-API)" />
       <main className="flex-1 space-y-6 p-4 md:p-6">
         <Tabs defaultValue="zapi">
           <TabsList>
             <TabsTrigger value="zapi"><Activity className="mr-2 h-4 w-4" /> Z-API</TabsTrigger>
-            <TabsTrigger value="creditos"><Coins className="mr-2 h-4 w-4" /> Créditos</TabsTrigger>
           </TabsList>
 
           <TabsContent value="zapi" className="mt-6 space-y-4">
@@ -136,49 +131,6 @@ function AdminPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="creditos" className="mt-6 space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Consumo recente</CardTitle>
-                <CardDescription>
-                  Total (últimos 100 registros): <strong>{usage?.total ?? 0}</strong> créditos
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="max-h-[520px] overflow-auto rounded border border-border/60">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
-                      <tr>
-                        <th className="p-2 text-left">Data</th>
-                        <th className="p-2 text-left">Ação</th>
-                        <th className="p-2 text-left">Ref</th>
-                        <th className="p-2 text-right">Créditos</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(usage?.items ?? []).map((r: any) => (
-                        <tr key={r.id} className="border-t border-border/40">
-                          <td className="p-2 text-xs">{new Date(r.created_at).toLocaleString("pt-BR")}</td>
-                          <td className="p-2 font-mono text-xs">{r.action_type}</td>
-                          <td className="p-2 text-xs text-muted-foreground">
-                            {r.reference_type ? `${r.reference_type}:${r.reference_id ?? "-"}` : "-"}
-                          </td>
-                          <td className="p-2 text-right">{r.credits_used}</td>
-                        </tr>
-                      ))}
-                      {(usage?.items?.length ?? 0) === 0 && (
-                        <tr>
-                          <td colSpan={4} className="p-6 text-center text-sm text-muted-foreground">
-                            Nenhum consumo registrado ainda.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
         </Tabs>
       </main>
     </>
