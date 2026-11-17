@@ -14,6 +14,116 @@ export type Database = {
   }
   public: {
     Tables: {
+      abm_accounts: {
+        Row: {
+          cluster: string | null
+          company_id: string | null
+          created_at: string
+          id: string
+          phase: string | null
+          primary_contact_id: string | null
+          tenant_id: string
+          wave: number | null
+        }
+        Insert: {
+          cluster?: string | null
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          phase?: string | null
+          primary_contact_id?: string | null
+          tenant_id: string
+          wave?: number | null
+        }
+        Update: {
+          cluster?: string | null
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          phase?: string | null
+          primary_contact_id?: string | null
+          tenant_id?: string
+          wave?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "abm_accounts_tenant_id_company_id_fkey"
+            columns: ["tenant_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "abm_accounts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "abm_accounts_tenant_id_primary_contact_id_fkey"
+            columns: ["tenant_id", "primary_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      activities: {
+        Row: {
+          actor_id: string | null
+          contact_id: string | null
+          deal_id: string | null
+          description: string
+          id: string
+          kind: string
+          occurred_at: string
+          tenant_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          contact_id?: string | null
+          deal_id?: string | null
+          description: string
+          id?: string
+          kind: string
+          occurred_at?: string
+          tenant_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          contact_id?: string | null
+          deal_id?: string | null
+          description?: string
+          id?: string
+          kind?: string
+          occurred_at?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activities_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "activities_tenant_id_deal_id_fkey"
+            columns: ["tenant_id", "deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "activities_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_generations: {
         Row: {
           created_at: string
@@ -433,6 +543,234 @@ export type Database = {
         }
         Relationships: []
       }
+      companies: {
+        Row: {
+          annual_revenue: number | null
+          created_at: string
+          currency: string
+          description: string | null
+          domain: string | null
+          employees: number | null
+          id: string
+          name: string
+          segment: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          annual_revenue?: number | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          domain?: string | null
+          employees?: number | null
+          id?: string
+          name: string
+          segment?: string | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          annual_revenue?: number | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          domain?: string | null
+          employees?: number | null
+          id?: string
+          name?: string
+          segment?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "companies_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contact_delivery_addresses: {
+        Row: {
+          city: string | null
+          complement: string | null
+          confirmation_status: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          contact_id: string
+          country: string | null
+          created_at: string
+          district: string | null
+          id: string
+          instructions: string | null
+          number: string | null
+          postal_code: string | null
+          recipient: string | null
+          state: string | null
+          street: string | null
+          tenant_id: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          city?: string | null
+          complement?: string | null
+          confirmation_status?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          contact_id: string
+          country?: string | null
+          created_at?: string
+          district?: string | null
+          id?: string
+          instructions?: string | null
+          number?: string | null
+          postal_code?: string | null
+          recipient?: string | null
+          state?: string | null
+          street?: string | null
+          tenant_id: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          city?: string | null
+          complement?: string | null
+          confirmation_status?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          contact_id?: string
+          country?: string | null
+          created_at?: string
+          district?: string | null
+          id?: string
+          instructions?: string | null
+          number?: string | null
+          postal_code?: string | null
+          recipient?: string | null
+          state?: string | null
+          street?: string | null
+          tenant_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_delivery_addresses_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      contact_identities: {
+        Row: {
+          channel: string
+          contact_id: string
+          created_at: string
+          id: string
+          normalized_value: string
+          provider: string | null
+          tenant_id: string
+          verification_state: string
+        }
+        Insert: {
+          channel: string
+          contact_id: string
+          created_at?: string
+          id?: string
+          normalized_value: string
+          provider?: string | null
+          tenant_id: string
+          verification_state?: string
+        }
+        Update: {
+          channel?: string
+          contact_id?: string
+          created_at?: string
+          id?: string
+          normalized_value?: string
+          provider?: string | null
+          tenant_id?: string
+          verification_state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_identities_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      contacts: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          id: string
+          lifecycle: string
+          name: string
+          owner_id: string | null
+          role: string | null
+          score: number
+          source_first: string | null
+          source_last: string | null
+          status: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          lifecycle?: string
+          name: string
+          owner_id?: string | null
+          role?: string | null
+          score?: number
+          source_first?: string | null
+          source_last?: string | null
+          status?: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          lifecycle?: string
+          name?: string
+          owner_id?: string | null
+          role?: string | null
+          score?: number
+          source_first?: string | null
+          source_last?: string | null
+          status?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_tenant_id_company_id_fkey"
+            columns: ["tenant_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "contacts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       credit_usage: {
         Row: {
           action_type: string
@@ -468,6 +806,144 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      deal_contacts: {
+        Row: {
+          buying_role: string | null
+          contact_id: string
+          deal_id: string
+          is_primary: boolean
+          tenant_id: string
+        }
+        Insert: {
+          buying_role?: string | null
+          contact_id: string
+          deal_id: string
+          is_primary?: boolean
+          tenant_id: string
+        }
+        Update: {
+          buying_role?: string | null
+          contact_id?: string
+          deal_id?: string
+          is_primary?: boolean
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_contacts_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "deal_contacts_tenant_id_deal_id_fkey"
+            columns: ["tenant_id", "deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      deals: {
+        Row: {
+          amount: number
+          company_id: string | null
+          created_at: string
+          currency: string
+          expected_close_at: string | null
+          id: string
+          next_step: string | null
+          next_step_due_at: string | null
+          owner_id: string | null
+          owner_name: string | null
+          pipeline_id: string
+          primary_contact_id: string | null
+          stage_id: string
+          summary: string | null
+          tenant_id: string
+          title: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          amount?: number
+          company_id?: string | null
+          created_at?: string
+          currency?: string
+          expected_close_at?: string | null
+          id?: string
+          next_step?: string | null
+          next_step_due_at?: string | null
+          owner_id?: string | null
+          owner_name?: string | null
+          pipeline_id: string
+          primary_contact_id?: string | null
+          stage_id: string
+          summary?: string | null
+          tenant_id: string
+          title: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          amount?: number
+          company_id?: string | null
+          created_at?: string
+          currency?: string
+          expected_close_at?: string | null
+          id?: string
+          next_step?: string | null
+          next_step_due_at?: string | null
+          owner_id?: string | null
+          owner_name?: string | null
+          pipeline_id?: string
+          primary_contact_id?: string | null
+          stage_id?: string
+          summary?: string | null
+          tenant_id?: string
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deals_tenant_id_company_id_fkey"
+            columns: ["tenant_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "deals_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_tenant_id_pipeline_id_fkey"
+            columns: ["tenant_id", "pipeline_id"]
+            isOneToOne: false
+            referencedRelation: "pipelines"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "deals_tenant_id_primary_contact_id_fkey"
+            columns: ["tenant_id", "primary_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "deals_tenant_id_stage_id_fkey"
+            columns: ["tenant_id", "stage_id"]
+            isOneToOne: false
+            referencedRelation: "stages"
+            referencedColumns: ["tenant_id", "id"]
           },
         ]
       }
@@ -684,6 +1160,189 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      meetings: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          duration_min: number
+          id: string
+          owner_name: string | null
+          starts_at: string
+          status: string
+          tenant_id: string
+          title: string
+        }
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          duration_min?: number
+          id?: string
+          owner_name?: string | null
+          starts_at: string
+          status?: string
+          tenant_id: string
+          title: string
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          duration_min?: number
+          id?: string
+          owner_name?: string | null
+          starts_at?: string
+          status?: string
+          tenant_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meetings_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "meetings_tenant_id_deal_id_fkey"
+            columns: ["tenant_id", "deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "meetings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      memberships: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["tenant_role"]
+          status: string
+          tenant_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["tenant_role"]
+          status?: string
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["tenant_role"]
+          status?: string
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notes: {
+        Row: {
+          author_id: string | null
+          body: string
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          id: string
+          tenant_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          tenant_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notes_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "notes_tenant_id_deal_id_fkey"
+            columns: ["tenant_id", "deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "notes_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pipelines: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pipelines_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       podcast_episodes: {
         Row: {
@@ -906,6 +1565,53 @@ export type Database = {
         }
         Relationships: []
       }
+      stages: {
+        Row: {
+          created_at: string
+          id: string
+          is_closed: boolean
+          is_lost: boolean
+          is_won: boolean
+          name: string
+          pipeline_id: string
+          position: number
+          slug: string
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_closed?: boolean
+          is_lost?: boolean
+          is_won?: boolean
+          name: string
+          pipeline_id: string
+          position: number
+          slug: string
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_closed?: boolean
+          is_lost?: boolean
+          is_won?: boolean
+          name?: string
+          pipeline_id?: string
+          position?: number
+          slug?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stages_tenant_id_pipeline_id_fkey"
+            columns: ["tenant_id", "pipeline_id"]
+            isOneToOne: false
+            referencedRelation: "pipelines"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
       strategic_reports: {
         Row: {
           analysis_md: string | null
@@ -945,6 +1651,97 @@ export type Database = {
           score?: number | null
           suggestions?: Json
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      tasks: {
+        Row: {
+          assignee_id: string | null
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          done: boolean
+          due_at: string | null
+          id: string
+          tenant_id: string
+          title: string
+        }
+        Insert: {
+          assignee_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          done?: boolean
+          due_at?: string | null
+          id?: string
+          tenant_id: string
+          title: string
+        }
+        Update: {
+          assignee_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          done?: boolean
+          due_at?: string | null
+          id?: string
+          tenant_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "tasks_tenant_id_deal_id_fkey"
+            columns: ["tenant_id", "deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "tasks_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenants: {
+        Row: {
+          created_at: string
+          currency: string
+          id: string
+          is_demo: boolean
+          name: string
+          slug: string
+          timezone: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          id?: string
+          is_demo?: boolean
+          name: string
+          slug: string
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          id?: string
+          is_demo?: boolean
+          name?: string
+          slug?: string
+          timezone?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1439,8 +2236,17 @@ export type Database = {
         }
         Returns: boolean
       }
+      has_tenant_role: {
+        Args: {
+          _roles: Database["public"]["Enums"]["tenant_role"][]
+          _tenant: string
+        }
+        Returns: boolean
+      }
+      is_tenant_member: { Args: { _tenant: string }; Returns: boolean }
     }
     Enums: {
+      tenant_role: "admin" | "gestor" | "vendedor" | "atendente"
       user_role:
         | "sdr"
         | "vendedor"
@@ -1577,6 +2383,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      tenant_role: ["admin", "gestor", "vendedor", "atendente"],
       user_role: [
         "sdr",
         "vendedor",
