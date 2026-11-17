@@ -9,7 +9,7 @@ type ListArgs = { table: string; select?: string; eq?: Record<string, string | b
 export function useRows(args: ListArgs, enabled = true) {
   const tenant = useActiveTenant();
   const fn = useServerFn(listRows);
-  return useQuery({ queryKey: ["rows", tenant.id, args], enabled, queryFn: () => fn({ data: { tenantId: tenant.id, ...(args as object) } }) });
+  return useQuery({ queryKey: ["rows", tenant.id, args], enabled, queryFn: () => fn({ data: { tenantId: tenant.id, ...args } as never }) });
 }
 
 export function useSave() {

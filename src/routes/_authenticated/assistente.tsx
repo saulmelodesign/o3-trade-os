@@ -125,7 +125,7 @@ function Playbook() {
           {!list.length ? <p className="text-sm text-muted-foreground">Nada aqui.</p> : <ul className="divide-y">{list.map((s) => (
             <li key={s.id} className="space-y-1 py-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{s.title} <span className="text-xs text-muted-foreground">v{s.version} · {s.scope} · {s.theme}</span></span><Pill>{s.status}</Pill></div>
-              {edit?.id === s.id ? <Textarea rows={3} value={edit.guidance} onChange={(e) => setEdit({ id: s.id, guidance: e.target.value })} /> : <p>{s.guidance}</p>}
+              {edit?.id === s.id ? <Textarea rows={3} value={edit!.guidance} onChange={(e) => setEdit({ id: s.id, guidance: e.target.value })} /> : <p>{s.guidance}</p>}
               <p className="text-xs text-muted-foreground">Motivo: {s.reason ?? "—"} · Evidências: {(s.evidence as string[]).length} mensagem(ns) · Gatilhos: {s.triggers ?? "—"}</p>
               <div className="flex flex-wrap gap-2">
                 {s.status === "pendente" && <Button size="sm" onClick={() => act(review({ data: { tenantId: tenant.id, id: s.id, action: "aprovar" } }), "Aprovada e publicada")}>Aprovar</Button>}
