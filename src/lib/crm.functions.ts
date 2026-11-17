@@ -244,15 +244,103 @@ export const createLead = createServerFn({ method: "POST" })
 
 export const updateLead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 200), role: str(i.role, 200), companyName: str(i.companyName, 200) }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 200), role: str(i.role, 200), companyName: str(i.companyName, 200), email: str(i.email, 200), phone: str(i.phone, 40) }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await assertMember(sb, data.tenantId);
     if (!data.name) throw new Error("Informe o nome");
+    const email = data.email ? normalizeEmail(data.email) : null;
+    if (data.email && !email) throw new Error("E-mail inválido");
+    const phone = data.phone ? normalizePhone(data.phone) : null;
+    if (data.phone && !phone) throw new Error("Telefone inválido");
     const companyId = await findOrCreateCompany(sb, data.tenantId, data.companyName);
     const { error } = await sb.from("contacts").update({ name: data.name, role: data.role || null, company_id: companyId, updated_at: new Date().toISOString() }).eq("tenant_id", data.tenantId).eq("id", data.id);
     if (error) throw new Error(error.message);
+    for (const [channel, value] of [["email", email], ["phone", phone]] as const) {
+      if (!value) continue;
+      const { data: other } = await sb.from("contact_identities").select("contact_id").eq("tenant_id", data.tenantId).eq("channel", channel).eq("normalized_value", value).maybeSingle();
+      if (other && other.contact_id !== data.id) throw new Error(`Este ${channel === "email" ? "e-mail" : "telefone"} já pertence a outro lead. Use "Unificar lead".`);
+      if (!other) { const { error: e2 } = await sb.from("contact_identities").insert({ tenant_id: data.tenantId, contact_id: data.id, channel, normalized_value: value }); if (e2) throw new Error(e2.message); }
+    }
     return { ok: true };
+  });
+
+/** Leads parecidos (mesmo nome, telefone com/sem 9 ou e-mail) + busca livre, para unificar. */
+export const findMergeCandidates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), q: str(i.q, 100) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    const { data: me } = await sb.from("contacts").select("name,identities:contact_identities(channel,normalized_value)").eq("tenant_id", data.tenantId).eq("id", data.id).maybeSingle();
+    if (!me) throw new Error("Lead não encontrado");
+    const vals = new Set<string>();
+    for (const i of me.identities ?? []) {
+      vals.add(i.normalized_value);
+      const p = i.normalized_value;
+      if (/^55\d{2}9\d{8}$/.test(p)) vals.add(p.slice(0, 4) + p.slice(5));
+      if (/^55\d{2}[6-9]\d{7}$/.test(p)) vals.add(p.slice(0, 4) + "9" + p.slice(4));
+    }
+    const ids = new Set<string>();
+    if (vals.size) { const { data: m } = await sb.from("contact_identities").select("contact_id").eq("tenant_id", data.tenantId).in("normalized_value", [...vals]); m?.forEach((r) => ids.add(r.contact_id)); }
+    const first = (me.name ?? "").split(/\s+/)[0]?.replace(/[%_]/g, "");
+    const term = (data.q || first || "").replace(/[%_,()]/g, "");
+    let q = sb.from("contacts").select("id,name,source_first,created_at,identities:contact_identities(channel,normalized_value)").eq("tenant_id", data.tenantId).neq("id", data.id).limit(20);
+    if (data.q) {
+      const { data: idn } = await sb.from("contact_identities").select("contact_id").eq("tenant_id", data.tenantId).ilike("normalized_value", `%${term.replace(/\D/g, "") || term}%`).limit(20);
+      const extra = (idn ?? []).map((r) => r.contact_id);
+      q = extra.length ? q.or(`name.ilike.%${term}%,id.in.(${extra.join(",")})`) : q.ilike("name", `%${term}%`);
+    } else if (ids.size || term) {
+      const idList = [...ids].filter((x) => x !== data.id);
+      q = idList.length ? q.or(`name.ilike.${term}%,id.in.(${idList.join(",")})`) : q.ilike("name", `${term}%`);
+    }
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((r) => ({ ...r, strong: ids.has(r.id) }));
+  });
+
+const MERGE_TABLES = ["abm_shipments", "abm_stakeholders", "activities", "appointments", "campaign_recipients", "conversations", "enrollments", "event_registrations", "form_submissions", "meetings", "notes", "qualification_results", "tasks", "tickets"] as const;
+
+/** Unifica dois leads: tudo do lead removido passa para o mantido (conversas, conversões, oportunidades, notas...). */
+export const mergeLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), keepId: str(i.keepId, 64), dropId: str(i.dropId, 64) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    if (data.keepId === data.dropId) throw new Error("Escolha outro lead");
+    const { data: both } = await sb.from("contacts").select("*").eq("tenant_id", data.tenantId).in("id", [data.keepId, data.dropId]);
+    const keep = both?.find((c) => c.id === data.keepId), drop = both?.find((c) => c.id === data.dropId);
+    if (!keep || !drop) throw new Error("Lead não encontrado nesta empresa");
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const t = data.tenantId;
+    for (const table of MERGE_TABLES) await db.from(table).update({ contact_id: keep.id } as never).eq("tenant_id", t).eq("contact_id", drop.id);
+    await db.from("deals").update({ primary_contact_id: keep.id }).eq("tenant_id", t).eq("primary_contact_id", drop.id);
+    await db.from("abm_accounts").update({ primary_contact_id: keep.id }).eq("tenant_id", t).eq("primary_contact_id", drop.id);
+    // vínculos de oportunidade: move os que não duplicam
+    const { data: keepLinks } = await db.from("deal_contacts").select("deal_id").eq("contact_id", keep.id);
+    const have = new Set((keepLinks ?? []).map((l) => l.deal_id));
+    const { data: dropLinks } = await db.from("deal_contacts").select("deal_id").eq("contact_id", drop.id);
+    for (const l of dropLinks ?? []) {
+      if (have.has(l.deal_id)) await db.from("deal_contacts").delete().eq("deal_id", l.deal_id).eq("contact_id", drop.id);
+      else await db.from("deal_contacts").update({ contact_id: keep.id }).eq("deal_id", l.deal_id).eq("contact_id", drop.id);
+    }
+    await db.from("contact_identities").update({ contact_id: keep.id }).eq("tenant_id", t).eq("contact_id", drop.id);
+    const { data: addr } = await db.from("contact_delivery_addresses").select("id").eq("contact_id", keep.id).maybeSingle();
+    if (addr) await db.from("contact_delivery_addresses").delete().eq("contact_id", drop.id);
+    else await db.from("contact_delivery_addresses").update({ contact_id: keep.id }).eq("contact_id", drop.id);
+    const numeric = (n: string | null) => !n || /^\+?[\d\s()-]+$/.test(n);
+    const lastConv = [keep.last_conversion_at, drop.last_conversion_at].filter(Boolean).sort().pop() ?? null;
+    await db.from("contacts").update({
+      name: numeric(keep.name) && !numeric(drop.name) ? drop.name : keep.name,
+      role: keep.role ?? drop.role, company_id: keep.company_id ?? drop.company_id,
+      source_first: [keep, drop].sort((a, b) => a.created_at.localeCompare(b.created_at))[0].source_first ?? keep.source_first,
+      source_last: (drop.last_conversion_at ?? "") > (keep.last_conversion_at ?? "") ? drop.source_last : keep.source_last,
+      score: Math.max(keep.score ?? 0, drop.score ?? 0), last_conversion_at: lastConv, updated_at: new Date().toISOString(),
+    }).eq("id", keep.id);
+    const { error } = await db.from("contacts").delete().eq("id", drop.id).eq("tenant_id", t);
+    if (error) throw new Error("Não foi possível remover o lead duplicado: " + error.message);
+    return { ok: true, keepId: keep.id };
   });
 
 export const saveAddress = createServerFn({ method: "POST" })

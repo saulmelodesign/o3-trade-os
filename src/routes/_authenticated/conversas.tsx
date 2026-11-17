@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Bot, Send, StickyNote, UserCheck, Hourglass } from "lucide-react";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows } from "@/hooks/use-rows";
+import { getLead } from "@/lib/crm.functions";
 import { draftAssistantReply, ensureIntegration, sendConversationMessage, setHandling, setOptOut, simulateInbound } from "@/lib/revenue.functions";
 import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, fmtDT, uid } from "@/components/revenue/kit";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { visibleFormFields } from "@/lib/revenue-core";
 
 export const Route = createFileRoute("/_authenticated/conversas")({
   head: () => ({ meta: [{ title: "Conversas — Azify Revenue" }, { name: "description", content: "Caixa compartilhada de WhatsApp com filas, notas e assistente." }] }),
@@ -133,7 +135,7 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
   const opt = useServerFn(setOptOut);
   const run = useAction();
   const q = useRows({ table: "qualification_results", eq: { conversation_id: conv.id }, order: "created_at", limit: 1 });
-  const deals = useRows({ table: "deals", select: "id,title,amount,stage:stages(name)", eq: conv.contact_id ? { contact_id: conv.contact_id } : { id: "00000000-0000-0000-0000-000000000000" }, limit: 5 }, !!conv.contact_id);
+  const deals = useRows({ table: "deals", select: "id,title,amount,stage:stages(name)", eq: conv.contact_id ? { primary_contact_id: conv.contact_id } : { id: "00000000-0000-0000-0000-000000000000" }, limit: 5 }, !!conv.contact_id);
   const qr = q.data?.rows[0];
   return (
     <div className="min-h-0 space-y-3 overflow-y-auto">
@@ -148,14 +150,7 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
           <option value="comercial">Comercial</option><option value="suporte">Suporte</option><option value="humano">Pedido de humano</option>
         </NativeSelect>
       </Card>
-      {conv.contact && (
-        <Card title="Contato">
-          <Link to="/crm/leads/$id" params={{ id: conv.contact.id }} className="font-medium text-primary hover:underline">{conv.contact.name}</Link>
-          <p className="text-xs text-muted-foreground">Score: {conv.contact.score}</p>
-          {conv.contact.opted_out_at ? <Pill tone="danger">Descadastrado</Pill> : null}
-          <Button size="sm" variant="ghost" className="mt-2" onClick={() => run(opt({ data: { tenantId: tenant.id, contactId: conv.contact.id, optedOut: !conv.contact.opted_out_at } }), "Preferência salva")}>{conv.contact.opted_out_at ? "Reativar contato" : "Marcar descadastro"}</Button>
-        </Card>
-      )}
+      {conv.contact && <ContactProfile contactId={conv.contact.id} fallbackName={conv.contact.name} optedOut={!!conv.contact.opted_out_at} onToggleOpt={() => run(opt({ data: { tenantId: tenant.id, contactId: conv.contact.id, optedOut: !conv.contact.opted_out_at } }), "Preferência salva")} />}
       {qr && (
         <Card title="Qualificação (última)">
           <ul className="space-y-1 text-sm">
@@ -174,5 +169,52 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
         </Card>
       )}
     </div>
+  );
+}
+
+// Perfil do contato ao lado da conversa (como no MVP): dados, origem, conversões e campos, sem sair da tela.
+function ContactProfile({ contactId, fallbackName, optedOut, onToggleOpt }: { contactId: string; fallbackName: string; optedOut: boolean; onToggleOpt: () => void }) {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(getLead);
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ["lead", tenant.id, contactId], queryFn: () => fn({ data: { tenantId: tenant.id, id: contactId } }) });
+  const c = q.data;
+  const ids = (c?.identities ?? []) as { channel: string; normalized_value: string }[];
+  const company = (c?.company ?? null) as { name: string } | null;
+  const last = c?.conversions?.[0] as { data?: { form?: string; fields?: Record<string, unknown> }; source?: { page?: string } } | undefined;
+  const name = c?.name ?? fallbackName;
+  return (
+    <Card>
+      <div className="flex flex-col items-center text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">{name.slice(0, 1).toUpperCase()}</div>
+        <button type="button" onClick={() => setOpen(!open)} className="mt-2 font-semibold hover:text-primary" aria-expanded={open}>{name}</button>
+        <p className="text-xs text-muted-foreground">{c?.role ?? "Contato comercial"}</p>
+        {c?.source_last && <span className="mt-1"><Pill tone="primary">{c.source_last}</Pill></span>}
+        {optedOut && <span className="mt-1"><Pill tone="danger">Descadastrado</Pill></span>}
+      </div>
+      <div className="mt-3">
+        <div className="flex items-baseline justify-between text-sm"><span className="text-muted-foreground">Qualificação</span><span className="font-semibold">{c?.score ?? 0}<span className="text-xs text-muted-foreground">/100</span></span></div>
+        <div className="mt-1 h-1.5 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${Math.min(100, c?.score ?? 0)}%` }} /></div>
+      </div>
+      {q.error ? <p className="mt-3 text-xs text-destructive">Não foi possível carregar o contato.</p> : (
+        <dl className="mt-3 space-y-1 text-sm">
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Empresa</dt><dd className="truncate">{company?.name ?? "—"}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">E-mail</dt><dd className="truncate">{ids.find((i) => i.channel === "email")?.normalized_value ?? "—"}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Telefone</dt><dd>{ids.find((i) => i.channel !== "email")?.normalized_value ?? "—"}</dd></div>
+          {c?.last_conversion_at && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Última conversão</dt><dd>{fmtDT(c.last_conversion_at)}</dd></div>}
+        </dl>
+      )}
+      {open && last && (
+        <div className="mt-3 rounded-lg border p-2 text-xs">
+          <p className="font-medium">{last.data?.form ?? "Formulário"}</p>
+          {last.source?.page && <p className="truncate text-muted-foreground">{last.source.page}</p>}
+          {visibleFormFields(last.data?.fields).map(([k, v]) => <p key={k}><span className="text-muted-foreground">{k}:</span> {v}</p>)}
+        </div>
+      )}
+      <div className="mt-3 flex flex-col gap-2">
+        <Button asChild size="sm" variant="outline"><Link to="/crm/leads/$id" params={{ id: contactId }}>Ver ficha completa</Link></Button>
+        <Button size="sm" variant="ghost" onClick={onToggleOpt}>{optedOut ? "Reativar contato" : "Marcar descadastro"}</Button>
+      </div>
+    </Card>
   );
 }

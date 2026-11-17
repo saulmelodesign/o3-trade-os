@@ -715,3 +715,19 @@ export const runWorkerNow = createServerFn({ method: "POST" })
     const sent = await processOutbox(20);
     return { jobs: jobs.length, outbox: sent.length };
   });
+
+/** Número de WhatsApp que recebe um aviso a cada nova conversão do site (vazio desativa). */
+export const saveConversionNotify = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; phone: string }) => ({ tenantId: String(i.tenantId ?? ""), phone: String(i.phone ?? "").replace(/\D/g, "").slice(0, 15) }))
+  .handler(async ({ data, context }) => {
+    const sb = (context as Ctx).supabase;
+    await member(sb, data.tenantId, MANAGERS);
+    let phone = data.phone;
+    if (phone && phone.length <= 11) phone = "55" + phone;
+    if (phone && phone.length < 12) throw new Error("Número inválido. Use DDD + número.");
+    const { data: t } = await sb.from("tenants").select("settings").eq("id", data.tenantId).single();
+    const { error } = await sb.from("tenants").update({ settings: { ...((t?.settings as object) ?? {}), conversion_notify_phone: phone || null } }).eq("id", data.tenantId);
+    if (error) throw new Error(error.message);
+    return { phone: phone || null };
+  });

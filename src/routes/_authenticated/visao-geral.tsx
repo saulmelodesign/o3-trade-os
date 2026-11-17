@@ -113,6 +113,8 @@ function originOf(s: Sub) {
   if (u.utm_source) return `${u.utm_source}${u.utm_medium ? ` / ${u.utm_medium}` : ""}`;
   if (u.gclid) return "google / cpc";
   if (u.fbclid) return "facebook / social";
+  // sem campanha: a origem é a página (URL) onde o formulário foi enviado
+  try { if (s.source?.page) { const p = new URL(s.source.page); return (p.hostname.replace(/^www\./, "") + p.pathname.replace(/\/$/, "")); } } catch { /* URL inválida */ }
   try { return s.source?.referrer ? new URL(s.source.referrer).hostname.replace(/^www\./, "") : "direto"; } catch { return "direto"; }
 }
 function SiteConversions({ period }: { period: string }) {

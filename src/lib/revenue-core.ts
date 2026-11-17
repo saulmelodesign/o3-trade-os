@@ -222,3 +222,41 @@ export function mapSiteFormFields(fields: Record<string, unknown>): SiteFormLead
 export function shouldOpenDealForConversion(openDeals: number): boolean {
   return openDeals === 0;
 }
+
+/** Origem da conversão: reconhece a URL da página do formulário (host + caminho), com a fonte UTM quando houver. */
+export function siteFormSource(page: string | null | undefined, form?: string | null, utmSource?: string | null): string {
+  let where = "";
+  try { if (page) { const u = new URL(page); where = (u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/$/, "")).slice(0, 80); } } catch { /* URL inválida */ }
+  if (!where) where = (form || "formulario").slice(0, 40);
+  return `site:${where}${utmSource ? `:${utmSource.slice(0, 30)}` : ""}`;
+}
+
+/** Variantes de celular brasileiro (com/sem o 9 extra) para casar o mesmo número. */
+export function phoneVariants(phone: string | null | undefined): string[] {
+  if (!phone) return [];
+  const out = [phone];
+  if (/^55\d{2}9\d{8}$/.test(phone)) out.push(phone.slice(0, 4) + phone.slice(5));
+  if (/^55\d{2}[6-9]\d{7}$/.test(phone)) out.push(phone.slice(0, 4) + "9" + phone.slice(4));
+  return out;
+}
+
+const HIDDEN_FIELD = /senha|password|cartao|card|cvv|cpf|^hs_|^g-recaptcha|token|^_/i;
+/** Campos do formulário para exibir (todos os enviados, exceto sensíveis/técnicos). */
+export function visibleFormFields(fields: Record<string, unknown> | null | undefined): [string, string][] {
+  return Object.entries(fields ?? {})
+    .filter(([k, v]) => (typeof v === "string" || typeof v === "number") && String(v).trim() && !HIDDEN_FIELD.test(k.replace(/^\d+-\d+\//, "")))
+    .map(([k, v]) => [k.replace(/^\d+-\d+\//, ""), String(v).trim().slice(0, 300)]);
+}
+
+/** Texto do aviso de nova conversão enviado por WhatsApp para a equipe. */
+export function conversionNotice(args: { name?: string | null; form?: string | null; page?: string | null; source: string; fields: Record<string, unknown>; utm?: Record<string, string> }): string {
+  const lines = [`🔔 Nova conversão no site`, `*${args.name || "Sem nome"}*`];
+  if (args.form) lines.push(`Formulário: ${args.form}`);
+  if (args.page) lines.push(`Página: ${args.page}`);
+  lines.push(`Origem: ${args.source}`);
+  const utm = Object.entries(args.utm ?? {}).map(([k, v]) => `${k.replace("utm_", "")}: ${v}`).join(" · ");
+  if (utm) lines.push(`Campanha: ${utm}`);
+  const f = visibleFormFields(args.fields);
+  if (f.length) { lines.push(""); for (const [k, v] of f) lines.push(`${k}: ${v}`); }
+  return lines.join("\n").slice(0, 3000);
+}

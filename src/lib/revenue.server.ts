@@ -71,7 +71,7 @@ async function integrationFor(db: DB, tenantId: string) {
 async function eligibility(db: DB, item: { tenant_id: string; kind: string; payload: Record<string, unknown>; created_at: string }, integ: { status: string; paused: boolean; mode: string } | null) {
   const p = item.payload as { contactId?: string; conversationId?: string; since?: string; requireNoMeeting?: boolean };
   const connected = !!integ && !integ.paused && (integ.mode === "demo" || integ.status === "conectado");
-  if (item.kind === "manual" || item.kind === "group_post") return connected ? null : "canal desconectado";
+  if (item.kind === "manual" || item.kind === "group_post" || item.kind === "notificacao") return connected ? null : "canal desconectado";
   let optedOut = false, humanActive = false, repliedSince = false, hasMeeting = false, recent = 0;
   if (p.contactId) {
     const { data: c } = await db.from("contacts").select("opted_out_at").eq("id", p.contactId).single();

@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowLeft, Building2, Mail, Phone, Plus } from "lucide-react";
-import { createDeal, getLead, updateLead } from "@/lib/crm.functions";
+import { createDeal, findMergeCandidates, getLead, mergeLeads, updateLead } from "@/lib/crm.functions";
+import { visibleFormFields } from "@/lib/revenue-core";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { formatBRL } from "@/lib/crm-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
@@ -49,7 +50,10 @@ function LeadPage() {
             <p className="mt-3 text-xs text-muted-foreground">Origem: {c.source_first ?? "—"}{c.source_last && c.source_last !== c.source_first ? ` · Última: ${c.source_last}` : ""}</p>
             {c.last_conversion_at && <p className="text-xs text-muted-foreground">Última conversão: {new Date(c.last_conversion_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>}
           </section>
-          <EditLead id={c.id} name={c.name} role={c.role ?? ""} companyName={company?.name ?? ""} />
+          <div className="flex flex-wrap gap-2">
+            <EditLead id={c.id} name={c.name} role={c.role ?? ""} companyName={company?.name ?? ""} email={ids.find((i) => i.channel === "email")?.normalized_value ?? ""} phone={ids.find((i) => i.channel !== "email")?.normalized_value ?? ""} />
+            <MergeLead id={c.id} name={c.name} />
+          </div>
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Oportunidades</h2><NewDeal contactId={c.id} /></div>
             {c.deals.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma oportunidade.</p> : (
@@ -86,7 +90,9 @@ function LeadPage() {
               <h2 className="mb-3 text-sm font-semibold">Conversões em formulários</h2>
               <ul className="space-y-2 text-sm">
                 {c.conversions.map((cv) => {
-                  const dd = (cv.data ?? {}) as { form?: string | null; nome?: string };
+                  const dd = (cv.data ?? {}) as { form?: string | null; nome?: string; fields?: Record<string, unknown> };
+                  const raw = dd.fields ?? Object.fromEntries(Object.entries(cv.data ?? {}).filter(([k]) => k !== "form" && k !== "lead"));
+                  const fields = visibleFormFields(raw as Record<string, unknown>);
                   const src = (cv.source ?? {}) as { page?: string | null; utm?: Record<string, string>; ref?: string | null };
                   const utm = src.utm ? Object.entries(src.utm).map(([k, v]) => `${k.replace("utm_", "")}: ${v}`).join(" · ") : "";
                   return (
@@ -94,6 +100,11 @@ function LeadPage() {
                       <div className="flex justify-between gap-2"><span className="font-medium">{dd.form ?? (cv.origin === "site" ? "Formulário do site" : "Página interna")}</span><span className="text-xs text-muted-foreground">{new Date(cv.created_at).toLocaleString("pt-BR")}</span></div>
                       {src.page && <p className="truncate text-xs text-muted-foreground">{src.page}</p>}
                       {utm && <p className="text-xs text-muted-foreground">{utm}</p>}
+                      {fields.length > 0 && (
+                        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+                          {fields.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>)}
+                        </dl>
+                      )}
                     </li>
                   );
                 })}
@@ -108,7 +119,7 @@ function LeadPage() {
   );
 }
 
-function EditLead(props: { id: string; name: string; role: string; companyName: string }) {
+function EditLead(props: { id: string; name: string; role: string; companyName: string; email: string; phone: string }) {
   const tenant = useActiveTenant();
   const fn = useServerFn(updateLead);
   const qc = useQueryClient();
@@ -116,7 +127,7 @@ function EditLead(props: { id: string; name: string; role: string; companyName: 
   if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Editar dados</Button>;
   return (
     <form
-      className="grid gap-3 rounded-2xl border bg-card p-5 shadow-sm"
+      className="grid w-full gap-3 rounded-2xl border bg-card p-5 shadow-sm"
       onSubmit={async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
@@ -127,6 +138,8 @@ function EditLead(props: { id: string; name: string; role: string; companyName: 
       <div className="grid gap-1"><Label htmlFor="e-name">Nome</Label><Input id="e-name" name="name" defaultValue={props.name} required /></div>
       <div className="grid gap-1"><Label htmlFor="e-role">Cargo</Label><Input id="e-role" name="role" defaultValue={props.role} /></div>
       <div className="grid gap-1"><Label htmlFor="e-co">Empresa</Label><Input id="e-co" name="companyName" defaultValue={props.companyName} /></div>
+      <div className="grid gap-1"><Label htmlFor="e-mail">E-mail</Label><Input id="e-mail" name="email" type="email" defaultValue={props.email} placeholder="nome@empresa.com" /></div>
+      <div className="grid gap-1"><Label htmlFor="e-phone">Telefone / WhatsApp</Label><Input id="e-phone" name="phone" defaultValue={props.phone} placeholder="11 99999-9999" /></div>
       <div className="flex gap-2"><Button size="sm" type="submit">Salvar</Button><Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button></div>
     </form>
   );
@@ -152,5 +165,41 @@ function NewDeal({ contactId }: { contactId: string }) {
       <Input name="amount" type="number" min={0} placeholder="Valor (R$)" aria-label="Valor" className="w-32" />
       <Button size="sm" type="submit">Criar</Button>
     </form>
+  );
+}
+
+function MergeLead({ id, name }: { id: string; name: string }) {
+  const tenant = useActiveTenant();
+  const find = useServerFn(findMergeCandidates);
+  const merge = useServerFn(mergeLeads);
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ["merge-candidates", tenant.id, id, term], enabled: open, queryFn: () => find({ data: { tenantId: tenant.id, id, q: term } }) });
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Unificar lead</Button>;
+  return (
+    <section className="w-full rounded-2xl border bg-card p-5 shadow-sm">
+      <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-semibold">Unificar com outro lead</h2><Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Fechar</Button></div>
+      <p className="mb-2 text-xs text-muted-foreground">Conversas, conversões, oportunidades, notas e contatos do outro lead passam para <strong>{name}</strong>, e o duplicado é removido.</p>
+      <Input placeholder="Buscar por nome, telefone ou e-mail" value={term} onChange={(e) => setTerm(e.target.value)} />
+      <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto text-sm">
+        {q.isLoading ? <li className="text-muted-foreground">Buscando…</li> : !(q.data ?? []).length ? <li className="text-muted-foreground">Nenhum lead parecido encontrado.</li> : q.data!.map((r) => (
+          <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg border p-2">
+            <div className="min-w-0">
+              <p className="truncate font-medium">{r.name}{r.strong && <span className="ml-2 rounded bg-accent px-1.5 text-[10px]">mesmo contato</span>}</p>
+              <p className="truncate text-xs text-muted-foreground">{(r.identities ?? []).map((i) => i.normalized_value).join(" · ") || "sem contato"} · {r.source_first ?? "—"}</p>
+            </div>
+            <Button size="sm" disabled={!!busy} onClick={async () => {
+              if (!confirm(`Unificar "${r.name}" em "${name}"? Isso não pode ser desfeito.`)) return;
+              setBusy(r.id);
+              try { await merge({ data: { tenantId: tenant.id, keepId: id, dropId: r.id } }); toast.success("Leads unificados"); setOpen(false); qc.invalidateQueries(); }
+              catch (e) { toast.error((e as Error).message); }
+              setBusy(null);
+            }}>{busy === r.id ? "Unificando…" : "Unificar"}</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

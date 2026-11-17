@@ -63,3 +63,24 @@ describe("formulários do site", () => {
   it("acha e-mail por conteúdo", () => expect(mapSiteFormFields({ campo1: "c@d.com" }).email).toBe("c@d.com"));
   it("rejeita e-mail inválido", () => expect(mapSiteFormFields({ email: "xx" }).email).toBeNull());
 });
+
+import { siteFormSource, phoneVariants, visibleFormFields, conversionNotice } from "../revenue-core";
+describe("conversões do site — origem, campos e aviso", () => {
+  it("origem reconhece a URL do formulário", () => {
+    expect(siteFormSource("https://www.azify.com/teste-conversao/?x=1", "Azify | Título")).toBe("site:azify.com/teste-conversao");
+    expect(siteFormSource("https://lp.azify.com/sales", null, "google")).toBe("site:lp.azify.com/sales:google");
+    expect(siteFormSource(null, "Contato")).toBe("site:Contato");
+  });
+  it("mantém campos extras como Location e esconde sensíveis", () => {
+    expect(visibleFormFields({ Name: "saul", Location: "amsterdam", senha: "x", "0-1/cpf": "1" })).toEqual([["Name", "saul"], ["Location", "amsterdam"]]);
+  });
+  it("variantes de celular com e sem o 9", () => {
+    expect(phoneVariants("5511999227272")).toEqual(["5511999227272", "551199227272"]);
+    expect(phoneVariants("551199227272")).toEqual(["551199227272", "5511999227272"]);
+  });
+  it("aviso inclui nome e campos do formulário", () => {
+    const t = conversionNotice({ name: "saul", source: "site:azify.com/x", fields: { Location: "amsterdam" } });
+    expect(t).toContain("*saul*");
+    expect(t).toContain("Location: amsterdam");
+  });
+});

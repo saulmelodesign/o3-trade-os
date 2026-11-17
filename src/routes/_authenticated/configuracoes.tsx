@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { useAction, useSave } from "@/hooks/use-rows";
-import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, setBudget } from "@/lib/revenue.functions";
+import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, saveConversionNotify, setBudget } from "@/lib/revenue.functions";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — Azify Revenue" }, { name: "description", content: "Empresa, usuários e pipeline." }] }),
@@ -144,10 +145,10 @@ function SiteFormsSection() {
     queryKey: ["site-forms", tenant.id],
     queryFn: async () => {
       const [{ data: t }, { count }] = await Promise.all([
-        supabase.from("tenants").select("site_form_key").eq("id", tenant.id).maybeSingle(),
+        supabase.from("tenants").select("site_form_key,settings").eq("id", tenant.id).maybeSingle(),
         supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("origin", "site"),
       ]);
-      return { key: t?.site_form_key ?? null, count: count ?? 0 };
+      return { key: t?.site_form_key ?? null, count: count ?? 0, notify: ((t?.settings as { conversion_notify_phone?: string } | null)?.conversion_notify_phone) ?? "" };
     },
   });
   const snippet = q.data?.key ? `<script src="${publicOrigin()}/api/public/revenue/track.js" data-key="${q.data.key}" async></script>` : null;
@@ -162,7 +163,22 @@ function SiteFormsSection() {
             <p className="text-xs text-muted-foreground">Conversões recebidas do site: {q.data?.count ?? 0}. Para ignorar um formulário, adicione o atributo data-azify-ignore.</p>
           </>
         ) : <p className="text-xs text-destructive">Chave indisponível.</p>}
+        {q.data && <NotifyField key={q.data.notify} initial={q.data.notify} />}
       </div>
     </Card>
+  );
+}
+
+function NotifyField({ initial }: { initial: string }) {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(saveConversionNotify);
+  const run = useAction();
+  const [v, setV] = useState(initial);
+  return (
+    <form className="mt-3 space-y-1 border-t pt-3" onSubmit={async (e) => { e.preventDefault(); await run(fn({ data: { tenantId: tenant.id, phone: v } }), (r) => r.phone ? "Avisos ativados" : "Avisos desativados"); }}>
+      <label htmlFor="notify-phone" className="text-sm font-medium">Avisar no WhatsApp a cada nova conversão</label>
+      <div className="flex gap-2"><Input id="notify-phone" placeholder="Ex.: 11 99999-9999" value={v} onChange={(e) => setV(e.target.value)} /><Button size="sm" type="submit">Salvar</Button></div>
+      <p className="text-xs text-muted-foreground">Recebe nome, formulário, página, origem e todos os campos preenchidos. Deixe vazio para desligar.</p>
+    </form>
   );
 }

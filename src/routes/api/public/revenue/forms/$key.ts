@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { mapSiteFormFields, shouldOpenDealForConversion } from "@/lib/revenue-core";
+import { mapSiteFormFields, shouldOpenDealForConversion, siteFormSource, phoneVariants, conversionNotice } from "@/lib/revenue-core";
 import { normalizeEmail, normalizePhone } from "@/lib/crm-core";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
@@ -41,13 +41,11 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
         const phone = normalizePhone(lead.phone);
         const email = normalizeEmail(lead.email);
         const utmSource = d.utm?.utm_source;
-        const source = `site:${(d.form || "formulario").slice(0, 40)}${utmSource ? `:${utmSource.slice(0, 30)}` : ""}`;
+        const source = siteFormSource(d.page, d.form, utmSource);
         let contactId: string | null = null;
         if (phone || email) {
-          const vals = [phone, email].filter(Boolean) as string[];
           // WhatsApp do Brasil às vezes guarda o celular sem o 9 extra (e vice-versa)
-          if (phone && /^55\d{2}9\d{8}$/.test(phone)) vals.push(phone.slice(0, 4) + phone.slice(5));
-          if (phone && /^55\d{2}[6-9]\d{7}$/.test(phone)) vals.push(phone.slice(0, 4) + "9" + phone.slice(4));
+          const vals = [...phoneVariants(phone), ...(email ? [email] : [])];
           const { data: idn } = await db.from("contact_identities").select("contact_id").eq("tenant_id", tenantId).in("normalized_value", vals).limit(1);
           contactId = idn?.[0]?.contact_id ?? null;
           if (!contactId) {
@@ -84,6 +82,7 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
           source: { page: d.page ?? null, referrer: d.referrer ?? null, visitor: d.visitor ?? null, utm: d.utm ?? {} },
         });
         if (error && error.code !== "23505") return json({ ok: false }, 500);
+        if (!error) await notifyConversion(db, tenantId, d.submissionId, conversionNotice({ name: lead.name ?? lead.email, form: d.form, page: d.page, source, fields: d.fields, utm: d.utm }));
         return json({ ok: true });
       },
     },
@@ -102,4 +101,17 @@ async function openDealIfNone(db: any, tenantId: string, contactId: string, name
   const { data: c } = await db.from("contacts").select("company_id").eq("id", contactId).maybeSingle();
   const { data: deal } = await db.from("deals").insert({ tenant_id: tenantId, primary_contact_id: contactId, company_id: c?.company_id ?? null, pipeline_id: pipe.id, stage_id: stage.id, title: `${name} — ${(form || "Formulário do site").slice(0, 60)}`, next_step: "Responder conversão do site" }).select("id").single();
   if (deal) await db.from("deal_contacts").insert({ tenant_id: tenantId, deal_id: deal.id, contact_id: contactId, is_primary: true });
+}
+
+// Aviso de nova conversão para o WhatsApp configurado em Configurações (sempre via outbox).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function notifyConversion(db: any, tenantId: string, submissionId: string, text: string) {
+  try {
+    const { data: t } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
+    const to = (t?.settings as { conversion_notify_phone?: string } | null)?.conversion_notify_phone;
+    if (!to) return;
+    const { enqueue, processOutbox } = await import("@/lib/revenue.server");
+    await enqueue(db, { tenant_id: tenantId, action_key: `conv-notify:${submissionId}`, kind: "notificacao", target: to, payload: { text } });
+    await processOutbox(5);
+  } catch (e) { console.error("aviso de conversão falhou", e); }
 }
