@@ -1,7 +1,178 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PendingModule } from "@/components/revenue/states";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Bot, Send, StickyNote, UserCheck, Hourglass } from "lucide-react";
+import { useActiveTenant } from "@/hooks/use-tenant";
+import { useAction, useRows } from "@/hooks/use-rows";
+import { draftAssistantReply, ensureIntegration, sendConversationMessage, setHandling, setOptOut, simulateInbound } from "@/lib/revenue.functions";
+import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { Card, NativeSelect, Pill, fmtDT, uid } from "@/components/revenue/kit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/conversas")({
-  head: () => ({ meta: [{ title: "Conversas — Azify Revenue" }, { name: "description", content: "Caixa de conversas de WhatsApp com leads e clientes." }] }),
-  component: () => <PendingModule title="Conversas" description="Caixa de conversas de WhatsApp com leads e clientes." next="prompt 02 — WhatsApp e conversas" />,
+  head: () => ({ meta: [{ title: "Conversas — Azify Revenue" }, { name: "description", content: "Caixa compartilhada de WhatsApp com filas, notas e assistente." }] }),
+  component: Inbox,
 });
+
+const HANDLING = { ia: { label: "Assistente", icon: Bot, tone: "primary" }, humano: { label: "Humano", icon: UserCheck, tone: "ok" }, espera: { label: "Aguardando humano", icon: Hourglass, tone: "warn" } } as const;
+const STATUS_LABEL: Record<string, string> = { pendente: "enviando…", enviado: "enviado", entregue: "entregue", lido: "lido", reproduzido: "ouvido", falhou: "falhou", incerto: "incerto", suprimido: "bloqueado", received: "", nota: "nota interna" };
+
+function Inbox() {
+  const tenant = useActiveTenant();
+  const integFn = useServerFn(ensureIntegration);
+  const integ = useQuery({ queryKey: ["integration", tenant.id], queryFn: () => integFn({ data: { tenantId: tenant.id } }) });
+  const [queue, setQueue] = useState("todas");
+  const [sel, setSel] = useState<string | null>(null);
+  const convs = useRows({ table: "conversations", select: "*,contact:contacts(id,name,score,opted_out_at)", order: "last_message_at", limit: 200 });
+  const rows = (convs.data?.rows ?? []).filter((c) => queue === "todas" || c.queue === queue || c.handling === queue);
+  const current = rows.find((c) => c.id === sel) ?? null;
+
+  return (
+    <div className="flex h-[calc(100vh-0px)] flex-col p-4">
+      <PageTitle title="Conversas" subtitle={integ.data ? (integ.data.mode === "demo" ? "Modo demo — mensagens não saem para o WhatsApp" : `WhatsApp ${integ.data.status}${integ.data.paused ? " (fila pausada)" : ""}`) : undefined}
+        actions={integ.data?.mode === "demo" && <SimulateButton />} />
+      {integ.data?.paused && integ.data.mode === "real" && <div className="mb-3"><ErrorState message={`Canal desconectado: envios pausados até reconectar. ${integ.data.last_error ?? ""}`} /></div>}
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[300px_1fr_300px]">
+        <Card className="flex min-h-0 flex-col p-2">
+          <NativeSelect value={queue} onChange={(e) => setQueue(e.target.value)} aria-label="Fila" className="mb-2 w-full">
+            <option value="todas">Todas as filas</option><option value="comercial">Comercial</option><option value="suporte">Suporte</option><option value="humano">Pedido de humano</option>
+            <option value="ia">Com o assistente</option><option value="espera">Aguardando humano</option>
+          </NativeSelect>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {convs.isLoading ? <LoadingState /> : convs.error ? <ErrorState message={(convs.error as Error).message} /> : !rows.length ? <EmptyState title="Nenhuma conversa">As mensagens recebidas aparecem aqui.</EmptyState> : rows.map((c) => {
+              const h = HANDLING[c.handling as keyof typeof HANDLING];
+              return (
+                <button key={c.id} onClick={() => setSel(c.id)} className={cn("mb-1 w-full rounded-lg p-2 text-left text-sm hover:bg-muted", sel === c.id && "bg-muted")}>
+                  <div className="flex items-center justify-between gap-2"><span className="truncate font-medium">{c.contact?.name ?? c.title ?? c.chat_key}</span>{c.unread > 0 && <Pill tone="primary">{c.unread}</Pill>}</div>
+                  <p className="truncate text-xs text-muted-foreground">{c.last_preview ?? "—"}</p>
+                  <div className="mt-1 flex gap-1"><Pill tone={h.tone}>{h.label}</Pill>{c.is_group && <Pill>grupo</Pill>}</div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+        {current ? <Thread conv={current} /> : <Card className="flex items-center justify-center text-sm text-muted-foreground">Selecione uma conversa</Card>}
+        {current ? <ContextPanel conv={current} /> : <Card><p className="text-sm text-muted-foreground">Contexto do contato e do negócio aparece aqui.</p></Card>}
+      </div>
+    </div>
+  );
+}
+
+function SimulateButton() {
+  const tenant = useActiveTenant();
+  const sim = useServerFn(simulateInbound);
+  const run = useAction();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ phone: "5511999990001", name: "Lead de teste", text: "Olá, quero entender como funciona" });
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Simular mensagem recebida</Button>;
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); await run(sim({ data: { tenantId: tenant.id, ...f } }), "Mensagem demo recebida"); }}>
+      <Input className="w-36" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} aria-label="Telefone" />
+      <Input className="w-32" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Nome" />
+      <Input className="w-64" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} aria-label="Texto" />
+      <Button size="sm" type="submit">Receber</Button>
+    </form>
+  );
+}
+
+function Thread({ conv }: { conv: Record<string, any> }) {
+  const tenant = useActiveTenant();
+  const msgs = useRows({ table: "messages", eq: { conversation_id: conv.id }, order: "sent_at", asc: true, limit: 300 });
+  const send = useServerFn(sendConversationMessage);
+  const draft = useServerFn(draftAssistantReply);
+  const run = useAction();
+  const [text, setText] = useState("");
+  const [internal, setInternal] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => end.current?.scrollIntoView(), [msgs.data?.rows.length, conv.id]);
+  return (
+    <Card className="flex min-h-0 flex-col p-0">
+      <div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">{conv.contact?.name ?? conv.title}</p><p className="text-xs text-muted-foreground">{conv.is_group ? "Grupo" : `+${conv.chat_key}`} · fila {conv.queue} · {conv.owner_name ? `dono: ${conv.owner_name}` : "sem dono"}</p></div></div>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+        {(msgs.data?.rows ?? []).map((m) => (
+          <div key={m.id} className={cn("max-w-[75%] rounded-xl px-3 py-2 text-sm", m.internal_note ? "mx-auto border border-dashed bg-accent/40" : m.from_me ? "ml-auto bg-primary text-primary-foreground" : "bg-muted")}>
+            {!m.from_me && conv.is_group && <p className="text-xs font-semibold">{m.sender_name ?? m.sender_phone ?? m.sender_lid}</p>}
+            <p className="whitespace-pre-wrap break-words">{m.body}</p>
+            <p className="mt-1 text-[10px] opacity-70">{fmtDT(m.sent_at)} {m.sent_by && `· ${m.sent_by}`} {STATUS_LABEL[m.status] ?? m.status} {m.edited_at && "· editada"}</p>
+          </div>
+        ))}
+        <div ref={end} />
+      </div>
+      <form className="space-y-2 border-t p-3" onSubmit={async (e) => {
+        e.preventDefault(); if (!text.trim()) return; setBusy(true);
+        const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid() } }));
+        if (r) { setText(""); if (r.status === "falhou" || r.status === "incerto" || r.status === "suprimido") setInfo(`Status do envio: ${STATUS_LABEL[r.status]}`); else setInfo(null); }
+        setBusy(false);
+      }}>
+        {info && <p className="text-xs text-destructive">{info}</p>}
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={internal ? "Nota interna (não vai para o cliente)" : "Escreva a resposta…"} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" size="sm" disabled={busy}><Send className="mr-1 h-4 w-4" />{internal ? "Salvar nota" : "Enviar"}</Button>
+          <Button type="button" size="sm" variant={internal ? "secondary" : "outline"} onClick={() => setInternal(!internal)}><StickyNote className="mr-1 h-4 w-4" />Nota interna</Button>
+          {!conv.is_group && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
+            setBusy(true);
+            const r = await run(draft({ data: { tenantId: tenant.id, conversationId: conv.id } }));
+            if (r) { setText(r.reply); setInfo(`Rascunho do assistente · score ${r.score.total}${r.handoff ? ` · sugere transferir: ${r.handoffReason ?? ""}` : ""}${r.score.meetingEligible ? " · elegível para reunião" : ""}. Revise antes de enviar.`); }
+            setBusy(false);
+          }}><Bot className="mr-1 h-4 w-4" />Rascunho do assistente</Button>}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function ContextPanel({ conv }: { conv: Record<string, any> }) {
+  const tenant = useActiveTenant();
+  const handle = useServerFn(setHandling);
+  const opt = useServerFn(setOptOut);
+  const run = useAction();
+  const q = useRows({ table: "qualification_results", eq: { conversation_id: conv.id }, order: "created_at", limit: 1 });
+  const deals = useRows({ table: "deals", select: "id,title,amount,stage:stages(name)", eq: conv.contact_id ? { contact_id: conv.contact_id } : { id: "00000000-0000-0000-0000-000000000000" }, limit: 5 }, !!conv.contact_id);
+  const qr = q.data?.rows[0];
+  return (
+    <div className="min-h-0 space-y-3 overflow-y-auto">
+      <Card title="Atendimento">
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(HANDLING) as (keyof typeof HANDLING)[]).map((k) => (
+            <Button key={k} size="sm" variant={conv.handling === k ? "default" : "outline"} onClick={() => run(handle({ data: { tenantId: tenant.id, conversationId: conv.id, handling: k, owner: k === "humano" ? undefined : null } }), "Atualizado")}>{HANDLING[k].label}</Button>
+          ))}
+        </div>
+        <label className="mt-3 block text-xs text-muted-foreground">Fila / transferir</label>
+        <NativeSelect className="w-full" value={conv.queue} onChange={(e) => run(handle({ data: { tenantId: tenant.id, conversationId: conv.id, handling: conv.handling, queue: e.target.value } }), "Transferido")}>
+          <option value="comercial">Comercial</option><option value="suporte">Suporte</option><option value="humano">Pedido de humano</option>
+        </NativeSelect>
+      </Card>
+      {conv.contact && (
+        <Card title="Contato">
+          <Link to="/crm/leads/$id" params={{ id: conv.contact.id }} className="font-medium text-primary hover:underline">{conv.contact.name}</Link>
+          <p className="text-xs text-muted-foreground">Score: {conv.contact.score}</p>
+          {conv.contact.opted_out_at ? <Pill tone="danger">Descadastrado</Pill> : null}
+          <Button size="sm" variant="ghost" className="mt-2" onClick={() => run(opt({ data: { tenantId: tenant.id, contactId: conv.contact.id, optedOut: !conv.contact.opted_out_at } }), "Preferência salva")}>{conv.contact.opted_out_at ? "Reativar contato" : "Marcar descadastro"}</Button>
+        </Card>
+      )}
+      {qr && (
+        <Card title="Qualificação (última)">
+          <ul className="space-y-1 text-sm">
+            <li className="flex justify-between"><span>Perfil</span><span>{qr.profile_pts}/40</span></li>
+            <li className="flex justify-between"><span>Problema</span><span>{qr.problem_pts}/30</span></li>
+            <li className="flex justify-between"><span>Prazo</span><span>{qr.timeline_pts}/20</span></li>
+            <li className="flex justify-between"><span>Acesso à decisão</span><span>{qr.authority_pts}/10</span></li>
+            <li className="flex justify-between font-semibold"><span>Total</span><span>{qr.total}</span></li>
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground">Hipótese DISC (revisável): {qr.disc} · {qr.meeting_eligible ? "elegível para oferecer reunião" : "ainda não elegível"}</p>
+        </Card>
+      )}
+      {!!deals.data?.rows.length && (
+        <Card title="Negócios">
+          {deals.data.rows.map((d) => <Link key={d.id} to="/crm/oportunidades/$id" params={{ id: d.id }} className="block text-sm text-primary hover:underline">{d.title} · {d.stage?.name}</Link>)}
+        </Card>
+      )}
+    </div>
+  );
+}
