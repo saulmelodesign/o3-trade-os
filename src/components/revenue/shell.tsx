@@ -1,0 +1,135 @@
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import {
+  LayoutDashboard, MessagesSquare, Briefcase, CalendarDays, Repeat, Send, MessageSquareText, Bot,
+  UsersRound, Target, HeartHandshake, LifeBuoy, Globe, Settings, Bell, Search, LogOut, User,
+} from "lucide-react";
+import { AzifyMark } from "@/components/azify-mark";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/hooks/use-tenant";
+import { ROLE_LABELS } from "@/lib/crm-core";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
+  { to: "/conversas", label: "Conversas", icon: MessagesSquare },
+  { to: "/crm", label: "CRM e oportunidades", icon: Briefcase },
+  { to: "/agenda", label: "Agenda", icon: CalendarDays },
+  { to: "/cadencias", label: "Cadências", icon: Repeat },
+  { to: "/sdr", label: "SDR / disparos", icon: Send },
+  { to: "/mensagens", label: "Mensagens", icon: MessageSquareText },
+  { to: "/assistente", label: "Assistente inteligente", icon: Bot },
+  { to: "/comunidade", label: "Comunidade", icon: UsersRound },
+  { to: "/abm", label: "ABM", icon: Target },
+  { to: "/relacionamento", label: "Relacionamento", icon: HeartHandshake },
+  { to: "/suporte", label: "Suporte", icon: LifeBuoy },
+  { to: "/paginas", label: "Páginas e eventos", icon: Globe },
+  { to: "/configuracoes", label: "Configurações", icon: Settings },
+] as const;
+
+export function RevenueShell({ children, email }: { children: ReactNode; email: string | null }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { tenant, tenants, setTenantId } = useTenant();
+
+  async function signOut() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
+
+  return (
+    <TooltipProvider delayDuration={150}>
+      <div className="flex min-h-screen w-full bg-background">
+        <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col items-center gap-1 bg-sidebar py-3 text-sidebar-foreground">
+          <Link to="/visao-geral" aria-label="Azify Revenue — início" className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
+            <AzifyMark className="h-5 w-5" title="Azify Revenue" />
+          </Link>
+          <nav className="flex flex-1 flex-col items-center gap-1" aria-label="Navegação principal">
+            {NAV.map((n) => {
+              const active = pathname === n.to || pathname.startsWith(n.to + "/");
+              return (
+                <Tooltip key={n.to}>
+                  <TooltipTrigger asChild>
+                    <Link
+                      to={n.to}
+                      aria-label={n.label}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+                        active ? "bg-sidebar-primary text-sidebar-primary-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-border hover:text-sidebar-foreground",
+                      )}
+                    >
+                      <n.icon className="h-[18px] w-[18px]" />
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">{n.label}</TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </nav>
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-sidebar px-4 text-sidebar-foreground">
+            <div className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60" />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = String(new FormData(e.currentTarget).get("q") ?? "");
+                  navigate({ to: "/crm/leads", search: { q, period: "all", page: 0 } });
+                }}
+              >
+                <input name="q" aria-label="Pesquisar leads" placeholder="Pesquisar leads" className="h-9 w-full rounded-lg border border-sidebar-border bg-sidebar-border/40 pl-9 pr-3 text-sm placeholder:text-sidebar-foreground/50 focus:outline-none focus:ring-2 focus:ring-sidebar-ring" />
+              </form>
+            </div>
+            {tenant?.is_demo && (
+              <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-medium text-amber-200">Dados fictícios</span>
+            )}
+            <div className="ml-auto flex items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span aria-label="Notificações (em breve)" className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg opacity-50">
+                    <Bell className="h-4 w-4" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Notificações — implementação pendente</TooltipContent>
+              </Tooltip>
+              <Link to="/configuracoes" aria-label="Configurações" className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-sidebar-border">
+                <Settings className="h-4 w-4" />
+              </Link>
+              <DropdownMenu>
+                <DropdownMenuTrigger aria-label="Conta" className="flex h-9 items-center gap-2 rounded-lg px-2 hover:bg-sidebar-border">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground"><User className="h-4 w-4" /></span>
+                  <span className="hidden text-left text-xs leading-tight md:block">
+                    <span className="block font-medium">{tenant?.name ?? "—"}</span>
+                    <span className="block opacity-70">{tenant ? ROLE_LABELS[tenant.role] : ""}</span>
+                  </span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">{email}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs">Empresa</DropdownMenuLabel>
+                  {tenants.map((t) => (
+                    <DropdownMenuItem key={t.id} onClick={() => { setTenantId(t.id); qc.invalidateQueries(); navigate({ to: "/visao-geral" }); }}>
+                      <span className={cn("flex-1", t.id === tenant?.id && "font-semibold")}>{t.name}</span>
+                      <span className="text-xs text-muted-foreground">{ROLE_LABELS[t.role]}</span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={signOut}><LogOut className="mr-2 h-4 w-4" /> Sair</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </header>
+          <main className="min-w-0 flex-1">{children}</main>
+        </div>
+      </div>
+    </TooltipProvider>
+  );
+}
