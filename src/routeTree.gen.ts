@@ -18,13 +18,16 @@ import { Route as AuthenticatedAssistenteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCadenciasRouteImport } from './routes/_authenticated/cadencias'
 import { Route as AuthenticatedComunidadeRouteImport } from './routes/_authenticated/comunidade'
 import { Route as AuthenticatedConversasRouteImport } from './routes/_authenticated/conversas'
+import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedMensagensRouteImport } from './routes/_authenticated/mensagens'
 import { Route as AuthenticatedPaginasRouteImport } from './routes/_authenticated/paginas'
 import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authenticated/relacionamento'
 import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sdr'
 import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
 import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
+import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm.index'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
+import { Route as AuthenticatedCrmLeadsIndexRouteImport } from './routes/_authenticated/crm.leads.index'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
@@ -76,6 +79,11 @@ const AuthenticatedConversasRoute = AuthenticatedConversasRouteImport.update({
   path: '/conversas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMensagensRoute = AuthenticatedMensagensRouteImport.update({
   id: '/mensagens',
   path: '/mensagens',
@@ -107,11 +115,22 @@ const AuthenticatedVisaoGeralRoute = AuthenticatedVisaoGeralRouteImport.update({
   path: '/visao-geral',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCrmIndexRoute = AuthenticatedCrmIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedCrmRoute,
+} as any)
 const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
   id: '/api/public/zapi-webhook',
   path: '/api/public/zapi-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCrmLeadsIndexRoute =
+  AuthenticatedCrmLeadsIndexRouteImport.update({
+    id: '/leads/',
+    path: '/leads/',
+    getParentRoute: () => AuthenticatedCrmRoute,
+  } as any)
 const ApiPublicHooksBackfillButtonsRoute =
   ApiPublicHooksBackfillButtonsRouteImport.update({
     id: '/api/public/hooks/backfill-buttons',
@@ -158,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/cadencias': typeof AuthenticatedCadenciasRoute
   '/comunidade': typeof AuthenticatedComunidadeRoute
   '/conversas': typeof AuthenticatedConversasRoute
+  '/crm': typeof AuthenticatedCrmRouteWithChildren
   '/mensagens': typeof AuthenticatedMensagensRoute
   '/paginas': typeof AuthenticatedPaginasRoute
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
@@ -165,12 +185,14 @@ export interface FileRoutesByFullPath {
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
+  '/crm/': typeof AuthenticatedCrmIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -188,12 +210,14 @@ export interface FileRoutesByTo {
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
+  '/crm': typeof AuthenticatedCrmIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/crm/leads': typeof AuthenticatedCrmLeadsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +230,7 @@ export interface FileRoutesById {
   '/_authenticated/cadencias': typeof AuthenticatedCadenciasRoute
   '/_authenticated/comunidade': typeof AuthenticatedComunidadeRoute
   '/_authenticated/conversas': typeof AuthenticatedConversasRoute
+  '/_authenticated/crm': typeof AuthenticatedCrmRouteWithChildren
   '/_authenticated/mensagens': typeof AuthenticatedMensagensRoute
   '/_authenticated/paginas': typeof AuthenticatedPaginasRoute
   '/_authenticated/relacionamento': typeof AuthenticatedRelacionamentoRoute
@@ -213,12 +238,14 @@ export interface FileRoutesById {
   '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
   '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
+  '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/_authenticated/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +258,7 @@ export interface FileRouteTypes {
     | '/cadencias'
     | '/comunidade'
     | '/conversas'
+    | '/crm'
     | '/mensagens'
     | '/paginas'
     | '/relacionamento'
@@ -238,12 +266,14 @@ export interface FileRouteTypes {
     | '/suporte'
     | '/visao-geral'
     | '/api/public/zapi-webhook'
+    | '/crm/'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/crm/leads/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -261,12 +291,14 @@ export interface FileRouteTypes {
     | '/suporte'
     | '/visao-geral'
     | '/api/public/zapi-webhook'
+    | '/crm'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/crm/leads'
   id:
     | '__root__'
     | '/'
@@ -278,6 +310,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cadencias'
     | '/_authenticated/comunidade'
     | '/_authenticated/conversas'
+    | '/_authenticated/crm'
     | '/_authenticated/mensagens'
     | '/_authenticated/paginas'
     | '/_authenticated/relacionamento'
@@ -285,12 +318,14 @@ export interface FileRouteTypes {
     | '/_authenticated/suporte'
     | '/_authenticated/visao-geral'
     | '/api/public/zapi-webhook'
+    | '/_authenticated/crm/'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/_authenticated/crm/leads/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -371,6 +406,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConversasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/crm': {
+      id: '/_authenticated/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/mensagens': {
       id: '/_authenticated/mensagens'
       path: '/mensagens'
@@ -413,12 +455,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVisaoGeralRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/crm/': {
+      id: '/_authenticated/crm/'
+      path: '/'
+      fullPath: '/crm/'
+      preLoaderRoute: typeof AuthenticatedCrmIndexRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
+    }
     '/api/public/zapi-webhook': {
       id: '/api/public/zapi-webhook'
       path: '/api/public/zapi-webhook'
       fullPath: '/api/public/zapi-webhook'
       preLoaderRoute: typeof ApiPublicZapiWebhookRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/crm/leads/': {
+      id: '/_authenticated/crm/leads/'
+      path: '/leads'
+      fullPath: '/crm/leads/'
+      preLoaderRoute: typeof AuthenticatedCrmLeadsIndexRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
     }
     '/api/public/hooks/backfill-buttons': {
       id: '/api/public/hooks/backfill-buttons'
@@ -465,6 +521,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedCrmRouteChildren {
+  AuthenticatedCrmIndexRoute: typeof AuthenticatedCrmIndexRoute
+  AuthenticatedCrmLeadsIndexRoute: typeof AuthenticatedCrmLeadsIndexRoute
+}
+
+const AuthenticatedCrmRouteChildren: AuthenticatedCrmRouteChildren = {
+  AuthenticatedCrmIndexRoute: AuthenticatedCrmIndexRoute,
+  AuthenticatedCrmLeadsIndexRoute: AuthenticatedCrmLeadsIndexRoute,
+}
+
+const AuthenticatedCrmRouteWithChildren =
+  AuthenticatedCrmRoute._addFileChildren(AuthenticatedCrmRouteChildren)
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAbmRoute: typeof AuthenticatedAbmRoute
   AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
@@ -472,6 +541,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCadenciasRoute: typeof AuthenticatedCadenciasRoute
   AuthenticatedComunidadeRoute: typeof AuthenticatedComunidadeRoute
   AuthenticatedConversasRoute: typeof AuthenticatedConversasRoute
+  AuthenticatedCrmRoute: typeof AuthenticatedCrmRouteWithChildren
   AuthenticatedMensagensRoute: typeof AuthenticatedMensagensRoute
   AuthenticatedPaginasRoute: typeof AuthenticatedPaginasRoute
   AuthenticatedRelacionamentoRoute: typeof AuthenticatedRelacionamentoRoute
@@ -487,6 +557,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCadenciasRoute: AuthenticatedCadenciasRoute,
   AuthenticatedComunidadeRoute: AuthenticatedComunidadeRoute,
   AuthenticatedConversasRoute: AuthenticatedConversasRoute,
+  AuthenticatedCrmRoute: AuthenticatedCrmRouteWithChildren,
   AuthenticatedMensagensRoute: AuthenticatedMensagensRoute,
   AuthenticatedPaginasRoute: AuthenticatedPaginasRoute,
   AuthenticatedRelacionamentoRoute: AuthenticatedRelacionamentoRoute,
