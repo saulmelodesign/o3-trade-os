@@ -29,6 +29,13 @@
       "when": 1794908763316,
       "tag": "0003_revenue_foundation_crm",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794908813185,
+      "tag": "0004_seed_demo_tenant",
+      "breakpoints": true
     }
   ]
 }
