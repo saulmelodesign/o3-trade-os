@@ -43,6 +43,13 @@
       "when": 1794909227596,
       "tag": "0005_bootstrap_owner_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794917387708,
+      "tag": "0006_revenue_modules_02_11",
+      "breakpoints": true
     }
   ]
 }
