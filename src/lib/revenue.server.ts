@@ -4,6 +4,7 @@ import { generateText } from "ai";
 import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 import {
   addBusinessDays, asksForHuman, budgetLevel, estimateCost, isOptOut, mapZapiStatus, scoreLead, suppressionReason, type Fact,
+  deviceMessageMeansHuman,
 } from "./revenue-core";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -221,10 +222,18 @@ async function applyMessage(db: DB, integ: J, p: J, messageId: string, isEdit: b
     conv = created;
   }
   // mensagem (identidade = tenant + integração + messageId)
-  const { data: existing } = await db.from("messages").select("id,body,original_body").eq("tenant_id", tenantId).eq("integration_id", integ.id).eq("provider_message_id", messageId).maybeSingle();
+  // Mensagens enviadas pelo app gravam só o provider_message_id; busca por tenant para reconhecer a cópia.
+  const { data: found } = await db.from("messages").select("id,body,original_body,integration_id").eq("tenant_id", tenantId).eq("provider_message_id", messageId).limit(1);
+  const existing = found?.[0];
   if (existing) {
+    if (!existing.integration_id) await db.from("messages").update({ integration_id: integ.id }).eq("id", existing.id);
     if (isEdit && existing.body !== body) await db.from("messages").update({ body, edited_at: new Date().toISOString(), original_body: existing.original_body ?? existing.body }).eq("id", existing.id);
     return;
+  }
+  // Cópia de algo que o app acabou de enviar (antes de o id do provedor ser gravado): liga e não duplica.
+  if (fromMe) {
+    const { data: recent } = await db.from("messages").select("id").eq("conversation_id", conv.id).eq("from_me", true).is("provider_message_id", null).not("sent_by", "is", null).neq("sent_by", "aparelho").eq("body", body).gte("created_at", new Date(Date.now() - 5 * 60000).toISOString()).limit(1);
+    if (recent?.length) { await db.from("messages").update({ provider_message_id: messageId, integration_id: integ.id }).eq("id", recent[0].id); return; }
   }
   const { error } = await db.from("messages").insert({
     tenant_id: tenantId, conversation_id: conv.id, integration_id: integ.id, provider_message_id: messageId, from_me: fromMe,
@@ -236,7 +245,7 @@ async function applyMessage(db: DB, integ: J, p: J, messageId: string, isEdit: b
   const patch: J = { last_message_at: new Date().toISOString(), last_preview: body.slice(0, 120) };
   if (!fromMe) patch.unread = (conv.unread ?? 0) + 1;
   // mensagem manual pelo aparelho = atendimento humano (política configurável)
-  if (fromMe && integ.human_on_device) { patch.handling = "humano"; patch.ai_generation_token = null; }
+  if (fromMe && deviceMessageMeansHuman({ humanOnDevice: !!integ.human_on_device, knownAppMessage: false, sameTextRecentlySentByApp: false })) { patch.handling = "humano"; patch.ai_generation_token = null; }
   if (!fromMe && !isGroup) {
     if (isOptOut(body) && conv.contact_id) await db.from("contacts").update({ opted_out_at: new Date().toISOString() }).eq("id", conv.contact_id);
     if (asksForHuman(body)) { patch.handling = "espera"; patch.queue = "humano"; }

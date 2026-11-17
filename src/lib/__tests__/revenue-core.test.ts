@@ -97,3 +97,14 @@ describe("números do aviso de conversão", () => {
     expect(notifyPhonesFromSettings({ conversion_notify_phone: "5511999998888" })).toEqual(["5511999998888"]);
   });
 });
+
+import { deviceMessageMeansHuman } from "../revenue-core";
+describe("piloto automático", () => {
+  it("cópia da resposta da assistente não passa para humano", () => {
+    expect(deviceMessageMeansHuman({ humanOnDevice: true, knownAppMessage: true, sameTextRecentlySentByApp: false })).toBe(false);
+    expect(deviceMessageMeansHuman({ humanOnDevice: true, knownAppMessage: false, sameTextRecentlySentByApp: true })).toBe(false);
+  });
+  it("operador escrevendo pelo celular passa para humano", () => {
+    expect(deviceMessageMeansHuman({ humanOnDevice: true, knownAppMessage: false, sameTextRecentlySentByApp: false })).toBe(true);
+  });
+});

@@ -281,3 +281,11 @@ export function notifyPhonesFromSettings(s: unknown): string[] {
   const o = (s ?? {}) as { conversion_notify_phones?: unknown; conversion_notify_phone?: unknown };
   return normalizeNotifyPhones(Array.isArray(o.conversion_notify_phones) ? o.conversion_notify_phones : o.conversion_notify_phone ? [o.conversion_notify_phone] : []);
 }
+
+/**
+ * Mensagem "enviada pelo celular" só vira atendimento humano quando não é a cópia
+ * de algo que o próprio app enviou (assistente, operador pela tela, cadência...).
+ */
+export function deviceMessageMeansHuman(o: { humanOnDevice: boolean; knownAppMessage: boolean; sameTextRecentlySentByApp: boolean }): boolean {
+  return o.humanOnDevice && !o.knownAppMessage && !o.sameTextRecentlySentByApp;
+}
