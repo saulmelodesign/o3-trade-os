@@ -1,0 +1,19 @@
+// Worker do Azify Revenue (cron a cada minuto): jobs, fila de envio e playbook diário.
+import { createFileRoute } from "@tanstack/react-router";
+import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
+
+export const Route = createFileRoute("/api/public/hooks/revenue-worker")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const fail = await authenticateCronRequest(request);
+        if (fail) return fail;
+        const { processJobs, processOutbox, scheduleDailyPlaybooks } = await import("@/lib/revenue.server");
+        await scheduleDailyPlaybooks();
+        const jobs = await processJobs(30);
+        const outbox = await processOutbox(30);
+        return Response.json({ ok: true, jobs: jobs.length, outbox: outbox.length });
+      },
+    },
+  },
+});
