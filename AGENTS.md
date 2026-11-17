@@ -1,0 +1,3 @@
+- Azify Revenue is multi-tenant: every CRM table carries tenant_id with RLS via public.is_tenant_member; server functions in src/lib/crm.functions.ts re-check membership — never trust tenant from the browser alone.
+- Dashboard KPIs and their lists share the same query builders in crm.functions.ts so counts always match.
+- Legacy WhatsApp/community code and tables (gcom_*, whatsapp_*) are kept dormant for reuse in later prompts.
