@@ -58,7 +58,7 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
             if (email) await db.from("contact_identities").insert({ tenant_id: tenantId, contact_id: c.id, channel: "email", normalized_value: email });
           } else {
             const { data: cur } = await db.from("contacts").select("name,role").eq("id", contactId).maybeSingle();
-            const upd: Record<string, unknown> = { source_last: source };
+            const upd: { source_last: string; name?: string; role?: string } = { source_last: source };
             // nome do formulário substitui nome vazio ou só número (ex.: contato vindo do WhatsApp)
             if (lead.name && (!cur?.name || /^\+?[\d\s()-]+$/.test(cur.name))) upd.name = lead.name;
             if (lead.role && !cur?.role) upd.role = lead.role;
