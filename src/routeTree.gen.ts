@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAbmRouteImport } from './routes/_authenticated/abm'
+import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssistenteRouteImport } from './routes/_authenticated/assistente'
 import { Route as AuthenticatedCadenciasRouteImport } from './routes/_authenticated/cadencias'
 import { Route as AuthenticatedComunidadeRouteImport } from './routes/_authenticated/comunidade'
@@ -22,6 +23,7 @@ import { Route as AuthenticatedPaginasRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authenticated/relacionamento'
 import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sdr'
 import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
+import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
@@ -47,6 +49,11 @@ const AuthRoute = AuthRouteImport.update({
 const AuthenticatedAbmRoute = AuthenticatedAbmRouteImport.update({
   id: '/abm',
   path: '/abm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAssistenteRoute = AuthenticatedAssistenteRouteImport.update({
@@ -95,6 +102,11 @@ const AuthenticatedSuporteRoute = AuthenticatedSuporteRouteImport.update({
   path: '/suporte',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVisaoGeralRoute = AuthenticatedVisaoGeralRouteImport.update({
+  id: '/visao-geral',
+  path: '/visao-geral',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
   id: '/api/public/zapi-webhook',
   path: '/api/public/zapi-webhook',
@@ -141,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/abm': typeof AuthenticatedAbmRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
   '/assistente': typeof AuthenticatedAssistenteRoute
   '/cadencias': typeof AuthenticatedCadenciasRoute
   '/comunidade': typeof AuthenticatedComunidadeRoute
@@ -150,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
+  '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
@@ -162,6 +176,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/abm': typeof AuthenticatedAbmRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
   '/assistente': typeof AuthenticatedAssistenteRoute
   '/cadencias': typeof AuthenticatedCadenciasRoute
   '/comunidade': typeof AuthenticatedComunidadeRoute
@@ -171,6 +186,7 @@ export interface FileRoutesByTo {
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
+  '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
@@ -185,6 +201,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/abm': typeof AuthenticatedAbmRoute
+  '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assistente': typeof AuthenticatedAssistenteRoute
   '/_authenticated/cadencias': typeof AuthenticatedCadenciasRoute
   '/_authenticated/comunidade': typeof AuthenticatedComunidadeRoute
@@ -194,6 +211,7 @@ export interface FileRoutesById {
   '/_authenticated/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/_authenticated/sdr': typeof AuthenticatedSdrRoute
   '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
+  '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
@@ -208,6 +226,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/abm'
+    | '/agenda'
     | '/assistente'
     | '/cadencias'
     | '/comunidade'
@@ -217,6 +236,7 @@ export interface FileRouteTypes {
     | '/relacionamento'
     | '/sdr'
     | '/suporte'
+    | '/visao-geral'
     | '/api/public/zapi-webhook'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
@@ -229,6 +249,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/abm'
+    | '/agenda'
     | '/assistente'
     | '/cadencias'
     | '/comunidade'
@@ -238,6 +259,7 @@ export interface FileRouteTypes {
     | '/relacionamento'
     | '/sdr'
     | '/suporte'
+    | '/visao-geral'
     | '/api/public/zapi-webhook'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
@@ -251,6 +273,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/abm'
+    | '/_authenticated/agenda'
     | '/_authenticated/assistente'
     | '/_authenticated/cadencias'
     | '/_authenticated/comunidade'
@@ -260,6 +283,7 @@ export interface FileRouteTypes {
     | '/_authenticated/relacionamento'
     | '/_authenticated/sdr'
     | '/_authenticated/suporte'
+    | '/_authenticated/visao-geral'
     | '/api/public/zapi-webhook'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
@@ -310,6 +334,13 @@ declare module '@tanstack/react-router' {
       path: '/abm'
       fullPath: '/abm'
       preLoaderRoute: typeof AuthenticatedAbmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agenda': {
+      id: '/_authenticated/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AuthenticatedAgendaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/assistente': {
@@ -375,6 +406,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSuporteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/visao-geral': {
+      id: '/_authenticated/visao-geral'
+      path: '/visao-geral'
+      fullPath: '/visao-geral'
+      preLoaderRoute: typeof AuthenticatedVisaoGeralRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/zapi-webhook': {
       id: '/api/public/zapi-webhook'
       path: '/api/public/zapi-webhook'
@@ -429,6 +467,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAbmRoute: typeof AuthenticatedAbmRoute
+  AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedAssistenteRoute: typeof AuthenticatedAssistenteRoute
   AuthenticatedCadenciasRoute: typeof AuthenticatedCadenciasRoute
   AuthenticatedComunidadeRoute: typeof AuthenticatedComunidadeRoute
@@ -438,10 +477,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRelacionamentoRoute: typeof AuthenticatedRelacionamentoRoute
   AuthenticatedSdrRoute: typeof AuthenticatedSdrRoute
   AuthenticatedSuporteRoute: typeof AuthenticatedSuporteRoute
+  AuthenticatedVisaoGeralRoute: typeof AuthenticatedVisaoGeralRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAbmRoute: AuthenticatedAbmRoute,
+  AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedAssistenteRoute: AuthenticatedAssistenteRoute,
   AuthenticatedCadenciasRoute: AuthenticatedCadenciasRoute,
   AuthenticatedComunidadeRoute: AuthenticatedComunidadeRoute,
@@ -451,6 +492,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRelacionamentoRoute: AuthenticatedRelacionamentoRoute,
   AuthenticatedSdrRoute: AuthenticatedSdrRoute,
   AuthenticatedSuporteRoute: AuthenticatedSuporteRoute,
+  AuthenticatedVisaoGeralRoute: AuthenticatedVisaoGeralRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
