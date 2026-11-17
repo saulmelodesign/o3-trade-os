@@ -216,6 +216,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "abm_stakeholders_contact_fk"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
             foreignKeyName: "abm_stakeholders_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -660,6 +667,13 @@ export type Database = {
           title?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "appointments_contact_fk"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
           {
             foreignKeyName: "appointments_tenant_id_fkey"
             columns: ["tenant_id"]
@@ -1389,6 +1403,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "conversations_contact_fk"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
             foreignKeyName: "conversations_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -1697,6 +1718,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "event_registrations_contact_fk"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
             foreignKeyName: "event_registrations_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -1737,6 +1765,13 @@ export type Database = {
           tenant_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "form_submissions_contact_fk"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
           {
             foreignKeyName: "form_submissions_tenant_id_fkey"
             columns: ["tenant_id"]
@@ -3289,6 +3324,13 @@ export type Database = {
           tenant_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "tickets_contact_fk"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
           {
             foreignKeyName: "tickets_tenant_id_fkey"
             columns: ["tenant_id"]

@@ -1,9 +1,12 @@
 # Azify Revenue — roadmap
 - [x] 01 Fundação e CRM
-- [ ] 02 WhatsApp e conversas (próxima)
-- [ ] 03 Assistente e qualificação
-- [ ] 04 Agenda e follow-up
-- [ ] 05 Playbook automático
-- [ ] 11 Homologação e piloto (antes de operação real)
-- [ ] 06 SDR e disparos · 07 ABM e brindes · 08 Captação nativa · 09 Comunidade · 10 Suporte
-- [ ] 12 E-mail (somente fase 2) · 13 Escala comercial (após piloto)
+- [x] 02 WhatsApp e conversas (modo demo testado; modo real pendente de teste ponta a ponta)
+- [x] 03 Assistente e qualificação (rascunho + 30+ cenários; automático só por admin)
+- [x] 04 Agenda interna e follow-up (Google Calendar: adaptador pendente de conexão)
+- [x] 05 Playbook automático
+- [x] 06 SDR e disparos · 07 ABM e brindes · 08 Páginas/bio/eventos · 09 Comunidade · 10 Suporte/relacionamento
+- [x] 11 Operação: teto de IA, painel, fila (relatório de piloto e restauração de backup pendentes)
+- [ ] Teste real com WhatsApp conectado — aguarda colar a URL de webhook na Z-API e trocar para modo Real
+- [ ] Google Calendar — aguarda decisão/conexão da conta
+- [ ] 12 E-mail — somente fase 2 (não ativado, conforme o pacote)
+- [ ] 13 Escala comercial (cobrança/planos) — após validação do piloto

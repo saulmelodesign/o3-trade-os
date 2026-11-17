@@ -1,3 +1,7 @@
 - Azify Revenue is multi-tenant: every CRM table carries tenant_id with RLS via public.is_tenant_member; server functions in src/lib/crm.functions.ts re-check membership — never trust tenant from the browser alone.
 - Dashboard KPIs and their lists share the same query builders in crm.functions.ts so counts always match.
 - Legacy WhatsApp/community code and tables (gcom_*, whatsapp_*) are kept dormant for reuse in later prompts.
+- Revenue modules (02–11) share one engine: src/lib/revenue.server.ts (outbox with unique action_key + lease, jobs, Z-API webhook, AI with budget reservation) and src/lib/revenue.functions.ts (tenant-checked CRUD whitelist + actions); pure rules live in src/lib/revenue-core.ts with tests — keep business rules there.
+- Every WhatsApp send goes through the outbox and is re-checked for eligibility at send time; never call Z-API directly from UI actions.
+- Z-API callbacks are unsigned: tenant is resolved only from the per-integration secret URL (/api/public/revenue/webhook/$secret); never trust tenant ids in payloads.
+- Background work runs in /api/public/hooks/revenue-worker (cron every minute), never browser timers.

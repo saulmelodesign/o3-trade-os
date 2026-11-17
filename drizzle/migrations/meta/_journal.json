@@ -50,6 +50,13 @@
       "when": 1794917387708,
       "tag": "0006_revenue_modules_02_11",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794921043313,
+      "tag": "0007_revenue_contact_links",
+      "breakpoints": true
     }
   ]
 }
