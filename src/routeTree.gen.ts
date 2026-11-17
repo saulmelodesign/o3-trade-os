@@ -10,17 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
-import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
-import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
-import { Route as AppMembrosRouteImport } from './routes/_app.membros'
-import { Route as AppSdrRouteImport } from './routes/_app.sdr'
-import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
-import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
-import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
-import { Route as AppGruposNovoDisparoRouteImport } from './routes/_app.grupos.novo-disparo'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
@@ -34,59 +24,10 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppRoute = AppRouteImport.update({
-  id: '/_app',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AppDashboardRoute = AppDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppGcomAdminRoute = AppGcomAdminRouteImport.update({
-  id: '/gcom-admin',
-  path: '/gcom-admin',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppGcomPlaybooksRoute = AppGcomPlaybooksRouteImport.update({
-  id: '/gcom-playbooks',
-  path: '/gcom-playbooks',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMembrosRoute = AppMembrosRouteImport.update({
-  id: '/membros',
-  path: '/membros',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSdrRoute = AppSdrRouteImport.update({
-  id: '/sdr',
-  path: '/sdr',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppUsuariosRoute = AppUsuariosRouteImport.update({
-  id: '/usuarios',
-  path: '/usuarios',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppGruposIndexRoute = AppGruposIndexRouteImport.update({
-  id: '/grupos/',
-  path: '/grupos/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppGruposGroupIdRoute = AppGruposGroupIdRouteImport.update({
-  id: '/grupos/$groupId',
-  path: '/grupos/$groupId',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppGruposNovoDisparoRoute = AppGruposNovoDisparoRouteImport.update({
-  id: '/grupos/novo-disparo',
-  path: '/grupos/novo-disparo',
-  getParentRoute: () => AppRoute,
 } as any)
 const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
   id: '/api/public/zapi-webhook',
@@ -133,16 +74,7 @@ const ApiPublicHooksSyncProfilePhotosRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/dashboard': typeof AppDashboardRoute
-  '/gcom-admin': typeof AppGcomAdminRoute
-  '/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/membros': typeof AppMembrosRoute
-  '/sdr': typeof AppSdrRoute
-  '/usuarios': typeof AppUsuariosRoute
-  '/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
-  '/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -153,16 +85,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/dashboard': typeof AppDashboardRoute
-  '/gcom-admin': typeof AppGcomAdminRoute
-  '/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/membros': typeof AppMembrosRoute
-  '/sdr': typeof AppSdrRoute
-  '/usuarios': typeof AppUsuariosRoute
-  '/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
-  '/grupos': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -173,18 +96,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
-  '/_app/dashboard': typeof AppDashboardRoute
-  '/_app/gcom-admin': typeof AppGcomAdminRoute
-  '/_app/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/_app/membros': typeof AppMembrosRoute
-  '/_app/sdr': typeof AppSdrRoute
-  '/_app/usuarios': typeof AppUsuariosRoute
-  '/_app/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/_app/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
-  '/_app/grupos/': typeof AppGruposIndexRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -197,16 +110,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
-    | '/dashboard'
-    | '/gcom-admin'
-    | '/gcom-playbooks'
-    | '/membros'
-    | '/sdr'
-    | '/usuarios'
-    | '/grupos/$groupId'
-    | '/grupos/novo-disparo'
     | '/api/public/zapi-webhook'
-    | '/grupos/'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -217,16 +121,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
-    | '/dashboard'
-    | '/gcom-admin'
-    | '/gcom-playbooks'
-    | '/membros'
-    | '/sdr'
-    | '/usuarios'
-    | '/grupos/$groupId'
-    | '/grupos/novo-disparo'
     | '/api/public/zapi-webhook'
-    | '/grupos'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -236,18 +131,8 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/_app'
     | '/auth'
-    | '/_app/dashboard'
-    | '/_app/gcom-admin'
-    | '/_app/gcom-playbooks'
-    | '/_app/membros'
-    | '/_app/sdr'
-    | '/_app/usuarios'
-    | '/_app/grupos/$groupId'
-    | '/_app/grupos/novo-disparo'
     | '/api/public/zapi-webhook'
-    | '/_app/grupos/'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -258,7 +143,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
@@ -278,82 +162,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app': {
-      id: '/_app'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AppRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/auth': {
       id: '/auth'
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_app/dashboard': {
-      id: '/_app/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AppDashboardRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/gcom-admin': {
-      id: '/_app/gcom-admin'
-      path: '/gcom-admin'
-      fullPath: '/gcom-admin'
-      preLoaderRoute: typeof AppGcomAdminRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/gcom-playbooks': {
-      id: '/_app/gcom-playbooks'
-      path: '/gcom-playbooks'
-      fullPath: '/gcom-playbooks'
-      preLoaderRoute: typeof AppGcomPlaybooksRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/membros': {
-      id: '/_app/membros'
-      path: '/membros'
-      fullPath: '/membros'
-      preLoaderRoute: typeof AppMembrosRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/sdr': {
-      id: '/_app/sdr'
-      path: '/sdr'
-      fullPath: '/sdr'
-      preLoaderRoute: typeof AppSdrRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/usuarios': {
-      id: '/_app/usuarios'
-      path: '/usuarios'
-      fullPath: '/usuarios'
-      preLoaderRoute: typeof AppUsuariosRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/grupos/': {
-      id: '/_app/grupos/'
-      path: '/grupos'
-      fullPath: '/grupos/'
-      preLoaderRoute: typeof AppGruposIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/grupos/$groupId': {
-      id: '/_app/grupos/$groupId'
-      path: '/grupos/$groupId'
-      fullPath: '/grupos/$groupId'
-      preLoaderRoute: typeof AppGruposGroupIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/grupos/novo-disparo': {
-      id: '/_app/grupos/novo-disparo'
-      path: '/grupos/novo-disparo'
-      fullPath: '/grupos/novo-disparo'
-      preLoaderRoute: typeof AppGruposNovoDisparoRouteImport
-      parentRoute: typeof AppRoute
     }
     '/api/public/zapi-webhook': {
       id: '/api/public/zapi-webhook'
@@ -407,35 +221,8 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AppRouteChildren {
-  AppDashboardRoute: typeof AppDashboardRoute
-  AppGcomAdminRoute: typeof AppGcomAdminRoute
-  AppGcomPlaybooksRoute: typeof AppGcomPlaybooksRoute
-  AppMembrosRoute: typeof AppMembrosRoute
-  AppSdrRoute: typeof AppSdrRoute
-  AppUsuariosRoute: typeof AppUsuariosRoute
-  AppGruposGroupIdRoute: typeof AppGruposGroupIdRoute
-  AppGruposNovoDisparoRoute: typeof AppGruposNovoDisparoRoute
-  AppGruposIndexRoute: typeof AppGruposIndexRoute
-}
-
-const AppRouteChildren: AppRouteChildren = {
-  AppDashboardRoute: AppDashboardRoute,
-  AppGcomAdminRoute: AppGcomAdminRoute,
-  AppGcomPlaybooksRoute: AppGcomPlaybooksRoute,
-  AppMembrosRoute: AppMembrosRoute,
-  AppSdrRoute: AppSdrRoute,
-  AppUsuariosRoute: AppUsuariosRoute,
-  AppGruposGroupIdRoute: AppGruposGroupIdRoute,
-  AppGruposNovoDisparoRoute: AppGruposNovoDisparoRoute,
-  AppGruposIndexRoute: AppGruposIndexRoute,
-}
-
-const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,
