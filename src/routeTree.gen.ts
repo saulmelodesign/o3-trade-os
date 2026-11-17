@@ -26,6 +26,7 @@ import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authe
 import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sdr'
 import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
 import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
+import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm.index'
 import { Route as AuthenticatedCrmEmpresasRouteImport } from './routes/_authenticated/crm.empresas'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
@@ -36,9 +37,11 @@ import { Route as AuthenticatedCrmOportunidadesIdRouteImport } from './routes/_a
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
+import { Route as ApiPublicHooksRevenueWorkerRouteImport } from './routes/api/public/hooks/revenue-worker'
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
 import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
 import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
+import { Route as ApiPublicRevenueWebhookSecretRouteImport } from './routes/api/public/revenue/webhook/$secret'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -126,6 +129,11 @@ const AuthenticatedVisaoGeralRoute = AuthenticatedVisaoGeralRouteImport.update({
   path: '/visao-geral',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const RTokenRoute = RTokenRouteImport.update({
+  id: '/r/$token',
+  path: '/r/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedCrmIndexRoute = AuthenticatedCrmIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -183,6 +191,12 @@ const ApiPublicHooksReconcileGroupsRoute =
     path: '/api/public/hooks/reconcile-groups',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRevenueWorkerRoute =
+  ApiPublicHooksRevenueWorkerRouteImport.update({
+    id: '/api/public/hooks/revenue-worker',
+    path: '/api/public/hooks/revenue-worker',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRunBroadcastsRoute =
   ApiPublicHooksRunBroadcastsRouteImport.update({
     id: '/api/public/hooks/run-broadcasts',
@@ -199,6 +213,12 @@ const ApiPublicHooksSyncProfilePhotosRoute =
   ApiPublicHooksSyncProfilePhotosRouteImport.update({
     id: '/api/public/hooks/sync-profile-photos',
     path: '/api/public/hooks/sync-profile-photos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicRevenueWebhookSecretRoute =
+  ApiPublicRevenueWebhookSecretRouteImport.update({
+    id: '/api/public/revenue/webhook/$secret',
+    path: '/api/public/revenue/webhook/$secret',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -219,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/r/$token': typeof RTokenRoute
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/crm/': typeof AuthenticatedCrmIndexRoute
@@ -227,11 +248,13 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
+  '/api/public/hooks/revenue-worker': typeof ApiPublicHooksRevenueWorkerRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
   '/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -249,6 +272,7 @@ export interface FileRoutesByTo {
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/r/$token': typeof RTokenRoute
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/crm': typeof AuthenticatedCrmIndexRoute
@@ -257,11 +281,13 @@ export interface FileRoutesByTo {
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
+  '/api/public/hooks/revenue-worker': typeof ApiPublicHooksRevenueWorkerRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
   '/crm/leads': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -282,6 +308,7 @@ export interface FileRoutesById {
   '/_authenticated/sdr': typeof AuthenticatedSdrRoute
   '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
   '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/r/$token': typeof RTokenRoute
   '/_authenticated/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
@@ -290,11 +317,13 @@ export interface FileRoutesById {
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
+  '/api/public/hooks/revenue-worker': typeof ApiPublicHooksRevenueWorkerRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
   '/_authenticated/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/_authenticated/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -315,6 +344,7 @@ export interface FileRouteTypes {
     | '/sdr'
     | '/suporte'
     | '/visao-geral'
+    | '/r/$token'
     | '/crm/empresas'
     | '/api/public/zapi-webhook'
     | '/crm/'
@@ -323,11 +353,13 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
+    | '/api/public/hooks/revenue-worker'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
     | '/crm/leads/'
     | '/crm/oportunidades/'
+    | '/api/public/revenue/webhook/$secret'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -345,6 +377,7 @@ export interface FileRouteTypes {
     | '/sdr'
     | '/suporte'
     | '/visao-geral'
+    | '/r/$token'
     | '/crm/empresas'
     | '/api/public/zapi-webhook'
     | '/crm'
@@ -353,11 +386,13 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
+    | '/api/public/hooks/revenue-worker'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
     | '/crm/leads'
     | '/crm/oportunidades'
+    | '/api/public/revenue/webhook/$secret'
   id:
     | '__root__'
     | '/'
@@ -377,6 +412,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sdr'
     | '/_authenticated/suporte'
     | '/_authenticated/visao-geral'
+    | '/r/$token'
     | '/_authenticated/crm/empresas'
     | '/api/public/zapi-webhook'
     | '/_authenticated/crm/'
@@ -385,24 +421,29 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
+    | '/api/public/hooks/revenue-worker'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
     | '/_authenticated/crm/leads/'
     | '/_authenticated/crm/oportunidades/'
+    | '/api/public/revenue/webhook/$secret'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  RTokenRoute: typeof RTokenRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
   ApiPublicHooksLearnPlaybooksRoute: typeof ApiPublicHooksLearnPlaybooksRoute
   ApiPublicHooksReconcileGroupsRoute: typeof ApiPublicHooksReconcileGroupsRoute
+  ApiPublicHooksRevenueWorkerRoute: typeof ApiPublicHooksRevenueWorkerRoute
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
   ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
   ApiPublicHooksSyncProfilePhotosRoute: typeof ApiPublicHooksSyncProfilePhotosRoute
+  ApiPublicRevenueWebhookSecretRoute: typeof ApiPublicRevenueWebhookSecretRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -526,6 +567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVisaoGeralRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/r/$token': {
+      id: '/r/$token'
+      path: '/r/$token'
+      fullPath: '/r/$token'
+      preLoaderRoute: typeof RTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/crm/': {
       id: '/_authenticated/crm/'
       path: '/'
@@ -596,6 +644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksReconcileGroupsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/revenue-worker': {
+      id: '/api/public/hooks/revenue-worker'
+      path: '/api/public/hooks/revenue-worker'
+      fullPath: '/api/public/hooks/revenue-worker'
+      preLoaderRoute: typeof ApiPublicHooksRevenueWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/run-broadcasts': {
       id: '/api/public/hooks/run-broadcasts'
       path: '/api/public/hooks/run-broadcasts'
@@ -615,6 +670,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/sync-profile-photos'
       fullPath: '/api/public/hooks/sync-profile-photos'
       preLoaderRoute: typeof ApiPublicHooksSyncProfilePhotosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/revenue/webhook/$secret': {
+      id: '/api/public/revenue/webhook/$secret'
+      path: '/api/public/revenue/webhook/$secret'
+      fullPath: '/api/public/revenue/webhook/$secret'
+      preLoaderRoute: typeof ApiPublicRevenueWebhookSecretRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -683,13 +745,16 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  RTokenRoute: RTokenRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,
   ApiPublicHooksLearnPlaybooksRoute: ApiPublicHooksLearnPlaybooksRoute,
   ApiPublicHooksReconcileGroupsRoute: ApiPublicHooksReconcileGroupsRoute,
+  ApiPublicHooksRevenueWorkerRoute: ApiPublicHooksRevenueWorkerRoute,
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
   ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
   ApiPublicHooksSyncProfilePhotosRoute: ApiPublicHooksSyncProfilePhotosRoute,
+  ApiPublicRevenueWebhookSecretRoute: ApiPublicRevenueWebhookSecretRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
