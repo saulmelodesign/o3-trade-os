@@ -7,6 +7,11 @@ import { useActiveTenant } from "@/hooks/use-tenant";
 import { ROLE_LABELS } from "@/lib/crm-core";
 import { ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
 import { Input } from "@/components/ui/input";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { Card, Pill, Stat, fmtDT } from "@/components/revenue/kit";
+import { useAction, useSave } from "@/hooks/use-rows";
+import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, setBudget } from "@/lib/revenue.functions";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — Azify Revenue" }, { name: "description", content: "Empresa, usuários e pipeline." }] }),
@@ -43,6 +48,8 @@ function Settings() {
             </ul>
             <p className="mt-3 text-xs text-muted-foreground">Convites por e-mail entram na fase 2 (e-mail desativado no piloto).</p>
           </section>
+          <WhatsAppSection />
+          <OpsSection />
           <section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
             <h2 className="mb-3 text-sm font-semibold">Etapas do pipeline</h2>
             <ul className="grid gap-2 sm:grid-cols-2">
@@ -68,5 +75,57 @@ function Settings() {
         </div>
       )}
     </div>
+  );
+}
+
+function WhatsAppSection() {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(ensureIntegration);
+  const check = useServerFn(checkConnection);
+  const rotate = useServerFn(rotateWebhookSecret);
+  const { save } = useSave();
+  const act = useAction();
+  const q = useQuery({ queryKey: ["integration", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
+  const i = q.data;
+  if (!i) return <Card title="WhatsApp (Z-API)"><LoadingState /></Card>;
+  const url = i.webhook_secret ? `${window.location.origin}/api/public/revenue/webhook/${i.webhook_secret}` : null;
+  const admin = tenant.role === "admin";
+  return (
+    <Card title="WhatsApp (Z-API)" actions={<Pill tone={i.mode === "demo" ? "muted" : i.status === "conectado" ? "ok" : "danger"}>{i.mode === "demo" ? "modo demo" : i.status}</Pill>}>
+      <div className="space-y-2 text-sm">
+        <p className="text-muted-foreground">Modo demo não envia nada ao WhatsApp. Modo real usa as credenciais Z-API guardadas no servidor ({i.credentialsConfigured ? "configuradas" : "ausentes"}).</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant={i.mode === "demo" ? "default" : "outline"} disabled={!admin} onClick={() => save("integrations", { id: i.id, mode: "demo", status: "demo", paused: false }, "Modo demo")}>Demo</Button>
+          <Button size="sm" variant={i.mode === "real" ? "default" : "outline"} disabled={!admin || !i.credentialsConfigured} onClick={async () => { await save("integrations", { id: i.id, mode: "real" }, "Modo real"); await act(check({ data: { tenantId: tenant.id, id: i.id } }), (r) => (r.connected ? "Instância conectada" : `Desconectada: ${r.detail ?? ""}`)); }}>Real</Button>
+          {i.mode === "real" && <Button size="sm" variant="ghost" onClick={() => act(check({ data: { tenantId: tenant.id, id: i.id } }), (r) => (r.connected ? "Conectada — fila retomada" : `Desconectada: ${r.detail ?? ""}`))}>Testar conexão</Button>}
+        </div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={i.human_on_device} disabled={!admin} onChange={(e) => save("integrations", { id: i.id, human_on_device: e.target.checked })} />Mensagem enviada pelo aparelho = atendimento humano</label>
+        {url && <div><p className="text-xs text-muted-foreground">URL de webhook (cole nos campos da Z-API). A Z-API não assina callbacks; este endereço secreto é a proteção — não compartilhe.</p>
+          <code className="block break-all rounded bg-muted p-2 text-xs">{url}</code>
+          <Button size="sm" variant="ghost" onClick={() => act(rotate({ data: { tenantId: tenant.id, id: i.id } }), "Novo endereço gerado — atualize na Z-API")}>Gerar novo endereço</Button></div>}
+        {i.last_error && <p className="text-xs text-destructive">{i.last_error}</p>}
+      </div>
+    </Card>
+  );
+}
+
+function OpsSection() {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(opsOverview);
+  const budget = useServerFn(setBudget);
+  const worker = useServerFn(runWorkerNow);
+  const act = useAction();
+  const q = useQuery({ queryKey: ["ops", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
+  const o = q.data;
+  return (
+    <Card title="Operação e consumo" actions={<Button size="sm" variant="outline" onClick={() => act(worker({ data: { tenantId: tenant.id } }), (r) => `${r.jobs} tarefas e ${r.outbox} envios processados`)}>Processar fila agora</Button>}>
+      {!o ? <LoadingState /> : <div className="space-y-3 text-sm">
+        {o.level >= 70 && <p className="rounded-lg bg-destructive/10 p-2 text-destructive">Consumo de IA em {o.level}% do teto{o.level === 100 ? " — análises e automações pausadas" : ""}.</p>}
+        <div className="grid grid-cols-2 gap-2"><Stat label="IA no mês (US$ est.)" value={`${o.spent.toFixed(2)} / ${o.budget}`} /><Stat label="Fila mais antiga" value={o.oldestPending ? fmtDT(o.oldestPending) : "vazia"} /><Stat label="Falhas / incertos" value={`${o.failed} / ${o.uncertain}`} hint={`de ${o.totalOutbox} envios`} /><Stat label="Tarefas com falha" value={o.jobsFailed} /></div>
+        <p className="text-xs text-muted-foreground">Último playbook: {o.lastPlaybook ? `${fmtDT(o.lastPlaybook.created_at)} (${o.lastPlaybook.messages_analyzed} msgs)` : "nunca"} · <Link to="/assistente" search={{ tab: "playbook" }} className="text-primary hover:underline">Playbook automático</Link> · <Link to="/mensagens" className="text-primary hover:underline">Fila de mensagens</Link></p>
+        {tenant.role === "admin" && <label className="flex items-center gap-2">Teto mensal de IA (US$) <Input type="number" className="w-28" defaultValue={o.budget} onBlur={(e) => act(budget({ data: { tenantId: tenant.id, budget: +e.target.value } }), "Teto atualizado")} /></label>}
+        <p className="text-xs text-muted-foreground">Rotina automática no servidor a cada minuto (funciona com o navegador fechado). E-mail fica desativado nesta fase.</p>
+      </div>}
+    </Card>
   );
 }
