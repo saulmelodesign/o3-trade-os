@@ -1,3 +1,4 @@
+import { previewAutoLogin } from "@/lib/preview-login.functions";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +29,13 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
+      if (data.session) return navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
+      previewAutoLogin()
+        .then(({ tokenHash }) => supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" }))
+        .then(({ error }) => {
+          if (!error) navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
+        })
+        .catch(() => {});
     });
   }, [navigate]);
 
