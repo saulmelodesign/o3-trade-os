@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { mapSiteFormFields } from "@/lib/revenue-core";
+import { mapSiteFormFields, shouldOpenDealForConversion } from "@/lib/revenue-core";
 import { normalizeEmail, normalizePhone } from "@/lib/crm-core";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
@@ -45,6 +45,9 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
         let contactId: string | null = null;
         if (phone || email) {
           const vals = [phone, email].filter(Boolean) as string[];
+          // WhatsApp do Brasil às vezes guarda o celular sem o 9 extra (e vice-versa)
+          if (phone && /^55\d{2}9\d{8}$/.test(phone)) vals.push(phone.slice(0, 4) + phone.slice(5));
+          if (phone && /^55\d{2}[6-9]\d{7}$/.test(phone)) vals.push(phone.slice(0, 4) + "9" + phone.slice(4));
           const { data: idn } = await db.from("contact_identities").select("contact_id").eq("tenant_id", tenantId).in("normalized_value", vals).limit(1);
           contactId = idn?.[0]?.contact_id ?? null;
           if (!contactId) {
@@ -54,8 +57,26 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
             if (phone) await db.from("contact_identities").insert({ tenant_id: tenantId, contact_id: c.id, channel: "phone", normalized_value: phone });
             if (email) await db.from("contact_identities").insert({ tenant_id: tenantId, contact_id: c.id, channel: "email", normalized_value: email });
           } else {
-            await db.from("contacts").update({ source_last: source }).eq("id", contactId);
+            const { data: cur } = await db.from("contacts").select("name,role").eq("id", contactId).maybeSingle();
+            const upd: { source_last: string; name?: string; role?: string } = { source_last: source };
+            // nome do formulário substitui nome vazio ou só número (ex.: contato vindo do WhatsApp)
+            if (lead.name && (!cur?.name || /^\+?[\d\s()-]+$/.test(cur.name))) upd.name = lead.name;
+            if (lead.role && !cur?.role) upd.role = lead.role;
+            await db.from("contacts").update(upd).eq("id", contactId);
+            for (const [ch, v] of [["phone", phone], ["email", email]] as const) {
+              if (v) await db.from("contact_identities").upsert({ tenant_id: tenantId, contact_id: contactId, channel: ch, normalized_value: v }, { onConflict: "tenant_id,channel,normalized_value", ignoreDuplicates: true });
+            }
           }
+          await db.from("contacts").update({ last_conversion_at: new Date().toISOString() }).eq("id", contactId);
+          if (lead.company) {
+            const { data: c } = await db.from("contacts").select("company_id").eq("id", contactId).maybeSingle();
+            if (c && !c.company_id) {
+              const { data: found } = await db.from("companies").select("id").eq("tenant_id", tenantId).ilike("name", lead.company.replace(/[%_]/g, "")).maybeSingle();
+              const compId = found?.id ?? (await db.from("companies").insert({ tenant_id: tenantId, name: lead.company }).select("id").single()).data?.id;
+              if (compId) await db.from("contacts").update({ company_id: compId }).eq("id", contactId);
+            }
+          }
+          await openDealIfNone(db, tenantId, contactId, lead.name ?? lead.email ?? "Lead do site", d.form);
         }
         const { error } = await db.from("form_submissions").insert({
           tenant_id: tenantId, page_id: null, origin: "site", idempotency_key: d.submissionId, contact_id: contactId,
@@ -68,3 +89,17 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
     },
   },
 });
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function openDealIfNone(db: any, tenantId: string, contactId: string, name: string, form?: string) {
+  const { data: links } = await db.from("deal_contacts").select("deal:deals(id,stage:stages(is_closed))").eq("tenant_id", tenantId).eq("contact_id", contactId);
+  const open = (links ?? []).filter((l: { deal: { stage: { is_closed: boolean } | null } | null }) => l.deal && !l.deal.stage?.is_closed).length;
+  if (!shouldOpenDealForConversion(open)) return;
+  const { data: pipes } = await db.from("pipelines").select("id,is_default").eq("tenant_id", tenantId).order("is_default", { ascending: false }).order("created_at").limit(1);
+  const pipe = pipes?.[0]; if (!pipe) return;
+  const { data: stage } = await db.from("stages").select("id").eq("pipeline_id", pipe.id).eq("is_closed", false).order("position").limit(1).maybeSingle();
+  if (!stage) return;
+  const { data: c } = await db.from("contacts").select("company_id").eq("id", contactId).maybeSingle();
+  const { data: deal } = await db.from("deals").insert({ tenant_id: tenantId, primary_contact_id: contactId, company_id: c?.company_id ?? null, pipeline_id: pipe.id, stage_id: stage.id, title: `${name} — ${(form || "Formulário do site").slice(0, 60)}`, next_step: "Responder conversão do site" }).select("id").single();
+  if (deal) await db.from("deal_contacts").insert({ tenant_id: tenantId, deal_id: deal.id, contact_id: contactId, is_primary: true });
+}

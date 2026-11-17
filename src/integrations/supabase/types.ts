@@ -1285,6 +1285,7 @@ export type Database = {
           company_id: string | null
           created_at: string
           id: string
+          last_conversion_at: string | null
           lifecycle: string
           name: string
           opted_out_at: string | null
@@ -1301,6 +1302,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           id?: string
+          last_conversion_at?: string | null
           lifecycle?: string
           name: string
           opted_out_at?: string | null
@@ -1317,6 +1319,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           id?: string
+          last_conversion_at?: string | null
           lifecycle?: string
           name?: string
           opted_out_at?: string | null
@@ -2285,6 +2288,50 @@ export type Database = {
           },
         ]
       }
+      message_templates: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          cta: string | null
+          id: string
+          name: string
+          preset_key: string | null
+          scope: string
+          tenant_id: string
+        }
+        Insert: {
+          body?: string
+          category?: string
+          created_at?: string
+          cta?: string | null
+          id?: string
+          name: string
+          preset_key?: string | null
+          scope?: string
+          tenant_id: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          cta?: string | null
+          id?: string
+          name?: string
+          preset_key?: string | null
+          scope?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_templates_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           attachment_path: string | null
@@ -3050,6 +3097,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          preset_key: string | null
           steps: Json
           tenant_id: string
           trigger: string
@@ -3060,6 +3108,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          preset_key?: string | null
           steps?: Json
           tenant_id: string
           trigger: string
@@ -3070,6 +3119,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          preset_key?: string | null
           steps?: Json
           tenant_id?: string
           trigger?: string

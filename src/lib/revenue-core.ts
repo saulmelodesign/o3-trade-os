@@ -193,7 +193,7 @@ const FIELD_ALIASES: Record<keyof SiteFormLead, string[]> = {
   email: ["email", "e-mail", "mail", "your-email", "email_lead"],
   phone: ["phone", "telefone", "tel", "celular", "whatsapp", "mobile", "mobile_phone", "personal_phone", "your-phone"],
   company: ["company", "empresa", "company_name", "organizacao", "organization"],
-  role: ["role", "cargo", "job_title", "funcao"],
+  role: ["role", "cargo", "cargo_atual", "job_title", "jobtitle", "funcao"],
 };
 /** Mapeia campos arbitrários de um formulário de site para o lead. Prioriza nomes conhecidos e cai para heurística por conteúdo. */
 export function mapSiteFormFields(fields: Record<string, unknown>): SiteFormLead {
@@ -201,8 +201,12 @@ export function mapSiteFormFields(fields: Record<string, unknown>): SiteFormLead
   for (const [k, v] of Object.entries(fields)) {
     if (typeof v !== "string" && typeof v !== "number") continue;
     const val = String(v).trim();
-    if (val) norm[k.toLowerCase().replace(/[\[\]]/g, "").trim()] = val.slice(0, 300);
+    if (val) norm[k.toLowerCase().replace(/^\d+-\d+\//, "").replace(/[\[\]]/g, "").trim()] = val.slice(0, 300);
   }
+  // HubSpot e similares separam nome e sobrenome
+  const first = norm.firstname ?? norm.first_name ?? norm.primeiro_nome;
+  const last = norm.lastname ?? norm.last_name ?? norm.sobrenome;
+  if (first && !norm.name) norm.name = [first, last].filter(Boolean).join(" ");
   const out: SiteFormLead = { name: null, email: null, phone: null, company: null, role: null };
   for (const key of Object.keys(FIELD_ALIASES) as (keyof SiteFormLead)[]) {
     for (const a of FIELD_ALIASES[key]) if (norm[a]) { out[key] = norm[a]; break; }
@@ -212,4 +216,9 @@ export function mapSiteFormFields(fields: Record<string, unknown>): SiteFormLead
   if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) out.email = null;
   if (out.name && /@/.test(out.name)) out.name = null;
   return out;
+}
+
+/** Cria oportunidade para quem converteu no site só se o lead não tiver nenhuma em aberto. */
+export function shouldOpenDealForConversion(openDeals: number): boolean {
+  return openDeals === 0;
 }

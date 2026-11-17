@@ -23,9 +23,9 @@ function LeadPage() {
   const { id } = Route.useParams();
   const tenant = useActiveTenant();
   const fn = useServerFn(getLead);
-  const q = useQuery({ queryKey: ["lead", tenant.id, id], queryFn: () => fn({ data: { tenantId: tenant.id, id } }) });
+  const q = useQuery({ queryKey: ["lead", tenant.id, id], queryFn: () => fn({ data: { tenantId: tenant.id, id } }), retry: 3, retryDelay: (n) => 400 * (n + 1) });
   if (q.isLoading) return <LoadingState />;
-  if (q.error) return <div className="p-6"><ErrorState message={(q.error as Error).message} /></div>;
+  if (q.error) return <div className="space-y-2 p-6"><ErrorState message={(q.error as Error).message} /><Button size="sm" variant="outline" onClick={() => q.refetch()}>Tentar novamente</Button></div>;
   const c = q.data;
   if (!c) return <div className="p-6"><ErrorState message="Lead não encontrado nesta empresa." /></div>;
   const company = c.company as { id: string; name: string; segment: string | null } | null;
@@ -47,6 +47,7 @@ function LeadPage() {
               {ids.length === 0 && <li className="text-muted-foreground">Sem telefone ou e-mail</li>}
             </ul>
             <p className="mt-3 text-xs text-muted-foreground">Origem: {c.source_first ?? "—"}{c.source_last && c.source_last !== c.source_first ? ` · Última: ${c.source_last}` : ""}</p>
+            {c.last_conversion_at && <p className="text-xs text-muted-foreground">Última conversão: {new Date(c.last_conversion_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>}
           </section>
           <EditLead id={c.id} name={c.name} role={c.role ?? ""} companyName={company?.name ?? ""} />
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
