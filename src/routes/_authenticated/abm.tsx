@@ -10,6 +10,7 @@ import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit"
 import { formatBRL } from "@/lib/crm-core";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TemplateLibrary } from "@/components/revenue/template-library";
 
 export const Route = createFileRoute("/_authenticated/abm")({
   head: () => ({ meta: [{ title: "ABM — Azify Revenue" }, { name: "description", content: "Programa ABM por cluster: ondas, mapa de poder, 10 toques, brindes e links rastreados." }] }),
@@ -30,6 +31,7 @@ function Abm() {
         </form>} />
       {progs.data?.rows.length ? <div className="flex flex-wrap gap-2">{progs.data.rows.map((p) => <Button key={p.id} size="sm" variant={prog?.id === p.id ? "default" : "outline"} onClick={() => setSel(p.id)}>{p.name}</Button>)}</div> : null}
       {prog ? <Program prog={prog} /> : <EmptyState title="Nenhum programa ABM" />}
+      <TemplateLibrary scope="abm" title="Modelos ABM por toque" />
     </div>
   );
 }

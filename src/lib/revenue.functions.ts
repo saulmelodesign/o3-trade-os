@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ABM_TOUCHES, DEFAULT_BOOKING, EVAL_CASES, asksForHuman, budgetLevel, generateSlots, isOptOut, planWaves, reminderTimes, renderTemplate, sanitizeBlocks, type BookingRules,
 } from "./revenue-core";
+import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any;
@@ -19,9 +20,9 @@ async function member(sb: DB, tenantId: string, roles?: string[]) {
 const MANAGERS = ["admin", "gestor"];
 
 // ---------- CRUD genérico (RLS + checagem de membro; tenant_id sempre forçado no servidor) ----------
-const TABLES = ["conversations", "messages", "agent_versions", "knowledge_sources", "qualification_results", "ai_runs", "evaluation_cases", "appointments", "sequences", "enrollments", "playbook_suggestions", "playbook_runs", "campaigns", "campaign_recipients", "abm_programs", "abm_accounts", "abm_stakeholders", "abm_touches", "abm_shipments", "tracked_links", "track_events", "pages", "page_versions", "page_events", "form_submissions", "event_registrations", "community_groups", "community_posts", "tickets", "usage_ledger", "outbox", "jobs", "webhook_events", "contacts", "deals", "companies", "tasks"] as const;
+const TABLES = ["conversations", "messages", "agent_versions", "knowledge_sources", "qualification_results", "ai_runs", "evaluation_cases", "appointments", "sequences", "enrollments", "playbook_suggestions", "playbook_runs", "campaigns", "campaign_recipients", "abm_programs", "abm_accounts", "abm_stakeholders", "abm_touches", "abm_shipments", "tracked_links", "track_events", "pages", "page_versions", "page_events", "form_submissions", "event_registrations", "community_groups", "community_posts", "tickets", "usage_ledger", "outbox", "jobs", "webhook_events", "contacts", "deals", "companies", "tasks", "message_templates"] as const;
 type Table = (typeof TABLES)[number];
-const WRITABLE: (Table | "integrations")[] = ["agent_versions", "knowledge_sources", "evaluation_cases", "sequences", "campaigns", "abm_programs", "abm_stakeholders", "abm_touches", "abm_shipments", "pages", "page_events", "community_groups", "community_posts", "tickets", "conversations", "deals", "tasks", "event_registrations", "integrations", "tracked_links", "abm_accounts"];
+const WRITABLE: (Table | "integrations")[] = ["agent_versions", "knowledge_sources", "evaluation_cases", "sequences", "campaigns", "abm_programs", "abm_stakeholders", "abm_touches", "abm_shipments", "pages", "page_events", "community_groups", "community_posts", "tickets", "conversations", "deals", "tasks", "event_registrations", "integrations", "tracked_links", "abm_accounts", "message_templates"];
 
 type ListIn = { tenantId: string; table: Table; select?: string; eq?: Record<string, string | boolean | null>; order?: string; asc?: boolean; limit?: number; gte?: Record<string, string> };
 export const listRows = createServerFn({ method: "POST" })
@@ -335,6 +336,29 @@ export const seedSequences = createServerFn({ method: "POST" })
       { tenant_id: data.tenantId, name: "Horário sem escolha", trigger: "horario_sem_escolha", steps: [{ bizDays: 1, text: "{{nome}}, separei alguns horários para nossa conversa. Algum deles funciona?" }] },
     ]);
     return { created: 2 };
+  });
+
+export const installPresets = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; kind: "sequences" | "mensagem" | "abm"; keys?: string[] }) => {
+    if (!["sequences", "mensagem", "abm"].includes(i.kind)) throw new Error("Tipo inválido");
+    return { ...i, keys: Array.isArray(i.keys) ? i.keys.slice(0, 50).map(String) : undefined };
+  })
+  .handler(async ({ data, context }) => {
+    const sb = (context as Ctx).supabase;
+    await member(sb, data.tenantId, MANAGERS);
+    const pick = <T extends { key: string }>(l: T[]) => (data.keys ? l.filter((p) => data.keys!.includes(p.key)) : l);
+    if (data.kind === "sequences") {
+      const { data: ex } = await sb.from("sequences").select("preset_key,name").eq("tenant_id", data.tenantId);
+      const names = new Set((ex ?? []).map((r: { name: string }) => r.name));
+      const todo = missingPresets(pick(SEQUENCE_PRESETS), (ex ?? []).map((r: { preset_key: string | null }) => r.preset_key)).filter((p) => !names.has(p.name));
+      if (todo.length) { const { error } = await sb.from("sequences").insert(todo.map((p) => ({ tenant_id: data.tenantId, name: p.name, trigger: p.trigger, steps: p.steps, preset_key: p.key }))); if (error) throw new Error(error.message); }
+      return { created: todo.length };
+    }
+    const { data: ex } = await sb.from("message_templates").select("preset_key").eq("tenant_id", data.tenantId);
+    const todo = missingPresets(pick(TEMPLATE_PRESETS.filter((t) => t.scope === data.kind)), (ex ?? []).map((r: { preset_key: string | null }) => r.preset_key));
+    if (todo.length) { const { error } = await sb.from("message_templates").insert(todo.map((p) => ({ tenant_id: data.tenantId, scope: p.scope, name: p.name, category: p.category, body: p.body, cta: p.cta, preset_key: p.key }))); if (error) throw new Error(error.message); }
+    return { created: todo.length };
   });
 
 export const enrollContact = createServerFn({ method: "POST" })

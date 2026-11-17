@@ -6,6 +6,7 @@ import { getDashboard } from "@/lib/crm.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
 import { ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { useRows } from "@/hooks/use-rows";
 
 type Search = { period: Period };
 export const Route = createFileRoute("/_authenticated/visao-geral")({
@@ -85,6 +86,7 @@ function Overview() {
               )}
             </section>
           </div>
+          <SiteConversions period={period} />
         </>
       )}
     </div>
@@ -100,6 +102,53 @@ function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Users; label: st
       </div>
       <p className="mt-3 text-3xl font-semibold tracking-tight" data-testid={`kpi-${label}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+const DAYS: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90 };
+type Sub = { id: string; created_at: string; contact_id: string | null; data: { form?: string; lead?: { name?: string; email?: string } }; source: { page?: string; utm?: Record<string, string>; referrer?: string }; contact?: { name: string } | null };
+function originOf(s: Sub) {
+  const u = s.source?.utm ?? {};
+  if (u.utm_source) return `${u.utm_source}${u.utm_medium ? ` / ${u.utm_medium}` : ""}`;
+  if (u.gclid) return "google / cpc";
+  if (u.fbclid) return "facebook / social";
+  try { return s.source?.referrer ? new URL(s.source.referrer).hostname.replace(/^www\./, "") : "direto"; } catch { return "direto"; }
+}
+function SiteConversions({ period }: { period: string }) {
+  const since = DAYS[period] ? new Date(Math.floor(Date.now() / 3600_000) * 3600_000 - DAYS[period] * 86400_000).toISOString() : undefined;
+  const q = useRows({ table: "form_submissions", select: "id,created_at,contact_id,data,source,contact:contacts(name)", eq: { origin: "site" }, gte: since ? { created_at: since } : undefined, order: "created_at", limit: 500 });
+  const rows = (q.data?.rows ?? []) as Sub[];
+  const rank = (key: (s: Sub) => string) => Object.entries(rows.reduce<Record<string, number>>((a, s) => { const k = key(s); a[k] = (a[k] ?? 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const byOrigin = rank(originOf);
+  const byCampaign = rank((s) => s.source?.utm?.utm_campaign ?? "sem campanha");
+  return (
+    <section className="mt-6 rounded-2xl border bg-card p-5 shadow-sm">
+      <div className="mb-4 flex items-baseline justify-between"><h2 className="text-sm font-semibold">Conversões do site</h2><span className="text-2xl font-semibold">{q.data?.total ?? 0}</span></div>
+      {!rows.length ? <p className="text-sm text-muted-foreground">Nenhuma conversão no período.</p> : (
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr_1fr]">
+          <ul className="space-y-2 text-sm">
+            {rows.slice(0, 8).map((s) => (
+              <li key={s.id} className="flex items-start justify-between gap-2 border-b pb-2 last:border-0">
+                <div className="min-w-0">
+                  {s.contact_id ? <Link to="/crm/leads/$id" params={{ id: s.contact_id }} className="font-medium text-primary hover:underline">{s.contact?.name ?? s.data?.lead?.name ?? "Lead"}</Link> : <span className="font-medium">{s.data?.lead?.name ?? "Sem contato"}</span>}
+                  <p className="truncate text-xs text-muted-foreground">{s.data?.form ?? "Formulário"} · {originOf(s)}{s.source?.utm?.utm_campaign ? ` · ${s.source.utm.utm_campaign}` : ""}</p>
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground">{new Date(s.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>
+              </li>
+            ))}
+          </ul>
+          <Rank title="Por origem" items={byOrigin} />
+          <Rank title="Por campanha" items={byCampaign} />
+        </div>
+      )}
+    </section>
+  );
+}
+function Rank({ title, items }: { title: string; items: [string, number][] }) {
+  return (
+    <div><p className="mb-2 text-xs font-semibold text-muted-foreground">{title}</p>
+      <ul className="space-y-1 text-sm">{items.map(([k, n]) => <li key={k} className="flex justify-between gap-2"><span className="truncate">{k}</span><span className="text-muted-foreground">{n}</span></li>)}</ul>
     </div>
   );
 }
