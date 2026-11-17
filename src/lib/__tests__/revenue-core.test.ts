@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { isOptOut, asksForHuman, scoreLead, mapZapiStatus, nextStatus, suppressionReason, generateSlots, planWaves, renderTemplate, csvSafe, sanitizeBlocks, budgetLevel, zonedToUtc, abmAlerts, EVAL_CASES } from "../revenue-core";
+
+describe("descadastro e pedido de humano", () => {
+  it("SAIR é descadastro", () => expect(isOptOut("SAIR")).toBe(true));
+  it("'parar de copiar para planilha' não é descadastro", () => expect(isOptOut("Quero parar de copiar dados para planilha")).toBe(false));
+  it("pedido explícito de atendente", () => expect(asksForHuman("Quero falar com um atendente")).toBe(true));
+  it("'minha equipe' não é pedido de humano", () => expect(asksForHuman("Minha equipe perde horas conciliando")).toBe(false));
+});
+
+describe("score de qualificação", () => {
+  const ev = { message_id: "m1" };
+  it("pontuação máxima 40/30/20/10", () => {
+    const r = scoreLead([{ field: "perfil", value: "fintech", strength: "confirmado", ...ev }, { field: "problema", value: "x", strength: "confirmado", ...ev }, { field: "prazo", value: "q1", strength: "confirmado", ...ev }, { field: "decisao", value: "sim", strength: "confirmado", ...ev }], { interest: true });
+    expect([r.perfil, r.problema, r.prazo, r.decisao, r.total]).toEqual([40, 30, 20, 10, 100]);
+  });
+  it("sem evidência vale zero", () => expect(scoreLead([{ field: "perfil", value: "x", strength: "confirmado" }], { interest: true }).perfil).toBe(0));
+  it("reunião exige >=60, perfil e problema confirmados e interesse", () => {
+    const facts = [{ field: "perfil" as const, value: "a", strength: "confirmado" as const, ...ev }, { field: "problema" as const, value: "b", strength: "confirmado" as const, ...ev }];
+    expect(scoreLead(facts, { interest: true }).meetingEligible).toBe(true);
+    expect(scoreLead(facts, { interest: false }).meetingEligible).toBe(false);
+  });
+});
+
+describe("status do WhatsApp", () => {
+  it("READ_BY_ME não conta como leitura do destinatário", () => expect(mapZapiStatus("READ_BY_ME").recipientEvent).toBe(false));
+  it("evento atrasado não regride", () => expect(nextStatus({ status: "lido", rank: 3 }, mapZapiStatus("SENT")).status).toBe("lido"));
+});
+
+describe("envio proativo", () => {
+  const base = { optedOut: false, humanActive: false, repliedSince: false, hasMeeting: false, recentProactive: 0, cap: 2, connected: true };
+  it("descadastro suprime", () => expect(suppressionReason({ ...base, optedOut: true })).toBe("descadastrado"));
+  it("limite de 2 tentativas", () => expect(suppressionReason({ ...base, recentProactive: 2 })).toBe("limite de contatos atingido"));
+  it("livre quando elegível", () => expect(suppressionReason(base)).toBeNull());
+});
+
+describe("agenda", () => {
+  const rules = { duration: 30, buffer: 15, minNoticeH: 0, startHour: 9, endHour: 11, weekdays: [1, 2, 3, 4, 5], timezone: "America/Sao_Paulo" };
+  it("9h em São Paulo = 12h UTC", () => expect(zonedToUtc("2030-01-07", 540, "America/Sao_Paulo").toISOString()).toBe("2030-01-07T12:00:00.000Z"));
+  it("horário ocupado some da lista", () => {
+    const all = generateSlots("2030-01-07", rules, [], new Date("2029-01-01"));
+    const busy = generateSlots("2030-01-07", rules, [{ start: all[0], end: new Date(all[0].getTime() + 1800000) }], new Date("2029-01-01"));
+    expect(all.length).toBe(3);
+    expect(busy.length).toBe(2);
+  });
+  it("fim de semana sem vagas", () => expect(generateSlots("2030-01-05", rules, [], new Date("2029-01-01"))).toEqual([]));
+});
+
+describe("ABM, campanhas, páginas e orçamento", () => {
+  it("onda inicial 12 e restante = total - 12", () => expect(planWaves(25, 300)).toMatchObject({ wave1: 12, wave2: 13, costWave1: 3600 }));
+  it("variável ausente é detectada", () => expect(renderTemplate("Olá {{nome}} da {{empresa}}", { nome: "Ana" }).missing).toEqual(["empresa"]));
+  it("CSV neutraliza fórmula", () => expect(csvSafe("=HYPERLINK(1)")).toBe(`"'=HYPERLINK(1)"`));
+  it("bloco com javascript: é descartado", () => expect(sanitizeBlocks([{ type: "links", items: [{ label: "x", url: "javascript:alert(1)" }] }])).toEqual([{ type: "links", items: [] }]));
+  it("alertas 70/90/100", () => expect([budgetLevel(69, 100), budgetLevel(70, 100), budgetLevel(95, 100), budgetLevel(100, 100)]).toEqual([0, 70, 90, 100]));
+  it("single-thread alerta", () => expect(abmAlerts({ touchesDone: 0, decisors: 1, influencers: 0 })).toContain("Single-thread: só um contato mapeado"));
+  it("pelo menos 30 cenários de avaliação", () => expect(EVAL_CASES.length).toBeGreaterThanOrEqual(30));
+});
