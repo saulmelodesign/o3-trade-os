@@ -5,3 +5,5 @@
 - Every WhatsApp send goes through the outbox and is re-checked for eligibility at send time; never call Z-API directly from UI actions.
 - Z-API callbacks are unsigned: tenant is resolved only from the per-integration secret URL (/api/public/revenue/webhook/$secret); never trust tenant ids in payloads.
 - Background work runs in /api/public/hooks/revenue-worker (cron every minute), never browser timers.
+- The revenue webhook (/api/public/revenue/webhook/$secret) also runs src/lib/legacy-zapi-webhook.server.ts so group names, photos, mood and button events stay fed; Z-API must point at the public project--<id>-dev/prod domain because id-preview and lovableproject.com return 401 to outside callers.
+- Community rich sends (poll, buttons, link, media) go through src/lib/community-hub.functions.ts, which checks tenant role and that the group belongs to the tenant and is monitored; plain text posts use the outbox, and "send now" is processed inline because cron only reaches the published app.

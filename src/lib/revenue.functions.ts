@@ -616,6 +616,12 @@ export const scheduleGroupPost = createServerFn({ method: "POST" })
       await sb.from("community_posts").update({ status: "agendado", scheduled_at: at }).eq("id", post.id);
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.from("jobs").upsert({ tenant_id: data.tenantId, kind: "group_post", exec_key: `post:${post.id}`, run_at: at, payload: { postId: post.id } }, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
+      // Envio imediato: processa já (fila com lease/dedupe evita duplicar com o cron).
+      if (new Date(at).getTime() <= Date.now() + 5000) {
+        const { processJobs, processOutbox } = await import("@/lib/revenue.server");
+        await processJobs(10);
+        await processOutbox(10);
+      }
     }
     return { ok: true };
   });
