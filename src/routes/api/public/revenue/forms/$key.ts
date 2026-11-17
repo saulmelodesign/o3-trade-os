@@ -108,10 +108,11 @@ async function openDealIfNone(db: any, tenantId: string, contactId: string, name
 async function notifyConversion(db: any, tenantId: string, submissionId: string, text: string) {
   try {
     const { data: t } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
-    const to = (t?.settings as { conversion_notify_phone?: string } | null)?.conversion_notify_phone;
-    if (!to) return;
+    const { notifyPhonesFromSettings } = await import("@/lib/revenue-core");
+    const phones = notifyPhonesFromSettings(t?.settings);
+    if (!phones.length) return;
     const { enqueue, processOutbox } = await import("@/lib/revenue.server");
-    await enqueue(db, { tenant_id: tenantId, action_key: `conv-notify:${submissionId}`, kind: "notificacao", target: to, payload: { text } });
+    for (const to of phones) await enqueue(db, { tenant_id: tenantId, action_key: `conv-notify:${submissionId}:${to}`, kind: "notificacao", target: to, payload: { text } });
     await processOutbox(5);
   } catch (e) { console.error("aviso de conversão falhou", e); }
 }

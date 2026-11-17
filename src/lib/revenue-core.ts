@@ -260,3 +260,24 @@ export function conversionNotice(args: { name?: string | null; form?: string | n
   if (f.length) { lines.push(""); for (const [k, v] of f) lines.push(`${k}: ${v}`); }
   return lines.join("\n").slice(0, 3000);
 }
+
+/** Números que recebem aviso de conversão: só dígitos, DDI 55 quando faltar, válidos, sem repetir, até 5. */
+export function normalizeNotifyPhones(list: unknown): string[] {
+  const arr = Array.isArray(list) ? list : typeof list === "string" ? [list] : [];
+  const out: string[] = [];
+  for (const raw of arr) {
+    let p = String(raw ?? "").replace(/\D/g, "").slice(0, 15);
+    if (!p) continue;
+    if (p.length <= 11) p = "55" + p;
+    if (p.length < 12) continue;
+    if (!out.includes(p)) out.push(p);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+/** Lê a lista salva, aceitando o campo antigo de um só número. */
+export function notifyPhonesFromSettings(s: unknown): string[] {
+  const o = (s ?? {}) as { conversion_notify_phones?: unknown; conversion_notify_phone?: unknown };
+  return normalizeNotifyPhones(Array.isArray(o.conversion_notify_phones) ? o.conversion_notify_phones : o.conversion_notify_phone ? [o.conversion_notify_phone] : []);
+}

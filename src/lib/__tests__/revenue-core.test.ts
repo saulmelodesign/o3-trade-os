@@ -84,3 +84,16 @@ describe("conversões do site — origem, campos e aviso", () => {
     expect(t).toContain("Location: amsterdam");
   });
 });
+
+import { normalizeNotifyPhones, notifyPhonesFromSettings } from "../revenue-core";
+describe("números do aviso de conversão", () => {
+  it("adiciona 55, remove repetidos e inválidos", () => {
+    expect(normalizeNotifyPhones(["11 99999-8888", "5511999998888", "123", "(21) 98888-7777"])).toEqual(["5511999998888", "5521988887777"]);
+  });
+  it("limita a 5 números", () => {
+    expect(normalizeNotifyPhones(["11911111111","11922222222","11933333333","11944444444","11955555555","11966666666"])).toHaveLength(5);
+  });
+  it("mantém o número antigo como primeiro da lista", () => {
+    expect(notifyPhonesFromSettings({ conversion_notify_phone: "5511999998888" })).toEqual(["5511999998888"]);
+  });
+});

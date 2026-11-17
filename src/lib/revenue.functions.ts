@@ -716,20 +716,24 @@ export const runWorkerNow = createServerFn({ method: "POST" })
     return { jobs: jobs.length, outbox: sent.length };
   });
 
-/** Número de WhatsApp que recebe um aviso a cada nova conversão do site (vazio desativa). */
+/** Números de WhatsApp (até 5) que recebem aviso a cada nova conversão do site (lista vazia desativa). */
 export const saveConversionNotify = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { tenantId: string; phone: string }) => ({ tenantId: String(i.tenantId ?? ""), phone: String(i.phone ?? "").replace(/\D/g, "").slice(0, 15) }))
+  .inputValidator((i: { tenantId: string; phones: string[] }) => {
+    if (!Array.isArray(i.phones) || i.phones.length > 10) throw new Error("Lista inválida");
+    return { tenantId: String(i.tenantId ?? ""), phones: i.phones.map((p) => String(p ?? "").slice(0, 30)) };
+  })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
     await member(sb, data.tenantId, MANAGERS);
-    let phone = data.phone;
-    if (phone && phone.length <= 11) phone = "55" + phone;
-    if (phone && phone.length < 12) throw new Error("Número inválido. Use DDD + número.");
+    const { normalizeNotifyPhones } = await import("@/lib/revenue-core");
+    const filled = data.phones.filter((p) => p.replace(/\D/g, ""));
+    const phones = normalizeNotifyPhones(filled);
+    if (filled.some((p) => normalizeNotifyPhones([p]).length === 0)) throw new Error("Algum número é inválido. Use DDD + número.");
     const { data: t } = await sb.from("tenants").select("settings").eq("id", data.tenantId).single();
-    const { error } = await sb.from("tenants").update({ settings: { ...((t?.settings as object) ?? {}), conversion_notify_phone: phone || null } }).eq("id", data.tenantId);
+    const { error } = await sb.from("tenants").update({ settings: { ...((t?.settings as object) ?? {}), conversion_notify_phones: phones, conversion_notify_phone: phones[0] ?? null } }).eq("id", data.tenantId);
     if (error) throw new Error(error.message);
-    return { phone: phone || null };
+    return { phones };
   });
 
 export const assistantLab = createServerFn({ method: "POST" })

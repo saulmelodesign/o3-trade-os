@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { useAction, useSave } from "@/hooks/use-rows";
+import { notifyPhonesFromSettings } from "@/lib/revenue-core";
 import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, saveConversionNotify, setBudget } from "@/lib/revenue.functions";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
@@ -148,7 +149,7 @@ function SiteFormsSection() {
         supabase.from("tenants").select("site_form_key,settings").eq("id", tenant.id).maybeSingle(),
         supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("origin", "site"),
       ]);
-      return { key: t?.site_form_key ?? null, count: count ?? 0, notify: ((t?.settings as { conversion_notify_phone?: string } | null)?.conversion_notify_phone) ?? "" };
+      return { key: t?.site_form_key ?? null, count: count ?? 0, notify: notifyPhonesFromSettings(t?.settings) };
     },
   });
   const snippet = q.data?.key ? `<script src="${publicOrigin()}/api/public/revenue/track.js" data-key="${q.data.key}" async></script>` : null;
@@ -163,22 +164,31 @@ function SiteFormsSection() {
             <p className="text-xs text-muted-foreground">Conversões recebidas do site: {q.data?.count ?? 0}. Para ignorar um formulário, adicione o atributo data-azify-ignore.</p>
           </>
         ) : <p className="text-xs text-destructive">Chave indisponível.</p>}
-        {q.data && <NotifyField key={q.data.notify} initial={q.data.notify} />}
+        {q.data && <NotifyField key={q.data.notify.join(",")} initial={q.data.notify} />}
       </div>
     </Card>
   );
 }
 
-function NotifyField({ initial }: { initial: string }) {
+function NotifyField({ initial }: { initial: string[] }) {
   const tenant = useActiveTenant();
   const fn = useServerFn(saveConversionNotify);
   const run = useAction();
-  const [v, setV] = useState(initial);
+  const [list, setList] = useState<string[]>(initial.length ? initial : [""]);
   return (
-    <form className="mt-3 space-y-1 border-t pt-3" onSubmit={async (e) => { e.preventDefault(); await run(fn({ data: { tenantId: tenant.id, phone: v } }), (r) => r.phone ? "Avisos ativados" : "Avisos desativados"); }}>
-      <label htmlFor="notify-phone" className="text-sm font-medium">Avisar no WhatsApp a cada nova conversão</label>
-      <div className="flex gap-2"><Input id="notify-phone" placeholder="Ex.: 11 99999-9999" value={v} onChange={(e) => setV(e.target.value)} /><Button size="sm" type="submit">Salvar</Button></div>
-      <p className="text-xs text-muted-foreground">Recebe nome, formulário, página, origem e todos os campos preenchidos. Deixe vazio para desligar.</p>
+    <form className="mt-3 space-y-2 border-t pt-3" onSubmit={async (e) => { e.preventDefault(); await run(fn({ data: { tenantId: tenant.id, phones: list } }), (r) => r.phones.length ? `Avisos ativados para ${r.phones.length} número(s)` : "Avisos desativados"); }}>
+      <p className="text-sm font-medium">Avisar no WhatsApp a cada nova conversão</p>
+      {list.map((v, i) => (
+        <div key={i} className="flex gap-2">
+          <Input aria-label={`Número ${i + 1}`} placeholder="Ex.: 11 99999-9999" value={v} onChange={(e) => setList(list.map((x, j) => j === i ? e.target.value : x))} />
+          <Button size="sm" type="button" variant="ghost" aria-label="Remover número" onClick={() => setList(list.length > 1 ? list.filter((_, j) => j !== i) : [""])}>Remover</Button>
+        </div>
+      ))}
+      <div className="flex gap-2">
+        {list.length < 5 && <Button size="sm" type="button" variant="outline" onClick={() => setList([...list, ""])}>Adicionar número</Button>}
+        <Button size="sm" type="submit">Salvar</Button>
+      </div>
+      <p className="text-xs text-muted-foreground">Até 5 números. Cada um recebe nome, formulário, página, origem e os campos preenchidos. Deixe vazio para desligar.</p>
     </form>
   );
 }
