@@ -9,7 +9,9 @@
 1. **Responder ao WhatsApp na hora** e continuar o trabalho (IA + envio) em segundo plano, para o pedido não ser cortado. A resposta deve sair em poucos segundos.
 2. **Retomar envios presos**: se um envio ficar em "enviando" além do prazo e o WhatsApp não tiver confirmado, ele volta para a fila uma única vez. Se a cópia da mensagem já tiver chegado, é marcado como enviado (não duplica).
 3. **Ao abrir a conversa**, se houver resposta presa há mais de 1 min, a tela pede para reprocessar (consulta leve, só daquela conversa) — funciona também antes de publicar.
-4. **Liberar agora** a resposta presa do Saul.
+4. **Várias camadas para sempre funcionar**: (a) envio em segundo plano logo que a mensagem chega; (b) a cada nova mensagem que chega, o app também tenta enviar o que estiver atrasado; (c) a conferência por minuto (ativa ao publicar) retoma qualquer resposta que faltou; (d) a tela de Conversas reprocessa ao abrir. Se mesmo assim um envio falhar 3 vezes, a conversa mostra "falhou" com botão "Reenviar" em vez de ficar parada.
+5. **Testes automáticos** para as regras: retomar envio preso, não duplicar quando a cópia já chegou, responder cliente sem resposta.
+6. **Liberar agora** a resposta presa do Saul.
 
 ## Detalhes técnicos
 - Webhook `$secret.ts`: usar o `waitUntil` do contexto de execução do Worker (confirmar disponibilidade no TanStack Start/Cloudflare) para `processJobs`/`processOutbox`/legado; resposta 200 imediata. Se `waitUntil` não estiver disponível, processar antes só a gravação e deixar o envio para o passo 3 + cron.
