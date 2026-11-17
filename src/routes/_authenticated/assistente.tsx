@@ -125,14 +125,14 @@ function Playbook() {
           {!list.length ? <p className="text-sm text-muted-foreground">Nada aqui.</p> : <ul className="divide-y">{list.map((s) => (
             <li key={s.id} className="space-y-1 py-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{s.title} <span className="text-xs text-muted-foreground">v{s.version} · {s.scope} · {s.theme}</span></span><Pill>{s.status}</Pill></div>
-              {edit?.id === s.id ? <Textarea rows={3} value={edit.guidance} onChange={(e) => setEdit({ ...edit, guidance: e.target.value })} /> : <p>{s.guidance}</p>}
+              {edit?.id === s.id ? <Textarea rows={3} value={edit.guidance} onChange={(e) => setEdit({ id: s.id, guidance: e.target.value })} /> : <p>{s.guidance}</p>}
               <p className="text-xs text-muted-foreground">Motivo: {s.reason ?? "—"} · Evidências: {(s.evidence as string[]).length} mensagem(ns) · Gatilhos: {s.triggers ?? "—"}</p>
               <div className="flex flex-wrap gap-2">
                 {s.status === "pendente" && <Button size="sm" onClick={() => act(review({ data: { tenantId: tenant.id, id: s.id, action: "aprovar" } }), "Aprovada e publicada")}>Aprovar</Button>}
                 {s.status === "pendente" && <Button size="sm" variant="outline" onClick={() => act(review({ data: { tenantId: tenant.id, id: s.id, action: "rejeitar" } }), "Rejeitada")}>Rejeitar</Button>}
                 {s.status === "aprovada" && <Button size="sm" variant="outline" onClick={() => act(review({ data: { tenantId: tenant.id, id: s.id, action: "revogar" } }), "Revogada")}>Revogar</Button>}
                 {["pendente", "aprovada"].includes(s.status) && (edit?.id === s.id
-                  ? <Button size="sm" variant="secondary" onClick={async () => { await act(review({ data: { tenantId: tenant.id, id: s.id, action: "editar", guidance: edit.guidance } }), "Nova proposta criada (a versão atual continua valendo)"); setEdit(null); }}>Salvar como nova proposta</Button>
+                  ? <Button size="sm" variant="secondary" onClick={async () => { await act(review({ data: { tenantId: tenant.id, id: s.id, action: "editar", guidance: edit!.guidance } }), "Nova proposta criada (a versão atual continua valendo)"); setEdit(null); }}>Salvar como nova proposta</Button>
                   : <Button size="sm" variant="ghost" onClick={() => setEdit({ id: s.id, guidance: s.guidance })}>Editar</Button>)}
               </div>
             </li>))}</ul>}

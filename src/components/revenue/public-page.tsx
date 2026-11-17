@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { submitPublicForm, trackPublic } from "@/lib/revenue-public.functions";
 import type { Block } from "@/lib/revenue-core";
 
-type Data = { pageId: string; kind: string; content: { title: string; blocks: unknown[] }; event: { starts_at: string; timezone: string; location: string | null; spotsLeft: number } | null };
+type Data = {
+  version?: number; pageId: string; kind: string; content: { title: string; blocks: unknown[]; seo?: { description?: string } | null }; event: { starts_at: string; timezone: string; location: string | null; spotsLeft: number } | null };
 
 function visitorId() {
   let v = localStorage.getItem("azv");

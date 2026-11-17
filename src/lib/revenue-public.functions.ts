@@ -21,7 +21,7 @@ export const getPublishedPage = createServerFn({ method: "GET" })
         event = { ...ev, spotsLeft: Math.max(0, ev.capacity - (count ?? 0)) };
       }
     }
-    return { pageId: page.id, kind: page.kind, version: v?.version, content: v?.content as { title: string; blocks: unknown[]; seo?: { description?: string } | null }, event };
+    return { pageId: page.id, kind: page.kind, version: v?.version, content: v?.content as { title: string; blocks: Record<string, string>[]; seo?: { description?: string } | null }, event };
   });
 
 export const trackPublic = createServerFn({ method: "POST" })

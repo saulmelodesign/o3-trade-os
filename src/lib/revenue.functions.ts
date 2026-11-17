@@ -51,7 +51,7 @@ export const saveRow = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
     await member(sb, data.tenantId, data.table === "integrations" || data.table === "agent_versions" ? MANAGERS : undefined);
-    const row = { ...data.row, tenant_id: data.tenantId };
+    const row: Record<string, unknown> = { ...data.row, tenant_id: data.tenantId };
     delete (row as Record<string, unknown>).webhook_secret;
     if (data.table === "agent_versions" && "auto_enabled" in row && row.auto_enabled) await member(sb, data.tenantId, ["admin"]);
     const q = row.id ? sb.from(data.table).update(row).eq("id", row.id).eq("tenant_id", data.tenantId) : sb.from(data.table).insert(row);
