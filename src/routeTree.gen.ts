@@ -26,6 +26,8 @@ import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authe
 import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sdr'
 import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
 import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
+import { Route as BioSlugRouteImport } from './routes/bio.$slug'
+import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm.index'
 import { Route as AuthenticatedCrmEmpresasRouteImport } from './routes/_authenticated/crm.empresas'
@@ -128,6 +130,16 @@ const AuthenticatedVisaoGeralRoute = AuthenticatedVisaoGeralRouteImport.update({
   id: '/visao-geral',
   path: '/visao-geral',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const BioSlugRoute = BioSlugRouteImport.update({
+  id: '/bio/$slug',
+  path: '/bio/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PSlugRoute = PSlugRouteImport.update({
+  id: '/p/$slug',
+  path: '/p/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const RTokenRoute = RTokenRouteImport.update({
   id: '/r/$token',
@@ -239,6 +251,8 @@ export interface FileRoutesByFullPath {
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/bio/$slug': typeof BioSlugRoute
+  '/p/$slug': typeof PSlugRoute
   '/r/$token': typeof RTokenRoute
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
@@ -272,6 +286,8 @@ export interface FileRoutesByTo {
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/bio/$slug': typeof BioSlugRoute
+  '/p/$slug': typeof PSlugRoute
   '/r/$token': typeof RTokenRoute
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
@@ -308,6 +324,8 @@ export interface FileRoutesById {
   '/_authenticated/sdr': typeof AuthenticatedSdrRoute
   '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
   '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/bio/$slug': typeof BioSlugRoute
+  '/p/$slug': typeof PSlugRoute
   '/r/$token': typeof RTokenRoute
   '/_authenticated/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
@@ -344,6 +362,8 @@ export interface FileRouteTypes {
     | '/sdr'
     | '/suporte'
     | '/visao-geral'
+    | '/bio/$slug'
+    | '/p/$slug'
     | '/r/$token'
     | '/crm/empresas'
     | '/api/public/zapi-webhook'
@@ -377,6 +397,8 @@ export interface FileRouteTypes {
     | '/sdr'
     | '/suporte'
     | '/visao-geral'
+    | '/bio/$slug'
+    | '/p/$slug'
     | '/r/$token'
     | '/crm/empresas'
     | '/api/public/zapi-webhook'
@@ -412,6 +434,8 @@ export interface FileRouteTypes {
     | '/_authenticated/sdr'
     | '/_authenticated/suporte'
     | '/_authenticated/visao-geral'
+    | '/bio/$slug'
+    | '/p/$slug'
     | '/r/$token'
     | '/_authenticated/crm/empresas'
     | '/api/public/zapi-webhook'
@@ -434,6 +458,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  BioSlugRoute: typeof BioSlugRoute
+  PSlugRoute: typeof PSlugRoute
   RTokenRoute: typeof RTokenRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
@@ -566,6 +592,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/visao-geral'
       preLoaderRoute: typeof AuthenticatedVisaoGeralRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/bio/$slug': {
+      id: '/bio/$slug'
+      path: '/bio/$slug'
+      fullPath: '/bio/$slug'
+      preLoaderRoute: typeof BioSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$slug': {
+      id: '/p/$slug'
+      path: '/p/$slug'
+      fullPath: '/p/$slug'
+      preLoaderRoute: typeof PSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/r/$token': {
       id: '/r/$token'
@@ -745,6 +785,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  BioSlugRoute: BioSlugRoute,
+  PSlugRoute: PSlugRoute,
   RTokenRoute: RTokenRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,

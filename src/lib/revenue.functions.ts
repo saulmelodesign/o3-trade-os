@@ -21,7 +21,7 @@ const MANAGERS = ["admin", "gestor"];
 // ---------- CRUD genérico (RLS + checagem de membro; tenant_id sempre forçado no servidor) ----------
 const TABLES = ["integrations", "conversations", "messages", "agent_versions", "knowledge_sources", "qualification_results", "ai_runs", "evaluation_cases", "appointments", "sequences", "enrollments", "playbook_suggestions", "playbook_runs", "campaigns", "campaign_recipients", "abm_programs", "abm_accounts", "abm_stakeholders", "abm_touches", "abm_shipments", "tracked_links", "track_events", "pages", "page_versions", "page_events", "form_submissions", "event_registrations", "community_groups", "community_posts", "tickets", "usage_ledger", "outbox", "jobs", "webhook_events", "contacts", "deals", "companies", "tasks"] as const;
 type Table = (typeof TABLES)[number];
-const WRITABLE: Table[] = ["agent_versions", "knowledge_sources", "evaluation_cases", "sequences", "campaigns", "abm_programs", "abm_stakeholders", "abm_touches", "abm_shipments", "pages", "page_events", "community_groups", "community_posts", "tickets", "conversations", "deals", "tasks", "event_registrations", "integrations"];
+const WRITABLE: Table[] = ["agent_versions", "knowledge_sources", "evaluation_cases", "sequences", "campaigns", "abm_programs", "abm_stakeholders", "abm_touches", "abm_shipments", "pages", "page_events", "community_groups", "community_posts", "tickets", "conversations", "deals", "tasks", "event_registrations", "integrations", "tracked_links", "abm_accounts"];
 
 type ListIn = { tenantId: string; table: Table; select?: string; eq?: Record<string, string | boolean | null>; order?: string; asc?: boolean; limit?: number; gte?: Record<string, string> };
 export const listRows = createServerFn({ method: "POST" })
@@ -51,7 +51,7 @@ export const saveRow = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
     await member(sb, data.tenantId, data.table === "integrations" || data.table === "agent_versions" ? MANAGERS : undefined);
-    const row = { ...data.row, tenant_id: data.tenantId };
+    const row: Record<string, unknown> = { ...data.row, tenant_id: data.tenantId };
     delete (row as Record<string, unknown>).webhook_secret;
     if (data.table === "agent_versions" && "auto_enabled" in row && row.auto_enabled) await member(sb, data.tenantId, ["admin"]);
     const q = row.id ? sb.from(data.table).update(row).eq("id", row.id).eq("tenant_id", data.tenantId) : sb.from(data.table).insert(row);

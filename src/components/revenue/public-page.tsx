@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { submitPublicForm, trackPublic } from "@/lib/revenue-public.functions";
+import type { Block } from "@/lib/revenue-core";
+
+type Data = {
+  version?: number; pageId: string; kind: string; content: { title: string; blocks: unknown[]; seo?: { description?: string } | null }; event: { starts_at: string; timezone: string; location: string | null; spotsLeft: number } | null };
+
+function visitorId() {
+  let v = localStorage.getItem("azv");
+  if (!v) { v = crypto.randomUUID(); localStorage.setItem("azv", v); }
+  return v;
+}
+
+export function PublicPage({ data }: { data: Data | null }) {
+  const submit = useServerFn(submitPublicForm);
+  const track = useServerFn(trackPublic);
+  const [done, setDone] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [key] = useState(() => (typeof crypto !== "undefined" ? crypto.randomUUID() : "k"));
+  const ref = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null;
+  useEffect(() => { if (data) track({ data: { pageId: data.pageId, kind: "visita", visitor: visitorId(), ref } }).catch(() => {}); }, [data?.pageId]);
+  if (!data) return <main className="flex min-h-screen items-center justify-center p-6 text-muted-foreground">Página não encontrada.</main>;
+  const blocks = data.content.blocks as Block[];
+  return (
+    <main className="min-h-screen bg-background">
+      <div className="mx-auto max-w-xl space-y-6 p-6 py-12">
+        {blocks.map((b, i) => {
+          if (b.type === "hero") return <header key={i} className="space-y-2 text-center"><h1 className="text-3xl font-semibold tracking-tight">{b.title}</h1>{b.text && <p className="text-muted-foreground">{b.text}</p>}</header>;
+          if (b.type === "text") return <p key={i} className="whitespace-pre-line">{b.text}</p>;
+          if (b.type === "links") return <nav key={i} className="space-y-2">{b.items.map((l, j) => <a key={j} href={l.url} onClick={() => track({ data: { pageId: data.pageId, kind: "clique_link", visitor: visitorId(), ref } })} className="block rounded-xl border bg-card p-3 text-center font-medium hover:bg-muted">{l.label}</a>)}</nav>;
+          if (b.type === "cta_whatsapp") return <a key={i} href={`https://wa.me/${b.phone}?text=${encodeURIComponent(b.message ?? "")}`} onClick={() => track({ data: { pageId: data.pageId, kind: "clique_whatsapp", visitor: visitorId(), ref } })} className="block rounded-xl bg-primary p-3 text-center font-semibold text-primary-foreground">{b.label}</a>;
+          if (b.type === "event" && data.event) return <section key={i} className="rounded-xl border bg-card p-4 text-sm"><p className="font-semibold">{new Intl.DateTimeFormat("pt-BR", { timeZone: data.event.timezone, dateStyle: "full", timeStyle: "short" }).format(new Date(data.event.starts_at))} ({data.event.timezone})</p>{data.event.location && <p>{data.event.location}</p>}<p className="text-muted-foreground">{data.event.spotsLeft > 0 ? `${data.event.spotsLeft} vagas` : "Lotado — inscrições vão para a lista de espera"}</p></section>;
+          if (b.type === "form") return done ? (
+            <p key={i} className="rounded-xl border bg-card p-4 text-center font-medium" role="status">{done}</p>
+          ) : (
+            <form key={i} className="space-y-3 rounded-xl border bg-card p-4" onSubmit={async (e) => {
+              e.preventDefault(); setErr(null);
+              const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+              try {
+                const r = await submit({ data: { pageId: data.pageId, idempotencyKey: key, ...f, ref, visitor: visitorId() } });
+                setDone(r.registration ? ({ confirmada: "Inscrição confirmada!", pendente: "Inscrição recebida — aguardando aprovação.", espera: "Evento lotado: você está na lista de espera." } as Record<string, string>)[r.registration] ?? "Inscrição recebida." : "Recebemos seus dados. Obrigado!");
+              } catch (x) { setErr((x as Error).message); }
+            }}>
+              {b.fields.map((f) => <input key={f} name={f} required={f === "nome"} type={f === "email" ? "email" : "text"} placeholder={{ nome: "Nome", telefone: "WhatsApp", email: "E-mail", empresa: "Empresa" }[f]} className="w-full rounded-lg border bg-background px-3 py-2" />)}
+              {err && <p className="text-sm text-destructive">{err}</p>}
+              <button className="w-full rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground">{b.button || "Enviar"}</button>
+            </form>
+          );
+          return null;
+        })}
+      </div>
+    </main>
+  );
+}
