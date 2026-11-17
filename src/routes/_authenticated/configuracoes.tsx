@@ -8,6 +8,7 @@ import { ROLE_LABELS } from "@/lib/crm-core";
 import { ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
 import { Input } from "@/components/ui/input";
 import { Link } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { useAction, useSave } from "@/hooks/use-rows";
@@ -49,6 +50,7 @@ function Settings() {
             <p className="mt-3 text-xs text-muted-foreground">Convites por e-mail entram na fase 2 (e-mail desativado no piloto).</p>
           </section>
           <WhatsAppSection />
+          <SiteFormsSection />
           <OpsSection />
           <section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
             <h2 className="mb-3 text-sm font-semibold">Etapas do pipeline</h2>
@@ -126,6 +128,41 @@ function OpsSection() {
         {tenant.role === "admin" && <label className="flex items-center gap-2">Teto mensal de IA (US$) <Input type="number" className="w-28" defaultValue={o.budget} onBlur={(e) => act(budget({ data: { tenantId: tenant.id, budget: +e.target.value } }), "Teto atualizado")} /></label>}
         <p className="text-xs text-muted-foreground">Rotina automática no servidor a cada minuto (funciona com o navegador fechado). E-mail fica desativado nesta fase.</p>
       </div>}
+    </Card>
+  );
+}
+
+function publicOrigin() {
+  const o = window.location.origin;
+  const m = o.match(/id-preview--([0-9a-f-]{36})\.lovable\.app/) ?? o.match(/([0-9a-f-]{36})\.lovableproject\.com/);
+  return m ? `https://project--${m[1]}-dev.lovable.app` : o.includes("localhost") ? "https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app" : o;
+}
+
+function SiteFormsSection() {
+  const tenant = useActiveTenant();
+  const q = useQuery({
+    queryKey: ["site-forms", tenant.id],
+    queryFn: async () => {
+      const [{ data: t }, { count }] = await Promise.all([
+        supabase.from("tenants").select("site_form_key").eq("id", tenant.id).maybeSingle(),
+        supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("origin", "site"),
+      ]);
+      return { key: t?.site_form_key ?? null, count: count ?? 0 };
+    },
+  });
+  const snippet = q.data?.key ? `<script src="${publicOrigin()}/api/public/revenue/track.js" data-key="${q.data.key}" async></script>` : null;
+  return (
+    <Card title="Formulários do site">
+      <div className="space-y-2 text-sm">
+        <p className="text-muted-foreground">Cole este código no site (antes de &lt;/body&gt;). Todo formulário enviado vira lead aqui, com origem e UTMs da visita. Campos de senha, cartão e CPF são ignorados.</p>
+        {q.isLoading ? <LoadingState /> : snippet ? (
+          <>
+            <code className="block break-all rounded bg-muted p-2 text-xs">{snippet}</code>
+            <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(snippet); toast.success("Código copiado"); }}>Copiar código</Button>
+            <p className="text-xs text-muted-foreground">Conversões recebidas do site: {q.data?.count ?? 0}. Para ignorar um formulário, adicione o atributo data-azify-ignore.</p>
+          </>
+        ) : <p className="text-xs text-destructive">Chave indisponível.</p>}
+      </div>
     </Card>
   );
 }

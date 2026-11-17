@@ -43,6 +43,8 @@ import { Route as ApiPublicHooksRevenueWorkerRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/public/hooks/run-broadcasts'
 import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
 import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
+import { Route as ApiPublicRevenueTrackDotjsRouteImport } from './routes/api/public/revenue/track[.]js'
+import { Route as ApiPublicRevenueFormsKeyRouteImport } from './routes/api/public/revenue/forms/$key'
 import { Route as ApiPublicRevenueWebhookSecretRouteImport } from './routes/api/public/revenue/webhook/$secret'
 
 const IndexRoute = IndexRouteImport.update({
@@ -227,6 +229,18 @@ const ApiPublicHooksSyncProfilePhotosRoute =
     path: '/api/public/hooks/sync-profile-photos',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicRevenueTrackDotjsRoute =
+  ApiPublicRevenueTrackDotjsRouteImport.update({
+    id: '/api/public/revenue/track.js',
+    path: '/api/public/revenue/track.js',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicRevenueFormsKeyRoute =
+  ApiPublicRevenueFormsKeyRouteImport.update({
+    id: '/api/public/revenue/forms/$key',
+    path: '/api/public/revenue/forms/$key',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRevenueWebhookSecretRoute =
   ApiPublicRevenueWebhookSecretRouteImport.update({
     id: '/api/public/revenue/webhook/$secret',
@@ -266,8 +280,10 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
 export interface FileRoutesByTo {
@@ -301,8 +317,10 @@ export interface FileRoutesByTo {
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/crm/leads': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
 export interface FileRoutesById {
@@ -339,8 +357,10 @@ export interface FileRoutesById {
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/_authenticated/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/_authenticated/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
 export interface FileRouteTypes {
@@ -377,8 +397,10 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/api/public/revenue/track.js'
     | '/crm/leads/'
     | '/crm/oportunidades/'
+    | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -412,8 +434,10 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/api/public/revenue/track.js'
     | '/crm/leads'
     | '/crm/oportunidades'
+    | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   id:
     | '__root__'
@@ -449,8 +473,10 @@ export interface FileRouteTypes {
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/api/public/revenue/track.js'
     | '/_authenticated/crm/leads/'
     | '/_authenticated/crm/oportunidades/'
+    | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   fileRoutesById: FileRoutesById
 }
@@ -469,6 +495,8 @@ export interface RootRouteChildren {
   ApiPublicHooksRunBroadcastsRoute: typeof ApiPublicHooksRunBroadcastsRoute
   ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
   ApiPublicHooksSyncProfilePhotosRoute: typeof ApiPublicHooksSyncProfilePhotosRoute
+  ApiPublicRevenueTrackDotjsRoute: typeof ApiPublicRevenueTrackDotjsRoute
+  ApiPublicRevenueFormsKeyRoute: typeof ApiPublicRevenueFormsKeyRoute
   ApiPublicRevenueWebhookSecretRoute: typeof ApiPublicRevenueWebhookSecretRoute
 }
 
@@ -712,6 +740,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSyncProfilePhotosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/revenue/track.js': {
+      id: '/api/public/revenue/track.js'
+      path: '/api/public/revenue/track.js'
+      fullPath: '/api/public/revenue/track.js'
+      preLoaderRoute: typeof ApiPublicRevenueTrackDotjsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/revenue/forms/$key': {
+      id: '/api/public/revenue/forms/$key'
+      path: '/api/public/revenue/forms/$key'
+      fullPath: '/api/public/revenue/forms/$key'
+      preLoaderRoute: typeof ApiPublicRevenueFormsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/revenue/webhook/$secret': {
       id: '/api/public/revenue/webhook/$secret'
       path: '/api/public/revenue/webhook/$secret'
@@ -796,6 +838,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRunBroadcastsRoute: ApiPublicHooksRunBroadcastsRoute,
   ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
   ApiPublicHooksSyncProfilePhotosRoute: ApiPublicHooksSyncProfilePhotosRoute,
+  ApiPublicRevenueTrackDotjsRoute: ApiPublicRevenueTrackDotjsRoute,
+  ApiPublicRevenueFormsKeyRoute: ApiPublicRevenueFormsKeyRoute,
   ApiPublicRevenueWebhookSecretRoute: ApiPublicRevenueWebhookSecretRoute,
 }
 export const routeTree = rootRouteImport

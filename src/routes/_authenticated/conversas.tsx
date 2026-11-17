@@ -27,7 +27,7 @@ function Inbox() {
   const integ = useQuery({ queryKey: ["integration", tenant.id], queryFn: () => integFn({ data: { tenantId: tenant.id } }) });
   const [queue, setQueue] = useState("todas");
   const [sel, setSel] = useState<string | null>(null);
-  const convs = useRows({ table: "conversations", select: "*,contact:contacts(id,name,score,opted_out_at)", order: "last_message_at", limit: 200 });
+  const convs = useRows({ table: "conversations", select: "*,contact:contacts(id,name,score,opted_out_at)", eq: { is_group: false }, order: "last_message_at", limit: 200 });
   const rows = (convs.data?.rows ?? []).filter((c) => queue === "todas" || c.queue === queue || c.handling === queue);
   const current = rows.find((c) => c.id === sel) ?? null;
 

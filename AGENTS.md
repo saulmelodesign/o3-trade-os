@@ -7,3 +7,4 @@
 - Background work runs in /api/public/hooks/revenue-worker (cron every minute), never browser timers.
 - The revenue webhook (/api/public/revenue/webhook/$secret) also runs src/lib/legacy-zapi-webhook.server.ts so group names, photos, mood and button events stay fed; Z-API must point at the public project--<id>-dev/prod domain because id-preview and lovableproject.com return 401 to outside callers.
 - Community rich sends (poll, buttons, link, media) go through src/lib/community-hub.functions.ts, which checks tenant role and that the group belongs to the tenant and is monitored; plain text posts use the outbox, and "send now" is processed inline because cron only reaches the published app.
+- Site form capture: tenants.site_form_key identifies the tenant for /api/public/revenue/forms/$key (fed by /api/public/revenue/track.js); field mapping lives in revenue-core mapSiteFormFields — never trust tenant ids in the payload.

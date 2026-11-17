@@ -182,14 +182,15 @@ export const getLead = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!c) return null;
-    const [notes, tasks, deals, abm] = await Promise.all([
+    const [notes, tasks, deals, abm, conversions] = await Promise.all([
       sb.from("notes").select("id,body,created_at,deal_id").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }),
       sb.from("tasks").select("id,title,due_at,done,deal_id").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }),
       sb.from("deal_contacts").select("is_primary,deal:deals(id,title,amount,stage:stages(name))").eq("tenant_id", data.tenantId).eq("contact_id", data.id),
       sb.from("abm_accounts").select("id,wave,cluster,phase").eq("tenant_id", data.tenantId).eq("primary_contact_id", data.id),
+      sb.from("form_submissions").select("id,created_at,origin,data,source").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }).limit(20),
     ]);
     const address = Array.isArray(c.address) ? c.address[0] ?? null : c.address;
-    return { ...c, address, notes: notes.data ?? [], tasks: tasks.data ?? [], deals: deals.data ?? [], abm: abm.data ?? [] };
+    return { ...c, address, notes: notes.data ?? [], tasks: tasks.data ?? [], deals: deals.data ?? [], abm: abm.data ?? [], conversions: conversions.data ?? [] };
   });
 
 async function findOrCreateCompany(sb: DB, tenantId: string, name: string) {

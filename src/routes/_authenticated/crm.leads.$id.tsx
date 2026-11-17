@@ -29,7 +29,7 @@ function LeadPage() {
   const c = q.data;
   if (!c) return <div className="p-6"><ErrorState message="Lead não encontrado nesta empresa." /></div>;
   const company = c.company as { id: string; name: string; segment: string | null } | null;
-  const ids = c.identities as { id: string; channel: string; normalized_value: string }[];
+  const ids = (c.identities ?? []) as { id: string; channel: string; normalized_value: string }[];
 
   return (
     <div className="mx-auto max-w-6xl p-6">
@@ -80,6 +80,25 @@ function LeadPage() {
             <h2 className="mb-3 text-sm font-semibold">Endereço de entrega</h2>
             <AddressForm key={c.address?.version ?? 0} contactId={c.id} address={c.address} />
           </section>
+          {c.conversions.length > 0 && (
+            <section className="rounded-2xl border bg-card p-5 shadow-sm">
+              <h2 className="mb-3 text-sm font-semibold">Conversões em formulários</h2>
+              <ul className="space-y-2 text-sm">
+                {c.conversions.map((cv) => {
+                  const dd = (cv.data ?? {}) as { form?: string | null; nome?: string };
+                  const src = (cv.source ?? {}) as { page?: string | null; utm?: Record<string, string>; ref?: string | null };
+                  const utm = src.utm ? Object.entries(src.utm).map(([k, v]) => `${k.replace("utm_", "")}: ${v}`).join(" · ") : "";
+                  return (
+                    <li key={cv.id} className="rounded-lg border p-3">
+                      <div className="flex justify-between gap-2"><span className="font-medium">{dd.form ?? (cv.origin === "site" ? "Formulário do site" : "Página interna")}</span><span className="text-xs text-muted-foreground">{new Date(cv.created_at).toLocaleString("pt-BR")}</span></div>
+                      {src.page && <p className="truncate text-xs text-muted-foreground">{src.page}</p>}
+                      {utm && <p className="text-xs text-muted-foreground">{utm}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Tarefas</h2><TasksBox tasks={c.tasks} target={{ contactId: c.id }} /></section>
           <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Anotações</h2><NotesBox notes={c.notes} target={{ contactId: c.id }} /></section>
         </div>

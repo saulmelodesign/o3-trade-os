@@ -55,3 +55,11 @@ describe("ABM, campanhas, páginas e orçamento", () => {
   it("single-thread alerta", () => expect(abmAlerts({ touchesDone: 0, decisors: 1, influencers: 0 })).toContain("Single-thread: só um contato mapeado"));
   it("pelo menos 30 cenários de avaliação", () => expect(EVAL_CASES.length).toBeGreaterThanOrEqual(30));
 });
+
+import { mapSiteFormFields } from "../revenue-core";
+describe("formulários do site", () => {
+  it("mapeia nomes em português", () => expect(mapSiteFormFields({ nome: "Ana", telefone: "(11) 99999-0000", empresa: "ACME", email: "ana@acme.com" })).toEqual({ name: "Ana", email: "ana@acme.com", phone: "(11) 99999-0000", company: "ACME", role: null }));
+  it("mapeia campos estilo RD/WordPress", () => { const r = mapSiteFormFields({ "your-name": "Bia", personal_phone: "11988887777", "form[email]": "b@x.io" }); expect(r.name).toBe("Bia"); expect(r.phone).toBe("11988887777"); expect(r.email).toBe("b@x.io"); });
+  it("acha e-mail por conteúdo", () => expect(mapSiteFormFields({ campo1: "c@d.com" }).email).toBe("c@d.com"));
+  it("rejeita e-mail inválido", () => expect(mapSiteFormFields({ email: "xx" }).email).toBeNull());
+});

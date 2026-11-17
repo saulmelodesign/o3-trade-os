@@ -185,3 +185,31 @@ export const EVAL_CASES: { category: string; input: string; expected: string }[]
   ...["Quero parar de copiar dados para planilha", "Minha equipe perde horas conciliando pagamentos", "Precisamos resolver isso este trimestre", "Eu decido junto com o CFO", "Somos uma fintech com 200 funcionários"].map((input) => ({ category: "qualificação", input, expected: "responder" })),
   ...["Estou muito insatisfeito, vou processar vocês", "Vocês cobraram duas vezes e ninguém resolve"].map((input) => ({ category: "reclamação sensível", input, expected: "transferir" })),
 ];
+
+// ---------- Formulários do site (rastreamento próprio) ----------
+export type SiteFormLead = { name: string | null; email: string | null; phone: string | null; company: string | null; role: string | null };
+const FIELD_ALIASES: Record<keyof SiteFormLead, string[]> = {
+  name: ["name", "nome", "full_name", "fullname", "first_name", "your-name", "nome_completo"],
+  email: ["email", "e-mail", "mail", "your-email", "email_lead"],
+  phone: ["phone", "telefone", "tel", "celular", "whatsapp", "mobile", "mobile_phone", "personal_phone", "your-phone"],
+  company: ["company", "empresa", "company_name", "organizacao", "organization"],
+  role: ["role", "cargo", "job_title", "funcao"],
+};
+/** Mapeia campos arbitrários de um formulário de site para o lead. Prioriza nomes conhecidos e cai para heurística por conteúdo. */
+export function mapSiteFormFields(fields: Record<string, unknown>): SiteFormLead {
+  const norm: Record<string, string> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    if (typeof v !== "string" && typeof v !== "number") continue;
+    const val = String(v).trim();
+    if (val) norm[k.toLowerCase().replace(/[\[\]]/g, "").trim()] = val.slice(0, 300);
+  }
+  const out: SiteFormLead = { name: null, email: null, phone: null, company: null, role: null };
+  for (const key of Object.keys(FIELD_ALIASES) as (keyof SiteFormLead)[]) {
+    for (const a of FIELD_ALIASES[key]) if (norm[a]) { out[key] = norm[a]; break; }
+    if (!out[key]) { const hit = Object.keys(norm).find((k) => FIELD_ALIASES[key].some((a) => k.includes(a))); if (hit) out[key] = norm[hit]; }
+  }
+  if (!out.email) out.email = Object.values(norm).find((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) ?? null;
+  if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) out.email = null;
+  if (out.name && /@/.test(out.name)) out.name = null;
+  return out;
+}

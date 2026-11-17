@@ -1740,7 +1740,8 @@ export type Database = {
           data: Json
           id: string
           idempotency_key: string
-          page_id: string
+          origin: string
+          page_id: string | null
           source: Json
           tenant_id: string
         }
@@ -1750,7 +1751,8 @@ export type Database = {
           data: Json
           id?: string
           idempotency_key: string
-          page_id: string
+          origin?: string
+          page_id?: string | null
           source?: Json
           tenant_id: string
         }
@@ -1760,7 +1762,8 @@ export type Database = {
           data?: Json
           id?: string
           idempotency_key?: string
-          page_id?: string
+          origin?: string
+          page_id?: string | null
           source?: Json
           tenant_id?: string
         }
@@ -3238,6 +3241,7 @@ export type Database = {
           is_demo: boolean
           name: string
           settings: Json
+          site_form_key: string | null
           slug: string
           timezone: string
           updated_at: string
@@ -3250,6 +3254,7 @@ export type Database = {
           is_demo?: boolean
           name: string
           settings?: Json
+          site_form_key?: string | null
           slug: string
           timezone?: string
           updated_at?: string
@@ -3262,6 +3267,7 @@ export type Database = {
           is_demo?: boolean
           name?: string
           settings?: Json
+          site_form_key?: string | null
           slug?: string
           timezone?: string
           updated_at?: string
