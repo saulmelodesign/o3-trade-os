@@ -232,8 +232,8 @@ async function applyMessage(db: DB, integ: J, p: J, messageId: string, isEdit: b
   }
   // Cópia de algo que o app acabou de enviar (antes de o id do provedor ser gravado): liga e não duplica.
   if (fromMe) {
-    const { data: recent } = await db.from("messages").select("id").eq("conversation_id", conv.id).eq("from_me", true).is("provider_message_id", null).not("sent_by", "is", null).neq("sent_by", "aparelho").eq("body", body).gte("created_at", new Date(Date.now() - 5 * 60000).toISOString()).limit(1);
-    if (recent?.length) { await db.from("messages").update({ provider_message_id: messageId, integration_id: integ.id }).eq("id", recent[0].id); return; }
+    const { data: recent } = await db.from("messages").select("id,provider_message_id").eq("conversation_id", conv.id).eq("from_me", true).not("sent_by", "is", null).neq("sent_by", "aparelho").eq("body", body).gte("created_at", new Date(Date.now() - 5 * 60000).toISOString()).limit(1);
+    if (recent?.length) { if (!recent[0].provider_message_id) await db.from("messages").update({ provider_message_id: messageId, integration_id: integ.id }).eq("id", recent[0].id); return; }
   }
   const { error } = await db.from("messages").insert({
     tenant_id: tenantId, conversation_id: conv.id, integration_id: integ.id, provider_message_id: messageId, from_me: fromMe,
@@ -244,6 +244,7 @@ async function applyMessage(db: DB, integ: J, p: J, messageId: string, isEdit: b
   if (error && error.code !== "23505") throw new Error(error.message);
   const patch: J = { last_message_at: new Date().toISOString(), last_preview: body.slice(0, 120) };
   if (!fromMe) patch.unread = (conv.unread ?? 0) + 1;
+  if (!isGroup) patch.awaiting_reply = !fromMe;
   // mensagem manual pelo aparelho = atendimento humano (política configurável)
   if (fromMe && deviceMessageMeansHuman({ humanOnDevice: !!integ.human_on_device, knownAppMessage: false, sameTextRecentlySentByApp: false })) { patch.handling = "humano"; patch.ai_generation_token = null; }
   if (!fromMe && !isGroup) {
@@ -324,6 +325,18 @@ export async function runPlaybook(db: DB, tenantId: string) {
   return { analyzed: useful.length, created };
 }
 
+// ---------------- Rede de segurança da assistente ----------------
+// Uma consulta pequena (índice parcial): conversas com IA, cliente sem resposta há 30s–10min.
+export async function sweepPendingAiReplies() {
+  const db = await admin();
+  const now = Date.now();
+  const { data } = await db.from("conversations").select("id,tenant_id,last_message_at").eq("handling", "ia").eq("awaiting_reply", true).eq("is_group", false)
+    .gte("last_message_at", new Date(now - 10 * 60000).toISOString()).lte("last_message_at", new Date(now - 30000).toISOString()).limit(50);
+  if (!data?.length) return 0;
+  await db.from("jobs").upsert(data.map((c: J) => ({ tenant_id: c.tenant_id, kind: "ai_reply", exec_key: `ai:${c.id}:sweep:${c.last_message_at}`, payload: { conversationId: c.id }, run_at: new Date().toISOString() })), { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
+  return data.length;
+}
+
 // ---------------- Jobs ----------------
 export async function processJobs(limit = 20) {
   const db = await admin();
@@ -347,6 +360,7 @@ export async function processJobs(limit = 20) {
         if (r.autoEnabled && r.stillValid && r.handling === "ia" && !r.handoff && r.reply) {
           const { data: conv } = await db.from("conversations").select("chat_key").eq("id", p.conversationId).single();
           const { data: msg } = await db.from("messages").insert({ tenant_id: j.tenant_id, conversation_id: p.conversationId, from_me: true, sent_by: "assistente", body: r.reply, status: "pendente" }).select("id").single();
+          await db.from("conversations").update({ awaiting_reply: false }).eq("id", p.conversationId);
           await enqueue(db, { tenant_id: j.tenant_id, action_key: `ai:${j.exec_key}`, kind: "manual", target: conv.chat_key, conversation_id: String(p.conversationId), payload: { text: r.reply, messageId: msg.id } });
         } else if (r.handoff) {
           await db.from("conversations").update({ handling: "espera", queue: "humano" }).eq("id", p.conversationId);

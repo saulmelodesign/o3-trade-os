@@ -1352,6 +1352,7 @@ export type Database = {
       conversations: {
         Row: {
           ai_generation_token: string | null
+          awaiting_reply: boolean
           chat_key: string
           contact_id: string | null
           created_at: string
@@ -1370,6 +1371,7 @@ export type Database = {
         }
         Insert: {
           ai_generation_token?: string | null
+          awaiting_reply?: boolean
           chat_key: string
           contact_id?: string | null
           created_at?: string
@@ -1388,6 +1390,7 @@ export type Database = {
         }
         Update: {
           ai_generation_token?: string | null
+          awaiting_reply?: boolean
           chat_key?: string
           contact_id?: string | null
           created_at?: string

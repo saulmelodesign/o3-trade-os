@@ -8,8 +8,9 @@ export const Route = createFileRoute("/api/public/hooks/revenue-worker")({
       POST: async ({ request }) => {
         const fail = await authenticateCronRequest(request);
         if (fail) return fail;
-        const { processJobs, processOutbox, scheduleDailyPlaybooks } = await import("@/lib/revenue.server");
+        const { processJobs, processOutbox, scheduleDailyPlaybooks, sweepPendingAiReplies } = await import("@/lib/revenue.server");
         await scheduleDailyPlaybooks();
+        await sweepPendingAiReplies();
         const jobs = await processJobs(30);
         const outbox = await processOutbox(30);
         return Response.json({ ok: true, jobs: jobs.length, outbox: outbox.length });
