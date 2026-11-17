@@ -47,17 +47,18 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
     <TooltipProvider delayDuration={150}>
       <div className="flex min-h-screen w-full bg-background">
         <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col items-center gap-1 bg-sidebar py-3 text-sidebar-foreground">
-          <Link to="/visao-geral" aria-label="Azify Revenue — início" className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
+          <Link to="/visao-geral" search={{ period: "all" }} aria-label="Azify Revenue — início" className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
             <AzifyMark className="h-5 w-5" title="Azify Revenue" />
           </Link>
           <nav className="flex flex-1 flex-col items-center gap-1" aria-label="Navegação principal">
             {NAV.map((n) => {
+              const linkProps = (n.to === "/visao-geral" ? { to: n.to, search: { period: "all" as const } } : { to: n.to }) as { to: "/visao-geral"; search: { period: "all" } };
               const active = pathname === n.to || pathname.startsWith(n.to + "/");
               return (
                 <Tooltip key={n.to}>
                   <TooltipTrigger asChild>
                     <Link
-                      to={n.to}
+                      {...linkProps}
                       aria-label={n.label}
                       aria-current={active ? "page" : undefined}
                       className={cn(
@@ -116,7 +117,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs">Empresa</DropdownMenuLabel>
                   {tenants.map((t) => (
-                    <DropdownMenuItem key={t.id} onClick={() => { setTenantId(t.id); qc.invalidateQueries(); navigate({ to: "/visao-geral" }); }}>
+                    <DropdownMenuItem key={t.id} onClick={() => { setTenantId(t.id); qc.invalidateQueries(); navigate({ to: "/visao-geral", search: { period: "all" } }); }}>
                       <span className={cn("flex-1", t.id === tenant?.id && "font-semibold")}>{t.name}</span>
                       <span className="text-xs text-muted-foreground">{ROLE_LABELS[t.role]}</span>
                     </DropdownMenuItem>
