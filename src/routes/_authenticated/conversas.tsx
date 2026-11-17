@@ -92,7 +92,7 @@ function Thread({ conv }: { conv: Record<string, any> }) {
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView(), [msgs.data?.rows.length, conv.id]);
+  useEffect(() => { end.current?.scrollIntoView(); }, [msgs.data?.rows.length, conv.id]);
   return (
     <Card className="flex min-h-0 flex-col p-0">
       <div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">{conv.contact?.name ?? conv.title}</p><p className="text-xs text-muted-foreground">{conv.is_group ? "Grupo" : `+${conv.chat_key}`} · fila {conv.queue} · {conv.owner_name ? `dono: ${conv.owner_name}` : "sem dono"}</p></div></div>
