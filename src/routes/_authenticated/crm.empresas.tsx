@@ -1,0 +1,40 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listCompanies } from "@/lib/crm.functions";
+import { useActiveTenant } from "@/hooks/use-tenant";
+import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+
+export const Route = createFileRoute("/_authenticated/crm/empresas")({
+  head: () => ({ meta: [{ title: "Empresas — Azify Revenue" }, { name: "description", content: "Empresas dos leads." }] }),
+  component: Companies,
+});
+
+function Companies() {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(listCompanies);
+  const q = useQuery({ queryKey: ["companies", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
+  return (
+    <div className="mx-auto max-w-5xl p-6">
+      <PageTitle title="Empresas" subtitle="Cada empresa abre o cadastro dos seus leads." />
+      {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : !q.data?.length ? <EmptyState title="Nenhuma empresa" /> : (
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2">Empresa</th><th className="px-4 py-2">Segmento</th><th className="px-4 py-2">Leads</th></tr></thead>
+            <tbody>
+              {q.data.map((c) => (
+                <tr key={c.id} className="border-t">
+                  <td className="px-4 py-2 font-medium">{c.name}</td>
+                  <td className="px-4 py-2">{c.segment ?? "—"}</td>
+                  <td className="px-4 py-2">
+                    {c.contacts.map((p, i) => <span key={p.id}>{i > 0 && ", "}<Link to="/crm/leads/$id" params={{ id: p.id }} className="text-primary hover:underline">{p.name}</Link></span>)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

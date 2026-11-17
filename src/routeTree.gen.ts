@@ -10,18 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AppRouteImport } from './routes/_app'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
-import { Route as AppGcomAdminRouteImport } from './routes/_app.gcom-admin'
-import { Route as AppGcomPlaybooksRouteImport } from './routes/_app.gcom-playbooks'
-import { Route as AppMembrosRouteImport } from './routes/_app.membros'
-import { Route as AppSdrRouteImport } from './routes/_app.sdr'
-import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
-import { Route as AppGruposIndexRouteImport } from './routes/_app.grupos.index'
-import { Route as AppGruposGroupIdRouteImport } from './routes/_app.grupos.$groupId'
-import { Route as AppGruposNovoDisparoRouteImport } from './routes/_app.grupos.novo-disparo'
+import { Route as AuthenticatedAbmRouteImport } from './routes/_authenticated/abm'
+import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
+import { Route as AuthenticatedAssistenteRouteImport } from './routes/_authenticated/assistente'
+import { Route as AuthenticatedCadenciasRouteImport } from './routes/_authenticated/cadencias'
+import { Route as AuthenticatedComunidadeRouteImport } from './routes/_authenticated/comunidade'
+import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
+import { Route as AuthenticatedConversasRouteImport } from './routes/_authenticated/conversas'
+import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
+import { Route as AuthenticatedMensagensRouteImport } from './routes/_authenticated/mensagens'
+import { Route as AuthenticatedPaginasRouteImport } from './routes/_authenticated/paginas'
+import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authenticated/relacionamento'
+import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sdr'
+import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
+import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
+import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm.index'
+import { Route as AuthenticatedCrmEmpresasRouteImport } from './routes/_authenticated/crm.empresas'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
+import { Route as AuthenticatedCrmLeadsIndexRouteImport } from './routes/_authenticated/crm.leads.index'
+import { Route as AuthenticatedCrmLeadsIdRouteImport } from './routes/_authenticated/crm.leads.$id'
+import { Route as AuthenticatedCrmOportunidadesIndexRouteImport } from './routes/_authenticated/crm.oportunidades.index'
+import { Route as AuthenticatedCrmOportunidadesIdRouteImport } from './routes/_authenticated/crm.oportunidades.$id'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
@@ -34,8 +45,8 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppRoute = AppRouteImport.update({
-  id: '/_app',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -43,56 +54,117 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppDashboardRoute = AppDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AppRoute,
+const AuthenticatedAbmRoute = AuthenticatedAbmRouteImport.update({
+  id: '/abm',
+  path: '/abm',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AppGcomAdminRoute = AppGcomAdminRouteImport.update({
-  id: '/gcom-admin',
-  path: '/gcom-admin',
-  getParentRoute: () => AppRoute,
+const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AppGcomPlaybooksRoute = AppGcomPlaybooksRouteImport.update({
-  id: '/gcom-playbooks',
-  path: '/gcom-playbooks',
-  getParentRoute: () => AppRoute,
+const AuthenticatedAssistenteRoute = AuthenticatedAssistenteRouteImport.update({
+  id: '/assistente',
+  path: '/assistente',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AppMembrosRoute = AppMembrosRouteImport.update({
-  id: '/membros',
-  path: '/membros',
-  getParentRoute: () => AppRoute,
+const AuthenticatedCadenciasRoute = AuthenticatedCadenciasRouteImport.update({
+  id: '/cadencias',
+  path: '/cadencias',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AppSdrRoute = AppSdrRouteImport.update({
+const AuthenticatedComunidadeRoute = AuthenticatedComunidadeRouteImport.update({
+  id: '/comunidade',
+  path: '/comunidade',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedConfiguracoesRoute =
+  AuthenticatedConfiguracoesRouteImport.update({
+    id: '/configuracoes',
+    path: '/configuracoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedConversasRoute = AuthenticatedConversasRouteImport.update({
+  id: '/conversas',
+  path: '/conversas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMensagensRoute = AuthenticatedMensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPaginasRoute = AuthenticatedPaginasRouteImport.update({
+  id: '/paginas',
+  path: '/paginas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRelacionamentoRoute =
+  AuthenticatedRelacionamentoRouteImport.update({
+    id: '/relacionamento',
+    path: '/relacionamento',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSdrRoute = AuthenticatedSdrRouteImport.update({
   id: '/sdr',
   path: '/sdr',
-  getParentRoute: () => AppRoute,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AppUsuariosRoute = AppUsuariosRouteImport.update({
-  id: '/usuarios',
-  path: '/usuarios',
-  getParentRoute: () => AppRoute,
+const AuthenticatedSuporteRoute = AuthenticatedSuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AppGruposIndexRoute = AppGruposIndexRouteImport.update({
-  id: '/grupos/',
-  path: '/grupos/',
-  getParentRoute: () => AppRoute,
+const AuthenticatedVisaoGeralRoute = AuthenticatedVisaoGeralRouteImport.update({
+  id: '/visao-geral',
+  path: '/visao-geral',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AppGruposGroupIdRoute = AppGruposGroupIdRouteImport.update({
-  id: '/grupos/$groupId',
-  path: '/grupos/$groupId',
-  getParentRoute: () => AppRoute,
+const AuthenticatedCrmIndexRoute = AuthenticatedCrmIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedCrmRoute,
 } as any)
-const AppGruposNovoDisparoRoute = AppGruposNovoDisparoRouteImport.update({
-  id: '/grupos/novo-disparo',
-  path: '/grupos/novo-disparo',
-  getParentRoute: () => AppRoute,
-} as any)
+const AuthenticatedCrmEmpresasRoute =
+  AuthenticatedCrmEmpresasRouteImport.update({
+    id: '/empresas',
+    path: '/empresas',
+    getParentRoute: () => AuthenticatedCrmRoute,
+  } as any)
 const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
   id: '/api/public/zapi-webhook',
   path: '/api/public/zapi-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCrmLeadsIndexRoute =
+  AuthenticatedCrmLeadsIndexRouteImport.update({
+    id: '/leads/',
+    path: '/leads/',
+    getParentRoute: () => AuthenticatedCrmRoute,
+  } as any)
+const AuthenticatedCrmLeadsIdRoute = AuthenticatedCrmLeadsIdRouteImport.update({
+  id: '/leads/$id',
+  path: '/leads/$id',
+  getParentRoute: () => AuthenticatedCrmRoute,
+} as any)
+const AuthenticatedCrmOportunidadesIndexRoute =
+  AuthenticatedCrmOportunidadesIndexRouteImport.update({
+    id: '/oportunidades/',
+    path: '/oportunidades/',
+    getParentRoute: () => AuthenticatedCrmRoute,
+  } as any)
+const AuthenticatedCrmOportunidadesIdRoute =
+  AuthenticatedCrmOportunidadesIdRouteImport.update({
+    id: '/oportunidades/$id',
+    path: '/oportunidades/$id',
+    getParentRoute: () => AuthenticatedCrmRoute,
+  } as any)
 const ApiPublicHooksBackfillButtonsRoute =
   ApiPublicHooksBackfillButtonsRouteImport.update({
     id: '/api/public/hooks/backfill-buttons',
@@ -133,132 +205,196 @@ const ApiPublicHooksSyncProfilePhotosRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/dashboard': typeof AppDashboardRoute
-  '/gcom-admin': typeof AppGcomAdminRoute
-  '/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/membros': typeof AppMembrosRoute
-  '/sdr': typeof AppSdrRoute
-  '/usuarios': typeof AppUsuariosRoute
-  '/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
+  '/abm': typeof AuthenticatedAbmRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
+  '/assistente': typeof AuthenticatedAssistenteRoute
+  '/cadencias': typeof AuthenticatedCadenciasRoute
+  '/comunidade': typeof AuthenticatedComunidadeRoute
+  '/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/conversas': typeof AuthenticatedConversasRoute
+  '/crm': typeof AuthenticatedCrmRouteWithChildren
+  '/mensagens': typeof AuthenticatedMensagensRoute
+  '/paginas': typeof AuthenticatedPaginasRoute
+  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
+  '/sdr': typeof AuthenticatedSdrRoute
+  '/suporte': typeof AuthenticatedSuporteRoute
+  '/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
-  '/grupos/': typeof AppGruposIndexRoute
+  '/crm/': typeof AuthenticatedCrmIndexRoute
+  '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
+  '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
+  '/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/dashboard': typeof AppDashboardRoute
-  '/gcom-admin': typeof AppGcomAdminRoute
-  '/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/membros': typeof AppMembrosRoute
-  '/sdr': typeof AppSdrRoute
-  '/usuarios': typeof AppUsuariosRoute
-  '/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
+  '/abm': typeof AuthenticatedAbmRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
+  '/assistente': typeof AuthenticatedAssistenteRoute
+  '/cadencias': typeof AuthenticatedCadenciasRoute
+  '/comunidade': typeof AuthenticatedComunidadeRoute
+  '/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/conversas': typeof AuthenticatedConversasRoute
+  '/mensagens': typeof AuthenticatedMensagensRoute
+  '/paginas': typeof AuthenticatedPaginasRoute
+  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
+  '/sdr': typeof AuthenticatedSdrRoute
+  '/suporte': typeof AuthenticatedSuporteRoute
+  '/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
-  '/grupos': typeof AppGruposIndexRoute
+  '/crm': typeof AuthenticatedCrmIndexRoute
+  '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
+  '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/crm/leads': typeof AuthenticatedCrmLeadsIndexRoute
+  '/crm/oportunidades': typeof AuthenticatedCrmOportunidadesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_app': typeof AppRouteWithChildren
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/_app/dashboard': typeof AppDashboardRoute
-  '/_app/gcom-admin': typeof AppGcomAdminRoute
-  '/_app/gcom-playbooks': typeof AppGcomPlaybooksRoute
-  '/_app/membros': typeof AppMembrosRoute
-  '/_app/sdr': typeof AppSdrRoute
-  '/_app/usuarios': typeof AppUsuariosRoute
-  '/_app/grupos/$groupId': typeof AppGruposGroupIdRoute
-  '/_app/grupos/novo-disparo': typeof AppGruposNovoDisparoRoute
+  '/_authenticated/abm': typeof AuthenticatedAbmRoute
+  '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
+  '/_authenticated/assistente': typeof AuthenticatedAssistenteRoute
+  '/_authenticated/cadencias': typeof AuthenticatedCadenciasRoute
+  '/_authenticated/comunidade': typeof AuthenticatedComunidadeRoute
+  '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/_authenticated/conversas': typeof AuthenticatedConversasRoute
+  '/_authenticated/crm': typeof AuthenticatedCrmRouteWithChildren
+  '/_authenticated/mensagens': typeof AuthenticatedMensagensRoute
+  '/_authenticated/paginas': typeof AuthenticatedPaginasRoute
+  '/_authenticated/relacionamento': typeof AuthenticatedRelacionamentoRoute
+  '/_authenticated/sdr': typeof AuthenticatedSdrRoute
+  '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
+  '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
+  '/_authenticated/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
-  '/_app/grupos/': typeof AppGruposIndexRoute
+  '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
+  '/_authenticated/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
+  '/_authenticated/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/run-broadcasts': typeof ApiPublicHooksRunBroadcastsRoute
   '/api/public/hooks/sync-contact-names': typeof ApiPublicHooksSyncContactNamesRoute
   '/api/public/hooks/sync-profile-photos': typeof ApiPublicHooksSyncProfilePhotosRoute
+  '/_authenticated/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
+  '/_authenticated/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
-    | '/dashboard'
-    | '/gcom-admin'
-    | '/gcom-playbooks'
-    | '/membros'
+    | '/abm'
+    | '/agenda'
+    | '/assistente'
+    | '/cadencias'
+    | '/comunidade'
+    | '/configuracoes'
+    | '/conversas'
+    | '/crm'
+    | '/mensagens'
+    | '/paginas'
+    | '/relacionamento'
     | '/sdr'
-    | '/usuarios'
-    | '/grupos/$groupId'
-    | '/grupos/novo-disparo'
+    | '/suporte'
+    | '/visao-geral'
+    | '/crm/empresas'
     | '/api/public/zapi-webhook'
-    | '/grupos/'
+    | '/crm/'
+    | '/crm/leads/$id'
+    | '/crm/oportunidades/$id'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/crm/leads/'
+    | '/crm/oportunidades/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
-    | '/dashboard'
-    | '/gcom-admin'
-    | '/gcom-playbooks'
-    | '/membros'
+    | '/abm'
+    | '/agenda'
+    | '/assistente'
+    | '/cadencias'
+    | '/comunidade'
+    | '/configuracoes'
+    | '/conversas'
+    | '/mensagens'
+    | '/paginas'
+    | '/relacionamento'
     | '/sdr'
-    | '/usuarios'
-    | '/grupos/$groupId'
-    | '/grupos/novo-disparo'
+    | '/suporte'
+    | '/visao-geral'
+    | '/crm/empresas'
     | '/api/public/zapi-webhook'
-    | '/grupos'
+    | '/crm'
+    | '/crm/leads/$id'
+    | '/crm/oportunidades/$id'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/crm/leads'
+    | '/crm/oportunidades'
   id:
     | '__root__'
     | '/'
-    | '/_app'
+    | '/_authenticated'
     | '/auth'
-    | '/_app/dashboard'
-    | '/_app/gcom-admin'
-    | '/_app/gcom-playbooks'
-    | '/_app/membros'
-    | '/_app/sdr'
-    | '/_app/usuarios'
-    | '/_app/grupos/$groupId'
-    | '/_app/grupos/novo-disparo'
+    | '/_authenticated/abm'
+    | '/_authenticated/agenda'
+    | '/_authenticated/assistente'
+    | '/_authenticated/cadencias'
+    | '/_authenticated/comunidade'
+    | '/_authenticated/configuracoes'
+    | '/_authenticated/conversas'
+    | '/_authenticated/crm'
+    | '/_authenticated/mensagens'
+    | '/_authenticated/paginas'
+    | '/_authenticated/relacionamento'
+    | '/_authenticated/sdr'
+    | '/_authenticated/suporte'
+    | '/_authenticated/visao-geral'
+    | '/_authenticated/crm/empresas'
     | '/api/public/zapi-webhook'
-    | '/_app/grupos/'
+    | '/_authenticated/crm/'
+    | '/_authenticated/crm/leads/$id'
+    | '/_authenticated/crm/oportunidades/$id'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/run-broadcasts'
     | '/api/public/hooks/sync-contact-names'
     | '/api/public/hooks/sync-profile-photos'
+    | '/_authenticated/crm/leads/'
+    | '/_authenticated/crm/oportunidades/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AppRoute: typeof AppRouteWithChildren
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
@@ -278,11 +414,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app': {
-      id: '/_app'
+    '/_authenticated': {
+      id: '/_authenticated'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AppRouteImport
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -292,68 +428,117 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/dashboard': {
-      id: '/_app/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AppDashboardRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/abm': {
+      id: '/_authenticated/abm'
+      path: '/abm'
+      fullPath: '/abm'
+      preLoaderRoute: typeof AuthenticatedAbmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_app/gcom-admin': {
-      id: '/_app/gcom-admin'
-      path: '/gcom-admin'
-      fullPath: '/gcom-admin'
-      preLoaderRoute: typeof AppGcomAdminRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/agenda': {
+      id: '/_authenticated/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AuthenticatedAgendaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_app/gcom-playbooks': {
-      id: '/_app/gcom-playbooks'
-      path: '/gcom-playbooks'
-      fullPath: '/gcom-playbooks'
-      preLoaderRoute: typeof AppGcomPlaybooksRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/assistente': {
+      id: '/_authenticated/assistente'
+      path: '/assistente'
+      fullPath: '/assistente'
+      preLoaderRoute: typeof AuthenticatedAssistenteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_app/membros': {
-      id: '/_app/membros'
-      path: '/membros'
-      fullPath: '/membros'
-      preLoaderRoute: typeof AppMembrosRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/cadencias': {
+      id: '/_authenticated/cadencias'
+      path: '/cadencias'
+      fullPath: '/cadencias'
+      preLoaderRoute: typeof AuthenticatedCadenciasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_app/sdr': {
-      id: '/_app/sdr'
+    '/_authenticated/comunidade': {
+      id: '/_authenticated/comunidade'
+      path: '/comunidade'
+      fullPath: '/comunidade'
+      preLoaderRoute: typeof AuthenticatedComunidadeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/configuracoes': {
+      id: '/_authenticated/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/conversas': {
+      id: '/_authenticated/conversas'
+      path: '/conversas'
+      fullPath: '/conversas'
+      preLoaderRoute: typeof AuthenticatedConversasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/crm': {
+      id: '/_authenticated/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mensagens': {
+      id: '/_authenticated/mensagens'
+      path: '/mensagens'
+      fullPath: '/mensagens'
+      preLoaderRoute: typeof AuthenticatedMensagensRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/paginas': {
+      id: '/_authenticated/paginas'
+      path: '/paginas'
+      fullPath: '/paginas'
+      preLoaderRoute: typeof AuthenticatedPaginasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/relacionamento': {
+      id: '/_authenticated/relacionamento'
+      path: '/relacionamento'
+      fullPath: '/relacionamento'
+      preLoaderRoute: typeof AuthenticatedRelacionamentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sdr': {
+      id: '/_authenticated/sdr'
       path: '/sdr'
       fullPath: '/sdr'
-      preLoaderRoute: typeof AppSdrRouteImport
-      parentRoute: typeof AppRoute
+      preLoaderRoute: typeof AuthenticatedSdrRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_app/usuarios': {
-      id: '/_app/usuarios'
-      path: '/usuarios'
-      fullPath: '/usuarios'
-      preLoaderRoute: typeof AppUsuariosRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/suporte': {
+      id: '/_authenticated/suporte'
+      path: '/suporte'
+      fullPath: '/suporte'
+      preLoaderRoute: typeof AuthenticatedSuporteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_app/grupos/': {
-      id: '/_app/grupos/'
-      path: '/grupos'
-      fullPath: '/grupos/'
-      preLoaderRoute: typeof AppGruposIndexRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/visao-geral': {
+      id: '/_authenticated/visao-geral'
+      path: '/visao-geral'
+      fullPath: '/visao-geral'
+      preLoaderRoute: typeof AuthenticatedVisaoGeralRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_app/grupos/$groupId': {
-      id: '/_app/grupos/$groupId'
-      path: '/grupos/$groupId'
-      fullPath: '/grupos/$groupId'
-      preLoaderRoute: typeof AppGruposGroupIdRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/crm/': {
+      id: '/_authenticated/crm/'
+      path: '/'
+      fullPath: '/crm/'
+      preLoaderRoute: typeof AuthenticatedCrmIndexRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
     }
-    '/_app/grupos/novo-disparo': {
-      id: '/_app/grupos/novo-disparo'
-      path: '/grupos/novo-disparo'
-      fullPath: '/grupos/novo-disparo'
-      preLoaderRoute: typeof AppGruposNovoDisparoRouteImport
-      parentRoute: typeof AppRoute
+    '/_authenticated/crm/empresas': {
+      id: '/_authenticated/crm/empresas'
+      path: '/empresas'
+      fullPath: '/crm/empresas'
+      preLoaderRoute: typeof AuthenticatedCrmEmpresasRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
     }
     '/api/public/zapi-webhook': {
       id: '/api/public/zapi-webhook'
@@ -361,6 +546,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/zapi-webhook'
       preLoaderRoute: typeof ApiPublicZapiWebhookRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/crm/leads/': {
+      id: '/_authenticated/crm/leads/'
+      path: '/leads'
+      fullPath: '/crm/leads/'
+      preLoaderRoute: typeof AuthenticatedCrmLeadsIndexRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
+    }
+    '/_authenticated/crm/leads/$id': {
+      id: '/_authenticated/crm/leads/$id'
+      path: '/leads/$id'
+      fullPath: '/crm/leads/$id'
+      preLoaderRoute: typeof AuthenticatedCrmLeadsIdRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
+    }
+    '/_authenticated/crm/oportunidades/': {
+      id: '/_authenticated/crm/oportunidades/'
+      path: '/oportunidades'
+      fullPath: '/crm/oportunidades/'
+      preLoaderRoute: typeof AuthenticatedCrmOportunidadesIndexRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
+    }
+    '/_authenticated/crm/oportunidades/$id': {
+      id: '/_authenticated/crm/oportunidades/$id'
+      path: '/oportunidades/$id'
+      fullPath: '/crm/oportunidades/$id'
+      preLoaderRoute: typeof AuthenticatedCrmOportunidadesIdRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
     }
     '/api/public/hooks/backfill-buttons': {
       id: '/api/public/hooks/backfill-buttons'
@@ -407,35 +620,68 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AppRouteChildren {
-  AppDashboardRoute: typeof AppDashboardRoute
-  AppGcomAdminRoute: typeof AppGcomAdminRoute
-  AppGcomPlaybooksRoute: typeof AppGcomPlaybooksRoute
-  AppMembrosRoute: typeof AppMembrosRoute
-  AppSdrRoute: typeof AppSdrRoute
-  AppUsuariosRoute: typeof AppUsuariosRoute
-  AppGruposGroupIdRoute: typeof AppGruposGroupIdRoute
-  AppGruposNovoDisparoRoute: typeof AppGruposNovoDisparoRoute
-  AppGruposIndexRoute: typeof AppGruposIndexRoute
+interface AuthenticatedCrmRouteChildren {
+  AuthenticatedCrmEmpresasRoute: typeof AuthenticatedCrmEmpresasRoute
+  AuthenticatedCrmIndexRoute: typeof AuthenticatedCrmIndexRoute
+  AuthenticatedCrmLeadsIdRoute: typeof AuthenticatedCrmLeadsIdRoute
+  AuthenticatedCrmOportunidadesIdRoute: typeof AuthenticatedCrmOportunidadesIdRoute
+  AuthenticatedCrmLeadsIndexRoute: typeof AuthenticatedCrmLeadsIndexRoute
+  AuthenticatedCrmOportunidadesIndexRoute: typeof AuthenticatedCrmOportunidadesIndexRoute
 }
 
-const AppRouteChildren: AppRouteChildren = {
-  AppDashboardRoute: AppDashboardRoute,
-  AppGcomAdminRoute: AppGcomAdminRoute,
-  AppGcomPlaybooksRoute: AppGcomPlaybooksRoute,
-  AppMembrosRoute: AppMembrosRoute,
-  AppSdrRoute: AppSdrRoute,
-  AppUsuariosRoute: AppUsuariosRoute,
-  AppGruposGroupIdRoute: AppGruposGroupIdRoute,
-  AppGruposNovoDisparoRoute: AppGruposNovoDisparoRoute,
-  AppGruposIndexRoute: AppGruposIndexRoute,
+const AuthenticatedCrmRouteChildren: AuthenticatedCrmRouteChildren = {
+  AuthenticatedCrmEmpresasRoute: AuthenticatedCrmEmpresasRoute,
+  AuthenticatedCrmIndexRoute: AuthenticatedCrmIndexRoute,
+  AuthenticatedCrmLeadsIdRoute: AuthenticatedCrmLeadsIdRoute,
+  AuthenticatedCrmOportunidadesIdRoute: AuthenticatedCrmOportunidadesIdRoute,
+  AuthenticatedCrmLeadsIndexRoute: AuthenticatedCrmLeadsIndexRoute,
+  AuthenticatedCrmOportunidadesIndexRoute:
+    AuthenticatedCrmOportunidadesIndexRoute,
 }
 
-const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+const AuthenticatedCrmRouteWithChildren =
+  AuthenticatedCrmRoute._addFileChildren(AuthenticatedCrmRouteChildren)
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAbmRoute: typeof AuthenticatedAbmRoute
+  AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
+  AuthenticatedAssistenteRoute: typeof AuthenticatedAssistenteRoute
+  AuthenticatedCadenciasRoute: typeof AuthenticatedCadenciasRoute
+  AuthenticatedComunidadeRoute: typeof AuthenticatedComunidadeRoute
+  AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
+  AuthenticatedConversasRoute: typeof AuthenticatedConversasRoute
+  AuthenticatedCrmRoute: typeof AuthenticatedCrmRouteWithChildren
+  AuthenticatedMensagensRoute: typeof AuthenticatedMensagensRoute
+  AuthenticatedPaginasRoute: typeof AuthenticatedPaginasRoute
+  AuthenticatedRelacionamentoRoute: typeof AuthenticatedRelacionamentoRoute
+  AuthenticatedSdrRoute: typeof AuthenticatedSdrRoute
+  AuthenticatedSuporteRoute: typeof AuthenticatedSuporteRoute
+  AuthenticatedVisaoGeralRoute: typeof AuthenticatedVisaoGeralRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAbmRoute: AuthenticatedAbmRoute,
+  AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
+  AuthenticatedAssistenteRoute: AuthenticatedAssistenteRoute,
+  AuthenticatedCadenciasRoute: AuthenticatedCadenciasRoute,
+  AuthenticatedComunidadeRoute: AuthenticatedComunidadeRoute,
+  AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
+  AuthenticatedConversasRoute: AuthenticatedConversasRoute,
+  AuthenticatedCrmRoute: AuthenticatedCrmRouteWithChildren,
+  AuthenticatedMensagensRoute: AuthenticatedMensagensRoute,
+  AuthenticatedPaginasRoute: AuthenticatedPaginasRoute,
+  AuthenticatedRelacionamentoRoute: AuthenticatedRelacionamentoRoute,
+  AuthenticatedSdrRoute: AuthenticatedSdrRoute,
+  AuthenticatedSuporteRoute: AuthenticatedSuporteRoute,
+  AuthenticatedVisaoGeralRoute: AuthenticatedVisaoGeralRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AppRoute: AppRouteWithChildren,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,

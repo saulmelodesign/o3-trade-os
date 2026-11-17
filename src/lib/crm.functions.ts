@@ -1,0 +1,427 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import {
+  ACTIVE_MEETING_STATUSES,
+  isAddressComplete,
+  missingAddressFields,
+  normalizeEmail,
+  normalizePhone,
+  periodSince,
+  type AddressFields,
+  type Period,
+} from "./crm-core";
+
+type DB = SupabaseClient<Database>;
+const PAGE = 20;
+
+async function assertMember(sb: DB, tenantId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId)) throw new Error("Empresa inválida");
+  const { data, error } = await sb.rpc("is_tenant_member", { _tenant: tenantId });
+  if (error || !data) throw new Error("Sem acesso a esta empresa");
+}
+
+function str(v: unknown, max = 500): string {
+  return typeof v === "string" ? v.trim().slice(0, max) : "";
+}
+
+type Scope = { tenantId: string; period?: Period; companyId?: string | null };
+function scopeInput(i: unknown): Scope {
+  const o = (i ?? {}) as Record<string, unknown>;
+  const period = (["all", "7d", "30d", "90d"].includes(o.period as string) ? o.period : "all") as Period;
+  return { tenantId: str(o.tenantId, 64), period, companyId: o.companyId ? str(o.companyId, 64) : null };
+}
+
+// Escopos compartilhados: o painel e as listas usam exatamente estas consultas.
+function leadsQuery(sb: DB, s: Scope, opts: { count: "exact"; head?: boolean }) {
+  let q = sb.from("contacts").select("id,name,role,score,source_last,created_at,company:companies(id,name)", opts).eq("tenant_id", s.tenantId);
+  const since = periodSince(s.period ?? "all");
+  if (since) q = q.gte("created_at", since);
+  if (s.companyId) q = q.eq("company_id", s.companyId);
+  return q;
+}
+async function openStageIds(sb: DB, tenantId: string) {
+  const { data } = await sb.from("stages").select("id").eq("tenant_id", tenantId).eq("is_closed", false);
+  return (data ?? []).map((r) => r.id);
+}
+function dealsQuery(sb: DB, s: Scope, stageIds: string[] | null) {
+  let q = sb
+    .from("deals")
+    .select("id,title,amount,currency,owner_name,expected_close_at,next_step,created_at,stage_id,stage:stages(id,name,slug,position,is_won,is_lost),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name),company:companies(id,name)", { count: "exact" })
+    .eq("tenant_id", s.tenantId);
+  const since = periodSince(s.period ?? "all");
+  if (since) q = q.gte("created_at", since);
+  if (s.companyId) q = q.eq("company_id", s.companyId);
+  if (stageIds) q = q.in("stage_id", stageIds.length ? stageIds : ["00000000-0000-0000-0000-000000000000"]);
+  return q;
+}
+function meetingsQuery(sb: DB, s: Scope) {
+  let q = sb
+    .from("meetings")
+    .select("id,title,starts_at,duration_min,status,owner_name,created_at,contact:contacts(id,name,company_id)", { count: "exact" })
+    .eq("tenant_id", s.tenantId)
+    .in("status", [...ACTIVE_MEETING_STATUSES]);
+  const since = periodSince(s.period ?? "all");
+  if (since) q = q.gte("created_at", since);
+  return q;
+}
+
+export const listMyTenants = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("memberships")
+      .select("role,status,tenant:tenants(id,name,slug,is_demo)")
+      .eq("user_id", context.userId)
+      .eq("status", "active");
+    if (error) throw new Error(error.message);
+    return (data ?? [])
+      .filter((m) => m.tenant)
+      .map((m) => ({ role: m.role, ...(m.tenant as { id: string; name: string; slug: string; is_demo: boolean }) }));
+  });
+
+export const getDashboard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(scopeInput)
+  .handler(async ({ data: s, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, s.tenantId);
+    const stages = await openStageIds(sb, s.tenantId);
+    const [leads, deals, meetings, byStage] = await Promise.all([
+      leadsQuery(sb, s, { count: "exact", head: true }),
+      dealsQuery(sb, s, stages),
+      meetingsQuery(sb, s),
+      dealsQuery(sb, s, null),
+    ]);
+    const openRows = deals.data ?? [];
+    const stageMap = new Map<string, { name: string; position: number; count: number; amount: number }>();
+    for (const d of byStage.data ?? []) {
+      const st = d.stage as { name: string; position: number } | null;
+      if (!st) continue;
+      const e = stageMap.get(d.stage_id) ?? { name: st.name, position: st.position, count: 0, amount: 0 };
+      e.count++;
+      e.amount += Number(d.amount);
+      stageMap.set(d.stage_id, e);
+    }
+    return {
+      leads: leads.count ?? 0,
+      openDeals: { count: deals.count ?? 0, amount: openRows.reduce((a, d) => a + Number(d.amount), 0) },
+      meetings: meetings.count ?? 0,
+      stages: [...stageMap.values()].sort((a, b) => a.position - b.position),
+      upcoming: (meetings.data ?? []).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 5),
+    };
+  });
+
+export const listLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => ({ ...scopeInput(i), q: str((i as { q?: string })?.q, 100), page: Math.max(0, Number((i as { page?: number })?.page) || 0) }))
+  .handler(async ({ data: s, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, s.tenantId);
+    let q = leadsQuery(sb, s, { count: "exact" }).order("created_at", { ascending: false }).range(s.page * PAGE, s.page * PAGE + PAGE - 1);
+    if (s.q) q = q.ilike("name", `%${s.q.replace(/[%_,()]/g, "")}%`);
+    const { data, count, error } = await q;
+    if (error) throw new Error(error.message);
+    return { rows: data ?? [], total: count ?? 0, pageSize: PAGE };
+  });
+
+export const listDeals = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => ({ ...scopeInput(i), status: (i as { status?: string })?.status === "open" ? "open" : "all", q: str((i as { q?: string })?.q, 100) }))
+  .handler(async ({ data: s, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, s.tenantId);
+    const stageIds = s.status === "open" ? await openStageIds(sb, s.tenantId) : null;
+    let q = dealsQuery(sb, s, stageIds).order("created_at", { ascending: false }).limit(500);
+    if (s.q) q = q.ilike("title", `%${s.q.replace(/[%_,()]/g, "")}%`);
+    const [{ data, count, error }, stages] = await Promise.all([
+      q,
+      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost,pipeline_id").eq("tenant_id", s.tenantId).order("position"),
+    ]);
+    if (error) throw new Error(error.message);
+    const rows = data ?? [];
+    return { rows, total: count ?? 0, amount: rows.reduce((a, d) => a + Number(d.amount), 0), stages: stages.data ?? [] };
+  });
+
+export const listMeetings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(scopeInput)
+  .handler(async ({ data: s, context }) => {
+    await assertMember(context.supabase, s.tenantId);
+    const { data, count, error } = await meetingsQuery(context.supabase, s).order("starts_at");
+    if (error) throw new Error(error.message);
+    return { rows: data ?? [], total: count ?? 0 };
+  });
+
+export const listCompanies = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(scopeInput)
+  .handler(async ({ data: s, context }) => {
+    await assertMember(context.supabase, s.tenantId);
+    const { data, error } = await context.supabase
+      .from("companies")
+      .select("id,name,domain,segment,contacts(id,name)")
+      .eq("tenant_id", s.tenantId)
+      .order("name");
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const getLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; id: string }) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    const { data: c, error } = await sb
+      .from("contacts")
+      .select("*,company:companies(id,name,domain,segment),identities:contact_identities(id,channel,normalized_value,verification_state),address:contact_delivery_addresses(*)")
+      .eq("tenant_id", data.tenantId)
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!c) return null;
+    const [notes, tasks, deals, abm] = await Promise.all([
+      sb.from("notes").select("id,body,created_at,deal_id").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }),
+      sb.from("tasks").select("id,title,due_at,done,deal_id").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }),
+      sb.from("deal_contacts").select("is_primary,deal:deals(id,title,amount,stage:stages(name))").eq("tenant_id", data.tenantId).eq("contact_id", data.id),
+      sb.from("abm_accounts").select("id,wave,cluster,phase").eq("tenant_id", data.tenantId).eq("primary_contact_id", data.id),
+    ]);
+    const address = Array.isArray(c.address) ? c.address[0] ?? null : c.address;
+    return { ...c, address, notes: notes.data ?? [], tasks: tasks.data ?? [], deals: deals.data ?? [], abm: abm.data ?? [] };
+  });
+
+async function findOrCreateCompany(sb: DB, tenantId: string, name: string) {
+  if (!name) return null;
+  const { data: found } = await sb.from("companies").select("id").eq("tenant_id", tenantId).ilike("name", name.replace(/[%_]/g, "")).maybeSingle();
+  if (found) return found.id;
+  const { data, error } = await sb.from("companies").insert({ tenant_id: tenantId, name }).select("id").single();
+  if (error) throw new Error(error.message);
+  return data.id;
+}
+
+export const createLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({
+    tenantId: str(i.tenantId, 64),
+    name: str(i.name, 200),
+    role: str(i.role, 200),
+    companyName: str(i.companyName, 200),
+    phone: str(i.phone, 40),
+    email: str(i.email, 200),
+    source: str(i.source, 100),
+  }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    if (!data.name) throw new Error("Informe o nome");
+    const phone = normalizePhone(data.phone);
+    const email = normalizeEmail(data.email);
+    if (data.phone && !phone) throw new Error("Telefone inválido");
+    if (data.email && !email) throw new Error("E-mail inválido");
+    // Identidade confiável já existente = mesmo lead. Nunca deduplica por nome ou empresa.
+    const ids = [phone && { channel: "phone", v: phone }, email && { channel: "email", v: email }].filter(Boolean) as { channel: string; v: string }[];
+    for (const idt of ids) {
+      const { data: hit } = await sb.from("contact_identities").select("contact_id").eq("tenant_id", data.tenantId).eq("channel", idt.channel).eq("normalized_value", idt.v).maybeSingle();
+      if (hit) return { id: hit.contact_id, existing: true };
+    }
+    const companyId = await findOrCreateCompany(sb, data.tenantId, data.companyName);
+    const { data: c, error } = await sb
+      .from("contacts")
+      .insert({ tenant_id: data.tenantId, name: data.name, role: data.role || null, company_id: companyId, source_first: data.source || "Cadastro manual", source_last: data.source || "Cadastro manual", owner_id: context.userId })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    if (ids.length) {
+      const { error: e2 } = await sb.from("contact_identities").insert(ids.map((x) => ({ tenant_id: data.tenantId, contact_id: c.id, channel: x.channel, normalized_value: x.v })));
+      if (e2) throw new Error(e2.message);
+    }
+    await sb.from("activities").insert({ tenant_id: data.tenantId, contact_id: c.id, kind: "lead_created", description: "Lead cadastrado", actor_id: context.userId });
+    return { id: c.id, existing: false };
+  });
+
+export const updateLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 200), role: str(i.role, 200), companyName: str(i.companyName, 200) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    if (!data.name) throw new Error("Informe o nome");
+    const companyId = await findOrCreateCompany(sb, data.tenantId, data.companyName);
+    const { error } = await sb.from("contacts").update({ name: data.name, role: data.role || null, company_id: companyId, updated_at: new Date().toISOString() }).eq("tenant_id", data.tenantId).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const saveAddress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => {
+    const a = (i.address ?? {}) as Record<string, unknown>;
+    const fields: AddressFields = {};
+    for (const k of ["recipient", "postal_code", "street", "number", "complement", "district", "city", "state", "country", "instructions"] as const) fields[k] = str(a[k], 300) || null;
+    return { tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64), confirm: i.confirm === true, address: fields };
+  })
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    if (data.confirm && !isAddressComplete(data.address)) {
+      return { ok: false as const, missing: missingAddressFields(data.address) };
+    }
+    const { data: prev } = await sb.from("contact_delivery_addresses").select("version").eq("contact_id", data.contactId).eq("tenant_id", data.tenantId).maybeSingle();
+    const row = {
+      ...data.address,
+      tenant_id: data.tenantId,
+      contact_id: data.contactId,
+      confirmation_status: data.confirm ? "confirmed" : "draft",
+      confirmed_at: data.confirm ? new Date().toISOString() : null,
+      confirmed_by: data.confirm ? context.userId : null,
+      version: (prev?.version ?? 0) + 1,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = await sb.from("contact_delivery_addresses").upsert(row, { onConflict: "contact_id" });
+    if (error) throw new Error(error.message);
+    return { ok: true as const, missing: [] };
+  });
+
+export const addNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64) || null, dealId: str(i.dealId, 64) || null, body: str(i.body, 5000) }))
+  .handler(async ({ data, context }) => {
+    await assertMember(context.supabase, data.tenantId);
+    if (!data.body) throw new Error("Escreva a anotação");
+    const { error } = await context.supabase.from("notes").insert({ tenant_id: data.tenantId, contact_id: data.contactId, deal_id: data.dealId, body: data.body, author_id: context.userId });
+    if (error) throw new Error(error.message);
+    await context.supabase.from("activities").insert({ tenant_id: data.tenantId, contact_id: data.contactId, deal_id: data.dealId, kind: "note", description: "Anotação adicionada", actor_id: context.userId });
+    return { ok: true };
+  });
+
+export const addTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64) || null, dealId: str(i.dealId, 64) || null, title: str(i.title, 300), dueAt: str(i.dueAt, 40) || null }))
+  .handler(async ({ data, context }) => {
+    await assertMember(context.supabase, data.tenantId);
+    if (!data.title) throw new Error("Descreva a tarefa");
+    const { error } = await context.supabase.from("tasks").insert({ tenant_id: data.tenantId, contact_id: data.contactId, deal_id: data.dealId, title: data.title, due_at: data.dueAt, assignee_id: context.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const toggleTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), done: i.done === true }))
+  .handler(async ({ data, context }) => {
+    await assertMember(context.supabase, data.tenantId);
+    const { error } = await context.supabase.from("tasks").update({ done: data.done }).eq("tenant_id", data.tenantId).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getDeal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; id: string }) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    const { data: d, error } = await sb
+      .from("deals")
+      .select("*,stage:stages(id,name,slug,is_won,is_lost),company:companies(id,name,domain,segment),primary:contacts!deals_tenant_id_primary_contact_id_fkey(id,name,role,score,identities:contact_identities(channel,normalized_value),address:contact_delivery_addresses(confirmation_status,city,state))")
+      .eq("tenant_id", data.tenantId)
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!d) return null;
+    const [contacts, notes, tasks, acts, stages] = await Promise.all([
+      sb.from("deal_contacts").select("is_primary,buying_role,contact:contacts(id,name,role)").eq("tenant_id", data.tenantId).eq("deal_id", data.id),
+      sb.from("notes").select("id,body,created_at").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("created_at", { ascending: false }),
+      sb.from("tasks").select("id,title,due_at,done").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("created_at", { ascending: false }),
+      sb.from("activities").select("id,kind,description,occurred_at").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("occurred_at", { ascending: false }).limit(50),
+      sb.from("stages").select("id,name,position").eq("pipeline_id", d.pipeline_id).order("position"),
+    ]);
+    return { ...d, contacts: contacts.data ?? [], notes: notes.data ?? [], tasks: tasks.data ?? [], activities: acts.data ?? [], stages: stages.data ?? [] };
+  });
+
+export const createDeal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64), title: str(i.title, 200), amount: Math.max(0, Number(i.amount) || 0), expectedCloseAt: str(i.expectedCloseAt, 20) || null }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    if (!data.title || !data.contactId) throw new Error("Informe título e lead");
+    const { data: c } = await sb.from("contacts").select("id,company_id").eq("tenant_id", data.tenantId).eq("id", data.contactId).maybeSingle();
+    if (!c) throw new Error("Lead não encontrado");
+    const { data: pipe } = await sb.from("pipelines").select("id").eq("tenant_id", data.tenantId).eq("is_default", true).maybeSingle();
+    if (!pipe) throw new Error("Pipeline não configurado");
+    const { data: st } = await sb.from("stages").select("id").eq("pipeline_id", pipe.id).order("position").limit(1).single();
+    const { data: d, error } = await sb
+      .from("deals")
+      .insert({ tenant_id: data.tenantId, primary_contact_id: c.id, company_id: c.company_id, pipeline_id: pipe.id, stage_id: st!.id, title: data.title, amount: data.amount, expected_close_at: data.expectedCloseAt, owner_id: context.userId })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    await sb.from("deal_contacts").insert({ tenant_id: data.tenantId, deal_id: d.id, contact_id: c.id, is_primary: true });
+    await sb.from("activities").insert({ tenant_id: data.tenantId, deal_id: d.id, contact_id: c.id, kind: "deal_created", description: "Oportunidade criada", actor_id: context.userId });
+    return { id: d.id };
+  });
+
+export const updateDeal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({
+    tenantId: str(i.tenantId, 64),
+    id: str(i.id, 64),
+    stageId: str(i.stageId, 64) || undefined,
+    title: typeof i.title === "string" ? str(i.title, 200) : undefined,
+    amount: i.amount === undefined ? undefined : Math.max(0, Number(i.amount) || 0),
+    nextStep: typeof i.nextStep === "string" ? str(i.nextStep, 300) : undefined,
+    expectedCloseAt: typeof i.expectedCloseAt === "string" ? str(i.expectedCloseAt, 20) || null : undefined,
+  }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    const patch: Database["public"]["Tables"]["deals"]["Update"] = { updated_at: new Date().toISOString() };
+    if (data.stageId) patch.stage_id = data.stageId;
+    if (data.title !== undefined) { if (!data.title) throw new Error("Título obrigatório"); patch.title = data.title; }
+    if (data.amount !== undefined) patch.amount = data.amount;
+    if (data.nextStep !== undefined) patch.next_step = data.nextStep || null;
+    if (data.expectedCloseAt !== undefined) patch.expected_close_at = data.expectedCloseAt;
+    const { error } = await sb.from("deals").update(patch).eq("tenant_id", data.tenantId).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    if (data.stageId) {
+      const { data: st } = await sb.from("stages").select("name").eq("id", data.stageId).maybeSingle();
+      await sb.from("activities").insert({ tenant_id: data.tenantId, deal_id: data.id, kind: "stage_changed", description: `Etapa alterada para ${st?.name ?? "—"}`, actor_id: context.userId });
+    }
+    return { ok: true };
+  });
+
+export const getSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(scopeInput)
+  .handler(async ({ data: s, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, s.tenantId);
+    const [tenant, members, stages] = await Promise.all([
+      sb.from("tenants").select("id,name,slug,is_demo,timezone,currency").eq("id", s.tenantId).single(),
+      sb.from("memberships").select("id,user_id,role,status,created_at").eq("tenant_id", s.tenantId),
+      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost").eq("tenant_id", s.tenantId).order("position"),
+    ]);
+    const ids = (members.data ?? []).map((m) => m.user_id);
+    const { data: profiles } = ids.length ? await sb.from("profiles").select("id,display_name,email").in("id", ids) : { data: [] };
+    return {
+      tenant: tenant.data,
+      members: (members.data ?? []).map((m) => ({ ...m, profile: (profiles ?? []).find((p) => p.id === m.user_id) ?? null })),
+      stages: stages.data ?? [],
+    };
+  });
+
+export const renameStage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 80) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    const { data: ok } = await sb.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] });
+    if (!ok) throw new Error("Somente administradores e gestores alteram o pipeline");
+    if (!data.name) throw new Error("Informe o nome");
+    const { error } = await sb.from("stages").update({ name: data.name }).eq("tenant_id", data.tenantId).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

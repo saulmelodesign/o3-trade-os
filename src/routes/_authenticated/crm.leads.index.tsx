@@ -1,0 +1,126 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { createLead, listLeads } from "@/lib/crm.functions";
+import { useActiveTenant } from "@/hooks/use-tenant";
+import { PERIODS, type Period } from "@/lib/crm-core";
+import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { FilterChip } from "@/components/revenue/filter-chip";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+type Search = { q: string; period: Period; page: number };
+export const Route = createFileRoute("/_authenticated/crm/leads/")({
+  validateSearch: (s: Record<string, unknown>): Search => ({
+    q: typeof s.q === "string" ? s.q : "",
+    period: (PERIODS.some((p) => p.value === s.period) ? s.period : "all") as Period,
+    page: Math.max(0, Number(s.page) || 0),
+  }),
+  head: () => ({ meta: [{ title: "Leads — Azify Revenue" }, { name: "description", content: "Base de leads da empresa." }] }),
+  component: Leads,
+});
+
+function Leads() {
+  const tenant = useActiveTenant();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const fn = useServerFn(listLeads);
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ["leads", tenant.id, search], queryFn: () => fn({ data: { tenantId: tenant.id, ...search } }) });
+  const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
+
+  return (
+    <div className="mx-auto max-w-6xl p-6">
+      <PageTitle title="Leads" subtitle="Cada pessoa é um único cadastro, identificado por telefone ou e-mail." actions={<Button onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Novo lead</Button>} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <form onSubmit={(e) => { e.preventDefault(); navigate({ search: { ...search, q: String(new FormData(e.currentTarget).get("q") ?? ""), page: 0 } }); }}>
+          <Input name="q" defaultValue={search.q} key={search.q} placeholder="Buscar por nome" className="h-9 w-64 bg-card" aria-label="Buscar leads" />
+        </form>
+        <select aria-label="Período" value={search.period} onChange={(e) => navigate({ search: { ...search, period: e.target.value as Period, page: 0 } })} className="h-9 rounded-lg border bg-card px-3 text-sm">
+          {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+        </select>
+        {search.q && <FilterChip label={`Nome: ${search.q}`} onRemove={() => navigate({ search: { ...search, q: "", page: 0 } })} />}
+        {search.period !== "all" && <FilterChip label={PERIODS.find((p) => p.value === search.period)!.label} onRemove={() => navigate({ search: { ...search, period: "all", page: 0 } })} />}
+      </div>
+      {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : !q.data?.rows.length ? <EmptyState title="Nenhum lead encontrado" /> : (
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <p className="border-b px-4 py-2 text-xs text-muted-foreground" data-testid="list-total">{q.data.total} leads</p>
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2">Nome</th><th className="px-4 py-2">Empresa</th><th className="px-4 py-2">Cargo</th><th className="px-4 py-2">Origem</th><th className="px-4 py-2 text-right">Score</th></tr></thead>
+            <tbody>
+              {q.data.rows.map((c) => {
+                const co = c.company as { name: string } | null;
+                return (
+                  <tr key={c.id} className="border-t hover:bg-muted/30">
+                    <td className="px-4 py-2"><Link to="/crm/leads/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{c.name}</Link></td>
+                    <td className="px-4 py-2">{co?.name ?? "—"}</td>
+                    <td className="px-4 py-2">{c.role ?? "—"}</td>
+                    <td className="px-4 py-2">{c.source_last ?? "—"}</td>
+                    <td className="px-4 py-2 text-right">{c.score}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between border-t px-4 py-2 text-xs">
+            <span>Página {search.page + 1} de {pages}</span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={search.page === 0} onClick={() => navigate({ search: { ...search, page: search.page - 1 } })}>Anterior</Button>
+              <Button size="sm" variant="outline" disabled={search.page + 1 >= pages} onClick={() => navigate({ search: { ...search, page: search.page + 1 } })}>Próxima</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      <NewLeadDialog open={open} onOpenChange={setOpen} />
+    </div>
+  );
+}
+
+function NewLeadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(createLead);
+  const qc = useQueryClient();
+  const navigate = Route.useNavigate();
+  const [saving, setSaving] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    setSaving(true);
+    try {
+      const r = await fn({ data: { tenantId: tenant.id, ...f } });
+      qc.invalidateQueries();
+      onOpenChange(false);
+      toast[r.existing ? "info" : "success"](r.existing ? "Este telefone/e-mail já pertence a um lead. Abrindo o cadastro existente." : "Lead cadastrado");
+      navigate({ to: "/crm/leads/$id", params: { id: r.id } });
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Novo lead</DialogTitle></DialogHeader>
+        <form onSubmit={submit} className="grid gap-3">
+          <Field name="name" label="Nome *" required />
+          <div className="grid grid-cols-2 gap-3"><Field name="companyName" label="Empresa" /><Field name="role" label="Cargo" /></div>
+          <div className="grid grid-cols-2 gap-3"><Field name="phone" label="Telefone" placeholder="(11) 99999-0000" /><Field name="email" label="E-mail" type="email" /></div>
+          <Field name="source" label="Origem" placeholder="Ex.: Evento, Indicação" />
+          <DialogFooter><Button type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar lead"}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Field({ name, label, ...rest }: { name: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className="grid gap-1.5"><Label htmlFor={name}>{label}</Label><Input id={name} name={name} {...rest} /></div>
+  );
+}

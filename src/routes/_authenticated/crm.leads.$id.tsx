@@ -1,0 +1,136 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { ArrowLeft, Building2, Mail, Phone, Plus } from "lucide-react";
+import { createDeal, getLead, updateLead } from "@/lib/crm.functions";
+import { useActiveTenant } from "@/hooks/use-tenant";
+import { formatBRL } from "@/lib/crm-core";
+import { ErrorState, LoadingState } from "@/components/revenue/states";
+import { AddressForm } from "@/components/revenue/address-form";
+import { NotesBox, TasksBox } from "@/components/revenue/notes-tasks";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export const Route = createFileRoute("/_authenticated/crm/leads/$id")({
+  head: () => ({ meta: [{ title: "Lead — Azify Revenue" }, { name: "description", content: "Cadastro do lead." }] }),
+  component: LeadPage,
+});
+
+function LeadPage() {
+  const { id } = Route.useParams();
+  const tenant = useActiveTenant();
+  const fn = useServerFn(getLead);
+  const q = useQuery({ queryKey: ["lead", tenant.id, id], queryFn: () => fn({ data: { tenantId: tenant.id, id } }) });
+  if (q.isLoading) return <LoadingState />;
+  if (q.error) return <div className="p-6"><ErrorState message={(q.error as Error).message} /></div>;
+  const c = q.data;
+  if (!c) return <div className="p-6"><ErrorState message="Lead não encontrado nesta empresa." /></div>;
+  const company = c.company as { id: string; name: string; segment: string | null } | null;
+  const ids = c.identities as { id: string; channel: string; normalized_value: string }[];
+
+  return (
+    <div className="mx-auto max-w-6xl p-6">
+      <Link to="/crm/leads" search={{ q: "", period: "all", page: 0 }} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Leads</Link>
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+        <div className="space-y-4">
+          <section className="rounded-2xl border bg-card p-5 shadow-sm">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" /> {company?.name ?? "Sem empresa"}</p>
+            <h1 className="mt-1 text-xl font-semibold">{c.name}</h1>
+            <p className="text-sm text-muted-foreground">{c.role ?? "Cargo não informado"} · Score {c.score}</p>
+            <ul className="mt-4 space-y-1 text-sm">
+              {ids.map((i) => (
+                <li key={i.id} className="flex items-center gap-2">{i.channel === "email" ? <Mail className="h-4 w-4 text-muted-foreground" /> : <Phone className="h-4 w-4 text-muted-foreground" />} {i.normalized_value}</li>
+              ))}
+              {ids.length === 0 && <li className="text-muted-foreground">Sem telefone ou e-mail</li>}
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">Origem: {c.source_first ?? "—"}{c.source_last && c.source_last !== c.source_first ? ` · Última: ${c.source_last}` : ""}</p>
+          </section>
+          <EditLead id={c.id} name={c.name} role={c.role ?? ""} companyName={company?.name ?? ""} />
+          <section className="rounded-2xl border bg-card p-5 shadow-sm">
+            <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Oportunidades</h2><NewDeal contactId={c.id} /></div>
+            {c.deals.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma oportunidade.</p> : (
+              <ul className="space-y-2">
+                {c.deals.map((dc) => {
+                  const d = dc.deal as { id: string; title: string; amount: number; stage: { name: string } | null } | null;
+                  if (!d) return null;
+                  return (
+                    <li key={d.id}>
+                      <Link to="/crm/oportunidades/$id" params={{ id: d.id }} className="flex justify-between rounded-lg border p-3 text-sm hover:border-primary">
+                        <span className="font-medium">{d.title}</span><span className="text-muted-foreground">{d.stage?.name} · {formatBRL(d.amount)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          {c.abm.length > 0 && (
+            <section className="rounded-2xl border bg-card p-5 shadow-sm">
+              <h2 className="mb-2 text-sm font-semibold">Conta ABM vinculada</h2>
+              {c.abm.map((a) => <p key={a.id} className="text-sm">Onda {a.wave} · {a.cluster} · {a.phase}</p>)}
+              <p className="mt-1 text-xs text-muted-foreground">Usa o endereço de entrega deste lead.</p>
+            </section>
+          )}
+        </div>
+        <div className="space-y-4">
+          <section className="rounded-2xl border bg-card p-5 shadow-sm">
+            <h2 className="mb-3 text-sm font-semibold">Endereço de entrega</h2>
+            <AddressForm key={c.address?.version ?? 0} contactId={c.id} address={c.address} />
+          </section>
+          <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Tarefas</h2><TasksBox tasks={c.tasks} target={{ contactId: c.id }} /></section>
+          <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Anotações</h2><NotesBox notes={c.notes} target={{ contactId: c.id }} /></section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditLead(props: { id: string; name: string; role: string; companyName: string }) {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(updateLead);
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Editar dados</Button>;
+  return (
+    <form
+      className="grid gap-3 rounded-2xl border bg-card p-5 shadow-sm"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+        try { await fn({ data: { tenantId: tenant.id, id: props.id, ...f } }); toast.success("Lead atualizado"); setOpen(false); qc.invalidateQueries(); }
+        catch (err) { toast.error((err as Error).message); }
+      }}
+    >
+      <div className="grid gap-1"><Label htmlFor="e-name">Nome</Label><Input id="e-name" name="name" defaultValue={props.name} required /></div>
+      <div className="grid gap-1"><Label htmlFor="e-role">Cargo</Label><Input id="e-role" name="role" defaultValue={props.role} /></div>
+      <div className="grid gap-1"><Label htmlFor="e-co">Empresa</Label><Input id="e-co" name="companyName" defaultValue={props.companyName} /></div>
+      <div className="flex gap-2"><Button size="sm" type="submit">Salvar</Button><Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button></div>
+    </form>
+  );
+}
+
+function NewDeal({ contactId }: { contactId: string }) {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(createDeal);
+  const navigate = Route.useNavigate();
+  const [open, setOpen] = useState(false);
+  if (!open) return <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Plus className="mr-1 h-3.5 w-3.5" /> Nova</Button>;
+  return (
+    <form
+      className="flex w-full flex-wrap gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+        try { const r = await fn({ data: { tenantId: tenant.id, contactId, ...f } }); navigate({ to: "/crm/oportunidades/$id", params: { id: r.id } }); }
+        catch (err) { toast.error((err as Error).message); }
+      }}
+    >
+      <Input name="title" placeholder="Título" required aria-label="Título da oportunidade" className="flex-1" />
+      <Input name="amount" type="number" min={0} placeholder="Valor (R$)" aria-label="Valor" className="w-32" />
+      <Button size="sm" type="submit">Criar</Button>
+    </form>
+  );
+}
