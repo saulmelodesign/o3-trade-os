@@ -14,14 +14,14 @@ export const previewAutoLogin = createServerFn({ method: "POST" }).handler(async
   if (!isTestHost(host)) throw new Error("Login automático indisponível neste ambiente");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: link, error } = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email: PREVIEW_EMAIL });
-  let result = link;
+  let result: any = link;
   if (error) {
     await supabaseAdmin.auth.admin.createUser({ email: PREVIEW_EMAIL, email_confirm: true, user_metadata: { full_name: "Usuário de Teste" } });
     const again = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email: PREVIEW_EMAIL });
     if (again.error) throw new Error(again.error.message);
     result = again.data;
   }
-  const userId = result!.user.id;
+  const userId = result.user!.id;
   const { data: tenants } = await supabaseAdmin.from("tenants").select("id");
   for (const t of tenants ?? []) {
     await supabaseAdmin.from("memberships").upsert(
@@ -29,5 +29,5 @@ export const previewAutoLogin = createServerFn({ method: "POST" }).handler(async
       { onConflict: "tenant_id,user_id", ignoreDuplicates: true },
     );
   }
-  return { tokenHash: result!.properties.hashed_token };
+  return { tokenHash: result.properties!.hashed_token };
 });
