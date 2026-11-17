@@ -28,7 +28,7 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/grupos", replace: true });
+      if (data.session) navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
     });
   }, [navigate]);
 
@@ -45,7 +45,7 @@ function AuthPage() {
         return;
       }
       if (result.redirected) return;
-      navigate({ to: "/grupos", replace: true });
+      navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
     } finally {
       setBusy(null);
     }
@@ -61,7 +61,7 @@ function AuthPage() {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      navigate({ to: "/grupos", replace: true });
+      navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
     } catch (err) {
       toast.error("Falha", { description: err instanceof Error ? err.message : String(err) });
     } finally {

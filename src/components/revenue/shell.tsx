@@ -89,7 +89,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
               </form>
             </div>
             {tenant?.is_demo && (
-              <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-medium text-amber-200">Dados fictícios</span>
+              <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground">Dados fictícios</span>
             )}
             <div className="ml-auto flex items-center gap-1">
               <Tooltip>
