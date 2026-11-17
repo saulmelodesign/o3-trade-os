@@ -731,3 +731,16 @@ export const saveConversionNotify = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { phone: phone || null };
   });
+
+export const assistantLab = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; style: string; history: { side: "in" | "out"; text: string }[] }) => {
+    if (!Array.isArray(i.history) || i.history.length > 40) throw new Error("Histórico inválido");
+    return { tenantId: String(i.tenantId), style: ["auto", "D", "I", "S", "C"].includes(i.style) ? i.style : "auto", history: i.history.map((m) => ({ side: m.side === "in" ? "in" as const : "out" as const, text: String(m.text ?? "").slice(0, 1000) })) };
+  })
+  .handler(async ({ data, context }) => {
+    await member((context as Ctx).supabase, data.tenantId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { labReply } = await import("./revenue.server");
+    return labReply(supabaseAdmin, data.tenantId, data.history, data.style);
+  });

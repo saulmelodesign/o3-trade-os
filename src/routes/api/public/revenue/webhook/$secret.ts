@@ -27,6 +27,14 @@ export const Route = createFileRoute("/api/public/revenue/webhook/$secret")({
               await processLegacyZapi(payload);
             } catch (e) { console.error("[revenue-webhook] legado", (e as Error).message); }
           }
+          // Resposta automática do assistente sai já (o cron só alcança o app publicado).
+          if (r.status === 200 && !("duplicate" in r && r.duplicate)) {
+            try {
+              const { processJobs, processOutbox } = await import("@/lib/revenue.server");
+              await processJobs(3);
+              await processOutbox(5);
+            } catch (e) { console.error("[revenue-webhook] assistente", (e as Error).message); }
+          }
           return new Response(r.status === 404 ? "not found" : "ok", { status: r.status });
         } catch (e) {
           console.error("[revenue-webhook] falha ao processar", (e as Error).message);
