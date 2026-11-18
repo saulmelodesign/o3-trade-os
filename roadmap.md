@@ -8,7 +8,7 @@
 
 ## Atualização consolidada (próximos lotes)
 - [x] Multiusuários: criar usuário com senha provisória, papéis, suspender, último admin protegido (login Microsoft fica para depois)
-- [ ] UX/UI fiel ao MVP-Azify-2
+- [x] UX/UI fiel ao MVP-Azify-2 (paleta, fontes, topo, Visão geral)
 - [ ] E-mail nativo com Resend (marketing + transacional) — bloqueado até verificar domínio azify.com para destinatários reais
 - [x] Landing pages: material, evento, webinar e link na bio; consentimento, UTMs e sucesso fiel (domínio próprio pendente)
 - [x] Relatórios e forecast (Setup/MRR, metas, histórico de etapas)

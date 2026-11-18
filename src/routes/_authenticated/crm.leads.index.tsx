@@ -35,7 +35,7 @@ function Leads() {
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
 
   return (
-    <div className="mx-auto max-w-6xl p-6">
+    <div className="p-6 lg:px-8">
       <PageTitle title="Leads" subtitle="Cada pessoa é um único cadastro, identificado por telefone ou e-mail." actions={<Button onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Novo lead</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <form onSubmit={(e) => { e.preventDefault(); navigate({ search: { ...search, q: String(new FormData(e.currentTarget).get("q") ?? ""), page: 0 } }); }}>

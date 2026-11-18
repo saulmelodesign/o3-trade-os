@@ -43,7 +43,7 @@ function Assistant() {
     setDraft(null);
   };
   return (
-    <div className="mx-auto max-w-7xl p-6">
+    <div className="p-6 lg:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <PageTitle title="Uma assistente. Conversas com contexto." subtitle={`Configure a ${cur.name}, teste os estilos e revise as respostas antes de ativar.`} />
         <Button onClick={saveCfg}>Salvar configuração</Button>

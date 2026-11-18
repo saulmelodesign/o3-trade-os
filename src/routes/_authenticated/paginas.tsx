@@ -31,7 +31,7 @@ function Pages() {
   const [f, setF] = useState({ title: "", slug: "", kind: "landing" });
   const page = pages.data?.rows.find((p) => p.id === sel);
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
+    <div className="space-y-4 p-6 lg:px-8">
       <PageTitle title="Landing pages" subtitle="Material, evento, webinar e link na bio com o mesmo motor de blocos. Rascunho → publicação com versão e rollback." />
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         <Card title="Páginas">

@@ -15,7 +15,7 @@ function Companies() {
   const fn = useServerFn(listCompanies);
   const q = useQuery({ queryKey: ["companies", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
   return (
-    <div className="mx-auto max-w-5xl p-6">
+    <div className="p-6 lg:px-8">
       <PageTitle title="Empresas" subtitle="Cada empresa abre o cadastro dos seus leads." />
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : !q.data?.length ? <EmptyState title="Nenhuma empresa" /> : (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">

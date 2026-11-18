@@ -43,7 +43,7 @@ function Reports() {
   const manage = tenant.role === "admin" || tenant.role === "gestor";
 
   return (
-    <div className="mx-auto max-w-7xl p-6">
+    <div className="p-6 lg:px-8">
       <PageTitle title="Relatórios e forecast" subtitle={r ? `${r.range.label} · valores em ${r.currency} · atualizado ${new Date(r.generatedAt).toLocaleString("pt-BR")}` : tenant.name} />
       <div className="mb-4 flex flex-wrap gap-2">
         <select aria-label="Período" className={sel} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as PeriodKind })}>{PERIODS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}</select>

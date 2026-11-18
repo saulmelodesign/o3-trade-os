@@ -33,7 +33,7 @@ function LeadPage() {
   const ids = (c.identities ?? []) as { id: string; channel: string; normalized_value: string }[];
 
   return (
-    <div className="mx-auto max-w-6xl p-6">
+    <div className="p-6 lg:px-8">
       <Link to="/crm/leads" search={{ q: "", period: "all", page: 0 }} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Leads</Link>
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <div className="space-y-4">

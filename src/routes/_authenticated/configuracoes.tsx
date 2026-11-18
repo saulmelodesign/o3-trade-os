@@ -32,7 +32,7 @@ function Settings() {
   const q = useQuery({ queryKey: ["settings", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
   const canEdit = tenant.role === "admin" || tenant.role === "gestor";
   return (
-    <div className="mx-auto max-w-5xl p-6">
+    <div className="p-6 lg:px-8">
       <PageTitle title="Configurações" subtitle={tenant.name} />
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <div className="grid gap-4 lg:grid-cols-2">

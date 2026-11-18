@@ -26,7 +26,7 @@ function Cadences() {
   const act = useAction();
   const [pick, setPick] = useState<Record<string, string>>({});
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
+    <div className="space-y-4 p-6 lg:px-8">
       <PageTitle title="Cadências" subtitle="Até 2 tentativas proativas por contato em 7 dias. Antes de cada envio: descadastro, resposta nova, humano ativo e reunião marcada." />
       <Presets have={(seqs.data?.rows ?? []).map((s) => s.preset_key ?? s.name)} onUse={(key) => act(install({ data: { tenantId: tenant.id, kind: "sequences", keys: key ? [key] : undefined } }), (r) => (r.created ? `${r.created} cadência(s) criada(s)` : "Já estava criada"))} />
       {!seqs.data?.rows.length ? (

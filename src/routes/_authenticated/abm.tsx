@@ -24,7 +24,7 @@ function Abm() {
   const [name, setName] = useState("");
   const prog = progs.data?.rows.find((p) => p.id === sel) ?? progs.data?.rows[0];
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
+    <div className="space-y-4 p-6 lg:px-8">
       <PageTitle title="ABM" subtitle="Contas usam o mesmo lead do CRM; o endereço vem da ficha do lead. Metas do briefing são hipóteses, não benchmarks." actions={
         <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (!name) return; const r = await save("abm_programs", { name, presenter: null }, "Programa criado"); setSel(r.id); setName(""); }}>
           <Input placeholder="Novo programa (cluster)" value={name} onChange={(e) => setName(e.target.value)} className="w-56" /><Button type="submit" size="sm">Criar</Button>

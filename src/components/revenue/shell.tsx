@@ -11,6 +11,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/hooks/use-tenant";
 import { ROLE_LABELS } from "@/lib/crm-core";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ensureIntegration } from "@/lib/revenue.functions";
 import { cn } from "@/lib/utils";
 import { isSellerRole, sellerCanOpen } from "@/lib/seller-access";
 
@@ -76,6 +79,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
               );
             })}
           </nav>
+          <span aria-hidden className="mt-2 flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-border text-xs font-semibold uppercase text-sidebar-foreground">{(email ?? tenant?.name ?? "A").slice(0, 1)}</span>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-sidebar px-4 text-sidebar-foreground">
@@ -91,6 +95,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                 <input name="q" aria-label="Pesquisar leads" placeholder="Pesquisar leads" className="h-9 w-full rounded-lg border border-sidebar-border bg-sidebar-border/40 pl-9 pr-3 text-sm placeholder:text-sidebar-foreground/50 focus:outline-none focus:ring-2 focus:ring-sidebar-ring" />
               </form>
             </div>
+            {tenant && <WhatsAppPill tenantId={tenant.id} />}
             {tenant?.is_demo && (
               <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground">Dados fictícios</span>
             )}
@@ -134,5 +139,21 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
         </div>
       </div>
     </TooltipProvider>
+  );
+}
+
+/** Status real da conexão de WhatsApp (central para admin/gestor; a própria para vendedor). */
+function WhatsAppPill({ tenantId }: { tenantId: string }) {
+  const fn = useServerFn(ensureIntegration);
+  const q = useQuery({ queryKey: ["integration", tenantId], queryFn: () => fn({ data: { tenantId } }), staleTime: 60_000, retry: false });
+  const i = q.data as { mode?: string; status?: string } | null | undefined;
+  if (!i) return null;
+  const on = i.mode !== "demo" && i.status === "conectado";
+  return (
+    <Link to="/configuracoes" className="hidden items-center gap-2 rounded-lg border border-sidebar-border px-3 py-1.5 text-xs md:flex" aria-label="Status do WhatsApp">
+      <MessagesSquare className="h-3.5 w-3.5" />
+      <span className={cn("h-1.5 w-1.5 rounded-full", on ? "bg-success" : "bg-sidebar-foreground/50")} />
+      WhatsApp <span className="opacity-70">{i.mode === "demo" ? "Demo" : on ? "Conectado" : "Desconectado"}</span>
+    </Link>
   );
 }

@@ -16,7 +16,7 @@ function Outbox() {
   const [status, setStatus] = useState("");
   const q = useRows({ table: "outbox", order: "created_at", limit: 300, eq: status ? { status } : undefined });
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
+    <div className="space-y-4 p-6 lg:px-8">
       <PageTitle title="Mensagens" subtitle="Modelos para conduzir a conversa, confirmar compromissos e acompanhar. A fila mostra cada envio real." />
       <div className="flex gap-2"><Button size="sm" variant={tab === "modelos" ? "default" : "outline"} onClick={() => setTab("modelos")}>Modelos</Button><Button size="sm" variant={tab === "fila" ? "default" : "outline"} onClick={() => setTab("fila")}>Fila de envios</Button></div>
       {tab === "modelos" ? <TemplateLibrary scope="mensagem" title="Modelos de mensagem" /> : <Card actions={<NativeSelect value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">Todos</option>{["pendente", "enviando", "enviado", "suprimido", "falhou", "incerto", "cancelado"].map((s) => <option key={s}>{s}</option>)}</NativeSelect>} title={`${q.data?.total ?? 0} envios`}>

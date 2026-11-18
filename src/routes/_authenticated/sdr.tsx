@@ -25,7 +25,7 @@ function Campaigns() {
   const [type, setType] = useState("contato");
   const current = camps.data?.rows.find((c) => c.id === sel);
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
+    <div className="space-y-4 p-6 lg:px-8">
       <PageTitle title="SDR / disparos" subtitle="Um alvo é um contato OU um grupo. Elegibilidade reavaliada no momento do envio. Sem IA por destinatário." />
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
         <Card title="Campanhas">

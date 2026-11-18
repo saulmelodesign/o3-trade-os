@@ -36,7 +36,7 @@ function Agenda() {
   const fmt = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: tz, dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
   const target = reschedule?.contact_id ?? contactId;
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
+    <div className="space-y-4 p-6 lg:px-8">
       <PageTitle title="Agenda" subtitle={`Agenda interna (fuso ${tz}). Google Calendar entra como adaptador opcional quando conectado.`} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <Card title={reschedule ? `Remarcar: ${reschedule.contact?.name}` : "Agendar reunião"} actions={reschedule && <Button size="sm" variant="ghost" onClick={() => setReschedule(null)}>Cancelar remarcação</Button>}>
