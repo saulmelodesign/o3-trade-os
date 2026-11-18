@@ -118,3 +118,20 @@ describe("envio preso e retomada da assistente", () => {
   it("com humano não responde", () => expect(needsAiReply({ handling: "humano", awaitingReply: true, lastMessageAt: 0 }, 40000)).toBe(false));
   it("antes de 30s ainda não", () => expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 10000)).toBe(false));
 });
+
+import { formSuccessMessage, pickUtms, sanitizeBlocks as sb2 } from "../revenue-core";
+describe("landing pages", () => {
+  it("material sem link não promete entrega imediata", () => {
+    expect(formSuccessMessage({ kind: "material", registration: null, materialUrl: null })).toMatch(/equipe fará a entrega/);
+    expect(formSuccessMessage({ kind: "material", registration: null, materialUrl: "https://x/a.pdf" })).toMatch(/disponível/);
+  });
+  it("webinar respeita o status da inscrição e nunca fala em e-mail enviado", () => {
+    expect(formSuccessMessage({ kind: "webinar", registration: "espera", materialUrl: null })).toMatch(/lista de espera/);
+    for (const k of ["landing", "material", "evento", "webinar"]) expect(formSuccessMessage({ kind: k, registration: "confirmada", materialUrl: null })).not.toMatch(/e-mail/i);
+  });
+  it("só UTMs conhecidas e curtas", () => expect(pickUtms({ utm_source: "ig", x: "y", utm_campaign: "a".repeat(200) })).toEqual({ utm_source: "ig", utm_campaign: "a".repeat(100) }));
+  it("material e imagem só com https", () => {
+    expect(sb2([{ type: "material", title: "E", url: "javascript:alert(1)" }])[0]).toMatchObject({ url: "" });
+    expect(sb2([{ type: "image", url: "http://x/a.png", alt: "" }])).toEqual([]);
+  });
+});

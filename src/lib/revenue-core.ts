@@ -142,7 +142,11 @@ export function abmAlerts(a: { engagedAt?: string | null; meetingAt?: string | n
 export type Block =
   | { type: "hero"; title: string; text?: string }
   | { type: "text"; text: string }
-  | { type: "form"; fields: ("nome" | "telefone" | "email" | "empresa")[]; button?: string }
+  | { type: "form"; fields: ("nome" | "telefone" | "email" | "empresa")[]; button?: string; consent?: string }
+  | { type: "material"; title: string; url?: string; text?: string }
+  | { type: "cta"; label: string; url: string }
+  | { type: "image"; url: string; alt: string }
+  | { type: "footer"; text: string }
   | { type: "cta_whatsapp"; label: string; phone: string; message?: string }
   | { type: "links"; items: { label: string; url: string }[] }
   | { type: "event" };
@@ -155,7 +159,11 @@ export function sanitizeBlocks(input: unknown): Block[] {
     switch (b?.type) {
       case "hero": out.push({ type: "hero", title: s(b.title, 200), text: s(b.text, 600) }); break;
       case "text": out.push({ type: "text", text: s(b.text) }); break;
-      case "form": out.push({ type: "form", fields: (Array.isArray(b.fields) ? b.fields : ["nome", "telefone"]).filter((f): f is "nome" => ["nome", "telefone", "email", "empresa"].includes(f as string)), button: s(b.button, 60) }); break;
+      case "form": out.push({ type: "form", fields: (Array.isArray(b.fields) ? b.fields : ["nome", "telefone"]).filter((f): f is "nome" => ["nome", "telefone", "email", "empresa"].includes(f as string)), button: s(b.button, 60), consent: s(b.consent, 300) }); break;
+      case "material": { const url = s(b.url, 500); out.push({ type: "material", title: s(b.title, 200), text: s(b.text, 600), url: /^https:\/\//i.test(url) ? url : "" }); break; }
+      case "cta": { const url = s(b.url, 500); if (SAFE_URL.test(url) || /^#form$/.test(url)) out.push({ type: "cta", label: s(b.label, 80), url }); break; }
+      case "image": { const url = s(b.url, 500); if (/^https:\/\//i.test(url)) out.push({ type: "image", url, alt: s(b.alt, 200) }); break; }
+      case "footer": out.push({ type: "footer", text: s(b.text, 400) }); break;
       case "cta_whatsapp": out.push({ type: "cta_whatsapp", label: s(b.label, 80), phone: s(b.phone, 20).replace(/\D/g, ""), message: s(b.message, 300) }); break;
       case "links": out.push({ type: "links", items: (Array.isArray(b.items) ? b.items : []).slice(0, 20).map((i: Record<string, unknown>) => ({ label: s(i?.label, 80), url: s(i?.url, 500) })).filter((i) => SAFE_URL.test(i.url)) }); break;
       case "event": out.push({ type: "event" }); break;
@@ -300,4 +308,30 @@ export function stuckOutboxAction(it: { attempts: number; echoed: boolean }): "e
 export function needsAiReply(c: { handling: string; awaitingReply: boolean; lastMessageAt: number }, now: number): boolean {
   const age = now - c.lastMessageAt;
   return c.handling === "ia" && c.awaitingReply && age >= 30000 && age <= 600000;
+}
+
+// ---------- Landing pages: resultado do formulário ----------
+export type FormOutcome = { kind: string; registration: string | null; materialUrl: string | null };
+/** Mensagem de sucesso que corresponde ao que realmente aconteceu (nunca promete e-mail enviado). */
+export function formSuccessMessage(o: FormOutcome): string {
+  if (o.kind === "evento" || o.kind === "webinar") {
+    const label = o.kind === "webinar" ? "webinar" : "evento";
+    return ({
+      confirmada: `Inscrição no ${label} confirmada!`,
+      pendente: `Inscrição recebida — aguardando aprovação da equipe.`,
+      espera: `Vagas esgotadas: você está na lista de espera.`,
+      compareceu: `Você já está inscrito neste ${label}.`,
+    } as Record<string, string>)[o.registration ?? ""] ?? "Inscrição recebida.";
+  }
+  if (o.kind === "material") return o.materialUrl ? "Pronto! Seu material está disponível abaixo." : "Recebemos seu pedido. O material ainda não está disponível aqui — nossa equipe fará a entrega.";
+  return "Recebemos seus dados. Obrigado!";
+}
+/** UTMs permitidas, curtas e sem dados arbitrários. */
+export function pickUtms(params: Record<string, unknown>) {
+  const out: Record<string, string> = {};
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]) {
+    const v = params[k];
+    if (typeof v === "string" && v.trim()) out[k] = v.trim().slice(0, 100);
+  }
+  return out;
 }

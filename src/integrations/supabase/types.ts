@@ -2817,6 +2817,7 @@ export type Database = {
           id: string
           location: string | null
           page_id: string
+          platform: string | null
           requires_approval: boolean
           starts_at: string
           tenant_id: string
@@ -2827,6 +2828,7 @@ export type Database = {
           id?: string
           location?: string | null
           page_id: string
+          platform?: string | null
           requires_approval?: boolean
           starts_at: string
           tenant_id: string
@@ -2837,6 +2839,7 @@ export type Database = {
           id?: string
           location?: string | null
           page_id?: string
+          platform?: string | null
           requires_approval?: boolean
           starts_at?: string
           tenant_id?: string

@@ -28,7 +28,7 @@ const NAV = [
   { to: "/abm", label: "ABM", icon: Target },
   { to: "/relacionamento", label: "Relacionamento", icon: HeartHandshake },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
-  { to: "/paginas", label: "Páginas e eventos", icon: Globe },
+  { to: "/paginas", label: "Landing pages", icon: Globe },
   { to: "/configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 

@@ -18,3 +18,4 @@
 - Forecast rules (quarters in tenant TZ, partial sums where empty ≠ zero, weighted forecast, goal gap/coverage, deal alerts, last-admin protection) live in src/lib/forecast-core.ts with tests; src/lib/reports.functions.ts builds cards, list and charts from one filtered population so numbers always match.
 - Deal status/closed_at and deal_stage_history are maintained by DB triggers on stage change — never set them only in app code.
 - Tenant user management lives in src/lib/team.functions.ts (tenant admins only); the legacy src/lib/users.functions.ts (admin_master) is unused.
+- Landing pages never expose a material file URL or webinar room link in the published page payload; they are returned only by submitPublicForm after the form (material) or a confirmed registration (webinar). Success copy comes from revenue-core formSuccessMessage.
