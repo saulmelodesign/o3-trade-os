@@ -14,6 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { visibleFormFields } from "@/lib/revenue-core";
+import { isSellerRole } from "@/lib/seller-access";
+import { MyWhatsapp } from "@/components/revenue/my-whatsapp";
+import { InvitePanel } from "@/components/revenue/invite-panel";
 
 export const Route = createFileRoute("/_authenticated/conversas")({
   head: () => ({ meta: [{ title: "Conversas — Azify Revenue" }, { name: "description", content: "Caixa compartilhada de WhatsApp com filas, notas e assistente." }] }),
@@ -147,11 +150,14 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
   const handle = useServerFn(setHandling);
   const opt = useServerFn(setOptOut);
   const run = useAction();
-  const q = useRows({ table: "qualification_results", eq: { conversation_id: conv.id }, order: "created_at", limit: 1 });
-  const deals = useRows({ table: "deals", select: "id,title,amount,stage:stages(name)", eq: conv.contact_id ? { primary_contact_id: conv.contact_id } : { id: "00000000-0000-0000-0000-000000000000" }, limit: 5 }, !!conv.contact_id);
+  const sellerRole = isSellerRole(tenant.role);
+  const q = useRows({ table: "qualification_results", eq: { conversation_id: conv.id }, order: "created_at", limit: 1 }, !sellerRole);
+  const deals = useRows({ table: "deals", select: "id,title,amount,stage:stages(name)", eq: conv.contact_id ? { primary_contact_id: conv.contact_id } : { id: "00000000-0000-0000-0000-000000000000" }, limit: 5 }, !!conv.contact_id && !sellerRole);
   const qr = q.data?.rows[0];
+  const seller = isSellerRole(tenant.role);
   return (
     <div className="min-h-0 space-y-3 overflow-y-auto">
+      {seller && <MyWhatsapp />}
       <Card title="Atendimento">
         <div className="flex flex-wrap gap-2">
           {(Object.keys(HANDLING) as (keyof typeof HANDLING)[]).map((k) => (
@@ -163,7 +169,8 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
           <option value="comercial">Comercial</option><option value="suporte">Suporte</option><option value="humano">Pedido de humano</option>
         </NativeSelect>
       </Card>
-      {conv.contact && <ContactProfile contactId={conv.contact.id} fallbackName={conv.contact.name} optedOut={!!conv.contact.opted_out_at} onToggleOpt={() => run(opt({ data: { tenantId: tenant.id, contactId: conv.contact.id, optedOut: !conv.contact.opted_out_at } }), "Preferência salva")} />}
+      {!conv.is_group && <InvitePanel conversationId={conv.id} />}
+      {seller ? <Card title="Contato"><p className="text-sm font-medium">{conv.contact?.name ?? conv.title}</p><p className="text-xs text-muted-foreground">+{conv.chat_key}</p></Card> : conv.contact && <ContactProfile contactId={conv.contact.id} fallbackName={conv.contact.name} optedOut={!!conv.contact.opted_out_at} onToggleOpt={() => run(opt({ data: { tenantId: tenant.id, contactId: conv.contact.id, optedOut: !conv.contact.opted_out_at } }), "Preferência salva")} />}
       {qr && (
         <Card title="Qualificação (última)">
           <ul className="space-y-1 text-sm">

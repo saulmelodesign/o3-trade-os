@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/hooks/use-tenant";
 import { ROLE_LABELS } from "@/lib/crm-core";
 import { cn } from "@/lib/utils";
+import { isSellerRole, sellerCanOpen } from "@/lib/seller-access";
 
 const NAV = [
   { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
@@ -51,7 +52,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
             <AzifyMark className="h-5 w-5" title="Azify Revenue" />
           </Link>
           <nav className="flex flex-1 flex-col items-center gap-1" aria-label="Navegação principal">
-            {NAV.map((n) => {
+            {NAV.filter((n) => !isSellerRole(tenant?.role) || sellerCanOpen(n.to)).map((n) => {
               const linkProps = (n.to === "/visao-geral" ? { to: n.to, search: { period: "all" as const } } : { to: n.to }) as { to: "/visao-geral"; search: { period: "all" } };
               const active = pathname === n.to || pathname.startsWith(n.to + "/");
               return (

@@ -617,54 +617,141 @@ export type Database = {
         }
         Relationships: []
       }
+      appointment_deliveries: {
+        Row: {
+          appointment_id: string
+          channel: string
+          created_at: string
+          id: string
+          kind: string
+          provider_id: string | null
+          reason: string | null
+          recipient: string
+          status: string
+          tenant_id: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          appointment_id: string
+          channel: string
+          created_at?: string
+          id?: string
+          kind: string
+          provider_id?: string | null
+          reason?: string | null
+          recipient: string
+          status?: string
+          tenant_id: string
+          updated_at?: string
+          version: number
+        }
+        Update: {
+          appointment_id?: string
+          channel?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          provider_id?: string | null
+          reason?: string | null
+          recipient?: string
+          status?: string
+          tenant_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_deliveries_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_deliveries_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointments: {
         Row: {
           attendance: string | null
           calendar_mode: string
           contact_id: string | null
+          conversation_id: string | null
           created_at: string
           deal_id: string | null
+          description: string | null
           ends_at: string
           external_event_id: string | null
           hold_until: string | null
           id: string
+          location: string | null
+          meeting_url: string | null
+          owner_membership_id: string | null
+          public_token: string | null
           replaced_by: string | null
           starts_at: string
           status: string
           tenant_id: string
           title: string
+          token_expires_at: string | null
+          updated_at: string
+          version: number
         }
         Insert: {
           attendance?: string | null
           calendar_mode?: string
           contact_id?: string | null
+          conversation_id?: string | null
           created_at?: string
           deal_id?: string | null
+          description?: string | null
           ends_at: string
           external_event_id?: string | null
           hold_until?: string | null
           id?: string
+          location?: string | null
+          meeting_url?: string | null
+          owner_membership_id?: string | null
+          public_token?: string | null
           replaced_by?: string | null
           starts_at: string
           status?: string
           tenant_id: string
           title: string
+          token_expires_at?: string | null
+          updated_at?: string
+          version?: number
         }
         Update: {
           attendance?: string | null
           calendar_mode?: string
           contact_id?: string | null
+          conversation_id?: string | null
           created_at?: string
           deal_id?: string | null
+          description?: string | null
           ends_at?: string
           external_event_id?: string | null
           hold_until?: string | null
           id?: string
+          location?: string | null
+          meeting_url?: string | null
+          owner_membership_id?: string | null
+          public_token?: string | null
           replaced_by?: string | null
           starts_at?: string
           status?: string
           tenant_id?: string
           title?: string
+          token_expires_at?: string | null
+          updated_at?: string
+          version?: number
         }
         Relationships: [
           {
@@ -673,6 +760,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "contacts"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "appointments_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_owner_membership_id_fkey"
+            columns: ["owner_membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointments_tenant_id_fkey"
@@ -2048,47 +2149,108 @@ export type Database = {
         }
         Relationships: []
       }
+      integration_credentials: {
+        Row: {
+          client_token: string
+          instance_token: string
+          integration_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          client_token: string
+          instance_token: string
+          integration_id: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          client_token?: string
+          instance_token?: string
+          integration_id?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_credentials_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: true
+            referencedRelation: "integrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_credentials_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       integrations: {
         Row: {
+          ai_enabled: boolean
           created_at: string
           human_on_device: boolean
           id: string
           instance_id: string | null
+          is_central: boolean
           last_error: string | null
+          last_qr_at: string | null
           mode: string
+          owner_membership_id: string | null
           paused: boolean
+          phone: string | null
           provider: string
           status: string
           tenant_id: string
           webhook_secret: string
         }
         Insert: {
+          ai_enabled?: boolean
           created_at?: string
           human_on_device?: boolean
           id?: string
           instance_id?: string | null
+          is_central?: boolean
           last_error?: string | null
+          last_qr_at?: string | null
           mode?: string
+          owner_membership_id?: string | null
           paused?: boolean
+          phone?: string | null
           provider?: string
           status?: string
           tenant_id: string
           webhook_secret?: string
         }
         Update: {
+          ai_enabled?: boolean
           created_at?: string
           human_on_device?: boolean
           id?: string
           instance_id?: string | null
+          is_central?: boolean
           last_error?: string | null
+          last_qr_at?: string | null
           mode?: string
+          owner_membership_id?: string | null
           paused?: boolean
+          phone?: string | null
           provider?: string
           status?: string
           tenant_id?: string
           webhook_secret?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "integrations_owner_membership_id_fkey"
+            columns: ["owner_membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "integrations_tenant_id_fkey"
             columns: ["tenant_id"]
@@ -4109,6 +4271,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_conversation: { Args: { _conv: string }; Returns: boolean }
+      can_access_integration: {
+        Args: { _integration: string; _tenant: string }
+        Returns: boolean
+      }
       claim_jobs: {
         Args: { _limit: number }
         Returns: {
@@ -4171,7 +4338,9 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_seller: { Args: { _tenant: string }; Returns: boolean }
       is_tenant_member: { Args: { _tenant: string }; Returns: boolean }
+      my_membership: { Args: { _tenant: string }; Returns: string }
       register_for_event: {
         Args: { _contact: string; _page: string }
         Returns: string

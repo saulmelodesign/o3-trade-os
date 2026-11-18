@@ -1,12 +1,15 @@
-# Azify Revenue — roadmap
-- [x] 01 Fundação e CRM
-- [x] 02 WhatsApp e conversas (modo demo testado; modo real pendente de teste ponta a ponta)
-- [x] 03 Assistente e qualificação (rascunho + 30+ cenários; automático só por admin)
-- [x] 04 Agenda interna e follow-up (Google Calendar: adaptador pendente de conexão)
-- [x] 05 Playbook automático
-- [x] 06 SDR e disparos · 07 ABM e brindes · 08 Páginas/bio/eventos · 09 Comunidade · 10 Suporte/relacionamento
-- [x] 11 Operação: teto de IA, painel, fila (relatório de piloto e restauração de backup pendentes)
-- [ ] Teste real com WhatsApp conectado — aguarda colar a URL de webhook na Z-API e trocar para modo Real
-- [ ] Google Calendar — aguarda decisão/conexão da conta
-- [ ] 12 E-mail — somente fase 2 (não ativado, conforme o pacote)
-- [ ] 13 Escala comercial (cobrança/planos) — após validação do piloto
+# Roadmap — Azify OS
+
+## Lote atual (ajuste de escopo 18/11)
+- [x] Agenda simples com convite .ics (Gabi + botão na conversa, página pública, entregas por canal)
+- [x] Vendedor: só Conversas + Meu WhatsApp (QR próprio, isolamento no servidor/banco)
+- [x] Gabi preservada no número central
+- [x] Testes (a)–(h)
+
+## Atualização consolidada (próximos lotes)
+- [ ] Login, multiusuários e master (convites de usuário, papéis)
+- [ ] UX/UI fiel ao MVP-Azify-2
+- [ ] E-mail nativo com Resend (marketing + transacional) — bloqueado até verificar domínio azify.com para destinatários reais
+- [ ] Landing pages, link na bio e conversões nativas
+- [ ] Relatórios e forecast (Setup/MRR, histórico de etapas)
+- [ ] Modelo de dados: contact_preferences, company_contacts, deal_stage_history

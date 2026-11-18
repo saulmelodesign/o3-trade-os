@@ -1,3 +1,4 @@
+import { SellerConnectionsSection } from "@/components/revenue/seller-connections";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,6 +54,7 @@ function Settings() {
             <p className="mt-3 text-xs text-muted-foreground">Convites por e-mail entram na fase 2 (e-mail desativado no piloto).</p>
           </section>
           <WhatsAppSection />
+          <SellerConnectionsSection />
           <SiteFormsSection />
           <EmailSection />
           <OpsSection />

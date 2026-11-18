@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ABM_TOUCHES, DEFAULT_BOOKING, needsAiReply, EVAL_CASES, asksForHuman, budgetLevel, generateSlots, isOptOut, planWaves, reminderTimes, renderTemplate, sanitizeBlocks, type BookingRules,
 } from "./revenue-core";
+import { sellerMayList } from "./seller-access";
 import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -10,12 +11,21 @@ type DB = any;
 type Ctx = { supabase: DB; userId: string };
 const UUID = /^[0-9a-f-]{36}$/i;
 
-async function member(sb: DB, tenantId: string, roles?: string[]) {
+// Vendedor só usa Conversas: qualquer função sem { seller: true } é negada para esse papel.
+async function member(sb: DB, tenantId: string, roles?: string[], opts?: { seller?: boolean }) {
   if (!UUID.test(tenantId)) throw new Error("Empresa inválida");
   const { data, error } = roles
     ? await sb.rpc("has_tenant_role", { _tenant: tenantId, _roles: roles })
     : await sb.rpc("is_tenant_member", { _tenant: tenantId });
   if (error || !data) throw new Error(roles ? "Seu papel não permite esta ação" : "Sem acesso a esta empresa");
+  if (!roles && !opts?.seller) {
+    const { data: seller } = await sb.rpc("is_seller", { _tenant: tenantId });
+    if (seller) throw new Error("Seu papel dá acesso apenas a Conversas");
+  }
+}
+async function isSeller(sb: DB, tenantId: string) {
+  const { data } = await sb.rpc("is_seller", { _tenant: tenantId });
+  return !!data;
 }
 const MANAGERS = ["admin", "gestor"];
 
@@ -33,7 +43,8 @@ export const listRows = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
-    await member(sb, data.tenantId);
+    await member(sb, data.tenantId, undefined, { seller: true });
+    if (!sellerMayList(data.table) && (await isSeller(sb, data.tenantId))) throw new Error("Seu papel dá acesso apenas a Conversas");
     let q = sb.from(data.table).select(data.select ?? "*", { count: "exact" }).eq("tenant_id", data.tenantId);
     for (const [k, v] of Object.entries(data.eq ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v);
     for (const [k, v] of Object.entries(data.gte ?? {})) q = q.gte(k, v);
@@ -82,11 +93,17 @@ export const ensureIntegration = createServerFn({ method: "POST" })
   .inputValidator((i: { tenantId: string }) => i)
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
-    await member(sb, data.tenantId);
+    await member(sb, data.tenantId, undefined, { seller: true });
+    if (await isSeller(sb, data.tenantId)) {
+      // vendedor: só a própria conexão (RLS), sem segredos
+      const { data: own } = await sb.from("integrations").select("id,mode,status,paused,last_error,phone,is_central").limit(1);
+      const o = own?.[0];
+      return { ...(o ?? { id: null, mode: "real", status: "sem instância", paused: true, last_error: null }), webhook_secret: null, credentialsConfigured: !!o };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let { data: rows } = await supabaseAdmin.from("integrations").select("*").eq("tenant_id", data.tenantId).limit(1);
+    let { data: rows } = await supabaseAdmin.from("integrations").select("*").eq("tenant_id", data.tenantId).eq("is_central", true).order("created_at").limit(1);
     if (!rows?.length) {
-      const { data: created } = await supabaseAdmin.from("integrations").insert({ tenant_id: data.tenantId, mode: "demo", status: "demo" }).select("*");
+      const { data: created } = await supabaseAdmin.from("integrations").insert({ tenant_id: data.tenantId, mode: "demo", status: "demo", is_central: true }).select("*");
       rows = created;
     }
     const integ = rows![0];
@@ -135,7 +152,7 @@ export const sendConversationMessage = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { supabase: sb, userId } = context as Ctx;
-    await member(sb, data.tenantId);
+    await member(sb, data.tenantId, undefined, { seller: true });
     const { data: conv } = await sb.from("conversations").select("id,chat_key").eq("tenant_id", data.tenantId).eq("id", data.conversationId).single();
     if (!conv) throw new Error("Conversa não encontrada nesta empresa");
     const { data: prof } = await sb.from("profiles").select("display_name,email").eq("id", userId).maybeSingle();
@@ -162,7 +179,7 @@ export const kickConversation = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
-    await member(sb, data.tenantId);
+    await member(sb, data.tenantId, undefined, { seller: true });
     const { data: conv } = await sb.from("conversations").select("id,chat_key,handling,awaiting_reply,last_message_at").eq("tenant_id", data.tenantId).eq("id", data.conversationId).single();
     if (!conv) throw new Error("Conversa não encontrada nesta empresa");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -184,7 +201,7 @@ export const setHandling = createServerFn({ method: "POST" })
   .inputValidator((i: { tenantId: string; conversationId: string; handling: "ia" | "humano" | "espera"; owner?: string | null; queue?: string }) => i)
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
-    await member(sb, data.tenantId);
+    await member(sb, data.tenantId, undefined, { seller: true });
     const patch: Record<string, unknown> = { handling: data.handling, ai_generation_token: null };
     if (data.owner !== undefined) patch.owner_name = data.owner;
     if (data.queue) patch.queue = data.queue;
@@ -211,7 +228,10 @@ export const draftAssistantReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: { tenantId: string; conversationId: string }) => i)
   .handler(async ({ data, context }) => {
-    await member((context as Ctx).supabase, data.tenantId);
+    const sb = (context as Ctx).supabase;
+    await member(sb, data.tenantId, undefined, { seller: true });
+    const { data: own } = await sb.from("conversations").select("id").eq("tenant_id", data.tenantId).eq("id", data.conversationId).maybeSingle();
+    if (!own) throw new Error("Conversa não encontrada");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { draftReply } = await import("./revenue.server");
     return draftReply(supabaseAdmin, data.tenantId, data.conversationId);

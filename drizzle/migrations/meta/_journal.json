@@ -92,6 +92,13 @@
       "when": 1795019427343,
       "tag": "0012_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795020331837,
+      "tag": "0013_seller_connections_and_invites",
+      "breakpoints": true
     }
   ]
 }

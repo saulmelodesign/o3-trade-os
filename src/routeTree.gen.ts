@@ -27,6 +27,7 @@ import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sd
 import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
 import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
 import { Route as BioSlugRouteImport } from './routes/bio.$slug'
+import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm.index'
@@ -36,6 +37,7 @@ import { Route as AuthenticatedCrmLeadsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedCrmLeadsIdRouteImport } from './routes/_authenticated/crm.leads.$id'
 import { Route as AuthenticatedCrmOportunidadesIndexRouteImport } from './routes/_authenticated/crm.oportunidades.index'
 import { Route as AuthenticatedCrmOportunidadesIdRouteImport } from './routes/_authenticated/crm.oportunidades.$id'
+import { Route as ApiPublicConviteTokenRouteImport } from './routes/api/public/convite/$token'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
@@ -138,6 +140,11 @@ const BioSlugRoute = BioSlugRouteImport.update({
   path: '/bio/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConviteTokenRoute = ConviteTokenRouteImport.update({
+  id: '/convite/$token',
+  path: '/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -187,6 +194,11 @@ const AuthenticatedCrmOportunidadesIdRoute =
     path: '/oportunidades/$id',
     getParentRoute: () => AuthenticatedCrmRoute,
   } as any)
+const ApiPublicConviteTokenRoute = ApiPublicConviteTokenRouteImport.update({
+  id: '/api/public/convite/$token',
+  path: '/api/public/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksBackfillButtonsRoute =
   ApiPublicHooksBackfillButtonsRouteImport.update({
     id: '/api/public/hooks/backfill-buttons',
@@ -266,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/bio/$slug': typeof BioSlugRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$token': typeof RTokenRoute
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
@@ -273,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/crm/': typeof AuthenticatedCrmIndexRoute
   '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
+  '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -303,6 +317,7 @@ export interface FileRoutesByTo {
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/bio/$slug': typeof BioSlugRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$token': typeof RTokenRoute
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
@@ -310,6 +325,7 @@ export interface FileRoutesByTo {
   '/crm': typeof AuthenticatedCrmIndexRoute
   '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
+  '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -343,6 +359,7 @@ export interface FileRoutesById {
   '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
   '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/bio/$slug': typeof BioSlugRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$token': typeof RTokenRoute
   '/_authenticated/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
@@ -350,6 +367,7 @@ export interface FileRoutesById {
   '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
   '/_authenticated/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/_authenticated/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
+  '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -383,6 +401,7 @@ export interface FileRouteTypes {
     | '/suporte'
     | '/visao-geral'
     | '/bio/$slug'
+    | '/convite/$token'
     | '/p/$slug'
     | '/r/$token'
     | '/crm/empresas'
@@ -390,6 +409,7 @@ export interface FileRouteTypes {
     | '/crm/'
     | '/crm/leads/$id'
     | '/crm/oportunidades/$id'
+    | '/api/public/convite/$token'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -420,6 +440,7 @@ export interface FileRouteTypes {
     | '/suporte'
     | '/visao-geral'
     | '/bio/$slug'
+    | '/convite/$token'
     | '/p/$slug'
     | '/r/$token'
     | '/crm/empresas'
@@ -427,6 +448,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/crm/leads/$id'
     | '/crm/oportunidades/$id'
+    | '/api/public/convite/$token'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -459,6 +481,7 @@ export interface FileRouteTypes {
     | '/_authenticated/suporte'
     | '/_authenticated/visao-geral'
     | '/bio/$slug'
+    | '/convite/$token'
     | '/p/$slug'
     | '/r/$token'
     | '/_authenticated/crm/empresas'
@@ -466,6 +489,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm/'
     | '/_authenticated/crm/leads/$id'
     | '/_authenticated/crm/oportunidades/$id'
+    | '/api/public/convite/$token'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -485,9 +509,11 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   BioSlugRoute: typeof BioSlugRoute
+  ConviteTokenRoute: typeof ConviteTokenRoute
   PSlugRoute: typeof PSlugRoute
   RTokenRoute: typeof RTokenRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
+  ApiPublicConviteTokenRoute: typeof ApiPublicConviteTokenRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
   ApiPublicHooksLearnPlaybooksRoute: typeof ApiPublicHooksLearnPlaybooksRoute
   ApiPublicHooksReconcileGroupsRoute: typeof ApiPublicHooksReconcileGroupsRoute
@@ -628,6 +654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BioSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/convite/$token': {
+      id: '/convite/$token'
+      path: '/convite/$token'
+      fullPath: '/convite/$token'
+      preLoaderRoute: typeof ConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/p/$slug': {
       id: '/p/$slug'
       path: '/p/$slug'
@@ -690,6 +723,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/crm/oportunidades/$id'
       preLoaderRoute: typeof AuthenticatedCrmOportunidadesIdRouteImport
       parentRoute: typeof AuthenticatedCrmRoute
+    }
+    '/api/public/convite/$token': {
+      id: '/api/public/convite/$token'
+      path: '/api/public/convite/$token'
+      fullPath: '/api/public/convite/$token'
+      preLoaderRoute: typeof ApiPublicConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/backfill-buttons': {
       id: '/api/public/hooks/backfill-buttons'
@@ -828,9 +868,11 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   BioSlugRoute: BioSlugRoute,
+  ConviteTokenRoute: ConviteTokenRoute,
   PSlugRoute: PSlugRoute,
   RTokenRoute: RTokenRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
+  ApiPublicConviteTokenRoute: ApiPublicConviteTokenRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,
   ApiPublicHooksLearnPlaybooksRoute: ApiPublicHooksLearnPlaybooksRoute,
   ApiPublicHooksReconcileGroupsRoute: ApiPublicHooksReconcileGroupsRoute,

@@ -1,4 +1,7 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { useEffect, type ReactNode } from "react";
+import { toast } from "sonner";
+import { isSellerRole, sellerCanOpen } from "@/lib/seller-access";
 import { supabase } from "@/integrations/supabase/client";
 import { TenantProvider, useTenant } from "@/hooks/use-tenant";
 import { RevenueShell } from "@/components/revenue/shell";
@@ -36,5 +39,14 @@ function TenantGate() {
         <p className="mt-2 text-sm text-muted-foreground">Sua conta ainda não foi associada a nenhuma empresa. Peça a um administrador para convidá-lo.</p>
       </div>
     );
-  return <Outlet key={tenant.id} />;
+  return <SellerGuard role={tenant.role}><Outlet key={tenant.id} /></SellerGuard>;
+}
+
+// Vendedor só abre Conversas; links diretos voltam para lá com aviso (o servidor também nega).
+function SellerGuard({ role, children }: { role: string; children: ReactNode }) {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const blocked = isSellerRole(role) && !sellerCanOpen(path);
+  useEffect(() => { if (blocked) toast.info("Seu acesso é apenas a Conversas"); }, [blocked]);
+  if (blocked) return <Navigate to="/conversas" replace />;
+  return <>{children}</>;
 }
