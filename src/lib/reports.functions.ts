@@ -38,12 +38,13 @@ export const getReport = createServerFn({ method: "POST" })
   .handler(async ({ data: f, context }) => {
     const sb = context.supabase;
     await assertReportAccess(sb, f.tenantId);
-    const [tenantR, dealsR, membersR, pipesR, goalsR, histR] = await Promise.all([
+    const [tenantR, dealsR, membersR, pipesR, goalsR, declR, histR] = await Promise.all([
       sb.from("tenants").select("timezone,currency").eq("id", f.tenantId).single(),
       sb.from("deals").select("id,title,amount,currency,setup_amount,mrr_amount,status,closed_at,expected_close_at,owner_id,owner_name,pipeline_id,source,priority,action_plan,next_step,loss_reason,stage:stages(id,name,position,probability),company:companies(id,name),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name,source_last),people:deal_contacts(contact_id)").eq("tenant_id", f.tenantId).limit(3000),
       sb.from("memberships").select("id,user_id,role,status").eq("tenant_id", f.tenantId),
       sb.from("pipelines").select("id,name").eq("tenant_id", f.tenantId),
       sb.from("sales_goals").select("membership_id,year,quarter,metric,amount").eq("tenant_id", f.tenantId),
+      sb.from("forecast_submissions").select("membership_id,year,quarter,metric,amount,note,created_by,created_at").eq("tenant_id", f.tenantId).order("created_at", { ascending: false }).limit(500),
       sb.from("deal_stage_history").select("id", { count: "exact", head: true }).eq("tenant_id", f.tenantId).not("from_stage_id", "is", null),
     ]);
     if (dealsR.error) throw new Error(dealsR.error.message);
@@ -98,7 +99,8 @@ export const getReport = createServerFn({ method: "POST" })
         const wonSum = partialSum(won.map((d) => d[metric])).sum;
         const openSum = partialSum(open.map((d) => d[metric])).sum;
         const goal = g(metric)?.amount; const goalN = goal === undefined || goal === null ? null : Number(goal);
-        return { goal: goalN, won: wonSum, open: openSum, ...goalStats(goalN, wonSum, openSum) };
+        const decl = (declR.data ?? []).find((x) => x.membership_id === m.id && x.year === goalQ.year && x.quarter === goalQ.quarter && x.metric === metric);
+        return { goal: goalN, won: wonSum, open: openSum, ...goalStats(goalN, wonSum, openSum), declared: decl ? { amount: Number(decl.amount), note: decl.note, at: decl.created_at, by: nameOf(decl.created_by) } : null };
       };
       return { membershipId: m.id, userId: m.user_id, name: nameOf(m.user_id) ?? m.user_id.slice(0, 8), role: m.role, setup: block("setup"), mrr: block("mrr"), openCount: open.length, weighted: weightedForecast(mine, gr).sum };
     }).filter((x) => x.openCount > 0 || x.setup.goal !== null || x.mrr.goal !== null || x.setup.won > 0 || x.mrr.won > 0);
@@ -147,5 +149,18 @@ export const saveGoal = createServerFn({ method: "POST" })
     if (!Number.isFinite(data.amount) || data.amount < 0) throw new Error("Meta inválida");
     const { error } = await sb.from("sales_goals").upsert({ ...key, amount: data.amount, updated_by: context.userId, updated_at: new Date().toISOString() }, { onConflict: "tenant_id,membership_id,year,quarter,metric" });
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const declareForecast = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: s(i.tenantId), membershipId: s(i.membershipId), year: Math.trunc(Number(i.year)), quarter: Math.trunc(Number(i.quarter)), metric: i.metric === "mrr" ? "mrr" : "setup", amount: Number(i.amount), note: s(i.note, 300) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertReportAccess(sb, data.tenantId);
+    if (!isId(data.membershipId) || !Number.isFinite(data.amount) || data.amount < 0 || data.quarter < 1 || data.quarter > 4) throw new Error("Previsão inválida");
+    // histórico: nunca sobrescreve, sempre nova linha com data e autor
+    const { error } = await sb.from("forecast_submissions").insert({ tenant_id: data.tenantId, membership_id: data.membershipId, year: data.year, quarter: data.quarter, metric: data.metric, amount: data.amount, note: data.note || null, created_by: context.userId });
+    if (error) throw new Error(error.message.includes("row-level") ? "Só o próprio responsável ou um gestor declara a previsão" : error.message);
     return { ok: true };
   });

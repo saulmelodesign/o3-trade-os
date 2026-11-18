@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
-import { getReport, saveGoal } from "@/lib/reports.functions";
+import { declareForecast, getReport, saveGoal } from "@/lib/reports.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { ALERT_LABELS, type PeriodKind } from "@/lib/forecast-core";
 import { ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
@@ -70,7 +70,7 @@ function Reports() {
             {r.sellers.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum responsável com negócios ou metas neste trimestre.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">Responsável</th><th>Métrica</th><th>Meta</th><th>Ganho</th><th>% meta</th><th>Pipeline aberto</th><th>Lacuna</th><th>Cobertura</th></tr></thead>
+                  <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">Responsável</th><th>Métrica</th><th>Meta</th><th>Ganho</th><th>% meta</th><th>Pipeline aberto</th><th>Lacuna</th><th>Cobertura</th><th>Previsão declarada</th></tr></thead>
                   <tbody>
                     {r.sellers.flatMap((s) => (["setup", "mrr"] as const).map((m, i) => {
                       const b = s[m];
@@ -84,6 +84,7 @@ function Reports() {
                           <td>{money(b.open)}</td>
                           <td>{money(b.gap)}</td>
                           <td>{b.coverage === null ? "—" : `${b.coverage.toFixed(1)}×`}</td>
+                          <td><DeclareCell tenantId={tenant.id} membershipId={s.membershipId} year={r.goalQuarter.year} quarter={r.goalQuarter.quarter} metric={m} declared={b.declared} money={money} /></td>
                         </tr>
                       );
                     }))}
@@ -173,5 +174,20 @@ function GoalInput(p: { tenantId: string; membershipId: string; year: number; qu
         try { await save({ data: { ...p, amount: v === "" ? null : Number(v) } }); toast.success("Meta salva"); qc.invalidateQueries({ queryKey: ["report"] }); }
         catch (err) { toast.error((err as Error).message); }
       }} />
+  );
+}
+
+function DeclareCell(p: { tenantId: string; membershipId: string; year: number; quarter: number; metric: "setup" | "mrr"; declared: { amount: number; note: string | null; at: string; by: string | null } | null; money: (v: number | null) => string }) {
+  const fn = useServerFn(declareForecast);
+  const qc = useQueryClient();
+  return (
+    <div className="text-xs">
+      {p.declared ? <span title={p.declared.note ?? ""}>{p.money(p.declared.amount)}<span className="block text-muted-foreground">{p.declared.by ?? "—"} · {new Date(p.declared.at).toLocaleDateString("pt-BR")}</span></span> : <span className="text-muted-foreground">—</span>}
+      <button className="block text-primary hover:underline" onClick={async () => {
+        const v = window.prompt("Previsão declarada para o trimestre (valor):"); if (v === null || v.trim() === "") return;
+        const note = window.prompt("Comentário (opcional):") ?? "";
+        try { await fn({ data: { ...p, amount: Number(v.replace(/\./g, "").replace(",", ".")), note } }); toast.success("Previsão registrada"); qc.invalidateQueries({ queryKey: ["report"] }); } catch (e) { toast.error((e as Error).message); }
+      }}>Declarar</button>
+    </div>
   );
 }

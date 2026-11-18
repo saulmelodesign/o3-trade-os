@@ -107,7 +107,7 @@ function Templates({ templates }: { templates: Tpl[] }) {
         ))}</ul>
         <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => run(install({ data: { tenantId: tenant.id } }), (r) => r.installed ? `${r.installed} modelos de operação instalados` : "Modelos de operação já instalados")}>Instalar modelos de operação</Button>
       </Card>
-      {sel ? <Editor key={sel} tpl={t ?? null} onSaved={(id) => setSel(id)} /> : <Card><p className="text-sm text-muted-foreground">Escolha um modelo ou crie um novo.</p></Card>}
+      {sel ? <Editor key={`${sel}-${t?.current_version ?? 0}`} tpl={t ?? null} onSaved={(id) => setSel(id)} /> : <Card><p className="text-sm text-muted-foreground">Escolha um modelo ou crie um novo.</p></Card>}
     </div>
   );
 }

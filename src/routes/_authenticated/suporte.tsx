@@ -42,7 +42,7 @@ function Support() {
           <Button type="submit" size="sm">Abrir</Button>
         </form>
       </Card>
-      <TicketFromGroup contacts={contacts.data?.rows ?? []} />
+      <TicketFromGroup contacts={(contacts.data?.rows ?? []) as { id: string; name: string }[]} />
       <Card title="Tickets">
         {!list.length ? <EmptyState title="Nenhum ticket" /> : <ul className="divide-y">{list.map((t) => (
           <li key={t.id} className="space-y-1 py-2 text-sm">
