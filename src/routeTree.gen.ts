@@ -20,6 +20,7 @@ import { Route as AuthenticatedComunidadeRouteImport } from './routes/_authentic
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedConversasRouteImport } from './routes/_authenticated/conversas'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
+import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
 import { Route as AuthenticatedMensagensRouteImport } from './routes/_authenticated/mensagens'
 import { Route as AuthenticatedPaginasRouteImport } from './routes/_authenticated/paginas'
 import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authenticated/relacionamento'
@@ -39,6 +40,7 @@ import { Route as AuthenticatedCrmLeadsIdRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCrmOportunidadesIndexRouteImport } from './routes/_authenticated/crm.oportunidades.index'
 import { Route as AuthenticatedCrmOportunidadesIdRouteImport } from './routes/_authenticated/crm.oportunidades.$id'
 import { Route as ApiPublicConviteTokenRouteImport } from './routes/api/public/convite/$token'
+import { Route as ApiPublicEmailWebhookRouteImport } from './routes/api/public/email/webhook'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
@@ -47,6 +49,7 @@ import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
 import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
 import { Route as ApiPublicRevenueTrackDotjsRouteImport } from './routes/api/public/revenue/track[.]js'
+import { Route as ApiPublicEmailUnsubscribeTokenRouteImport } from './routes/api/public/email/unsubscribe/$token'
 import { Route as ApiPublicRevenueFormsKeyRouteImport } from './routes/api/public/revenue/forms/$key'
 import { Route as ApiPublicRevenueWebhookSecretRouteImport } from './routes/api/public/revenue/webhook/$secret'
 
@@ -103,6 +106,11 @@ const AuthenticatedConversasRoute = AuthenticatedConversasRouteImport.update({
 const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
   id: '/crm',
   path: '/crm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmailRoute = AuthenticatedEmailRouteImport.update({
+  id: '/email',
+  path: '/email',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedMensagensRoute = AuthenticatedMensagensRouteImport.update({
@@ -205,6 +213,11 @@ const ApiPublicConviteTokenRoute = ApiPublicConviteTokenRouteImport.update({
   path: '/api/public/convite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEmailWebhookRoute = ApiPublicEmailWebhookRouteImport.update({
+  id: '/api/public/email/webhook',
+  path: '/api/public/email/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksBackfillButtonsRoute =
   ApiPublicHooksBackfillButtonsRouteImport.update({
     id: '/api/public/hooks/backfill-buttons',
@@ -253,6 +266,12 @@ const ApiPublicRevenueTrackDotjsRoute =
     path: '/api/public/revenue/track.js',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailUnsubscribeTokenRoute =
+  ApiPublicEmailUnsubscribeTokenRouteImport.update({
+    id: '/api/public/email/unsubscribe/$token',
+    path: '/api/public/email/unsubscribe/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRevenueFormsKeyRoute =
   ApiPublicRevenueFormsKeyRouteImport.update({
     id: '/api/public/revenue/forms/$key',
@@ -277,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/conversas': typeof AuthenticatedConversasRoute
   '/crm': typeof AuthenticatedCrmRouteWithChildren
+  '/email': typeof AuthenticatedEmailRoute
   '/mensagens': typeof AuthenticatedMensagensRoute
   '/paginas': typeof AuthenticatedPaginasRoute
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
@@ -294,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
+  '/api/public/email/webhook': typeof ApiPublicEmailWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -304,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -317,6 +339,7 @@ export interface FileRoutesByTo {
   '/comunidade': typeof AuthenticatedComunidadeRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/conversas': typeof AuthenticatedConversasRoute
+  '/email': typeof AuthenticatedEmailRoute
   '/mensagens': typeof AuthenticatedMensagensRoute
   '/paginas': typeof AuthenticatedPaginasRoute
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
@@ -334,6 +357,7 @@ export interface FileRoutesByTo {
   '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
+  '/api/public/email/webhook': typeof ApiPublicEmailWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -344,6 +368,7 @@ export interface FileRoutesByTo {
   '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/crm/leads': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -360,6 +385,7 @@ export interface FileRoutesById {
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/conversas': typeof AuthenticatedConversasRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRouteWithChildren
+  '/_authenticated/email': typeof AuthenticatedEmailRoute
   '/_authenticated/mensagens': typeof AuthenticatedMensagensRoute
   '/_authenticated/paginas': typeof AuthenticatedPaginasRoute
   '/_authenticated/relacionamento': typeof AuthenticatedRelacionamentoRoute
@@ -377,6 +403,7 @@ export interface FileRoutesById {
   '/_authenticated/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/_authenticated/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
+  '/api/public/email/webhook': typeof ApiPublicEmailWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
@@ -387,6 +414,7 @@ export interface FileRoutesById {
   '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/_authenticated/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/_authenticated/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -403,6 +431,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/conversas'
     | '/crm'
+    | '/email'
     | '/mensagens'
     | '/paginas'
     | '/relacionamento'
@@ -420,6 +449,7 @@ export interface FileRouteTypes {
     | '/crm/leads/$id'
     | '/crm/oportunidades/$id'
     | '/api/public/convite/$token'
+    | '/api/public/email/webhook'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -430,6 +460,7 @@ export interface FileRouteTypes {
     | '/api/public/revenue/track.js'
     | '/crm/leads/'
     | '/crm/oportunidades/'
+    | '/api/public/email/unsubscribe/$token'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   fileRoutesByTo: FileRoutesByTo
@@ -443,6 +474,7 @@ export interface FileRouteTypes {
     | '/comunidade'
     | '/configuracoes'
     | '/conversas'
+    | '/email'
     | '/mensagens'
     | '/paginas'
     | '/relacionamento'
@@ -460,6 +492,7 @@ export interface FileRouteTypes {
     | '/crm/leads/$id'
     | '/crm/oportunidades/$id'
     | '/api/public/convite/$token'
+    | '/api/public/email/webhook'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -470,6 +503,7 @@ export interface FileRouteTypes {
     | '/api/public/revenue/track.js'
     | '/crm/leads'
     | '/crm/oportunidades'
+    | '/api/public/email/unsubscribe/$token'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   id:
@@ -485,6 +519,7 @@ export interface FileRouteTypes {
     | '/_authenticated/configuracoes'
     | '/_authenticated/conversas'
     | '/_authenticated/crm'
+    | '/_authenticated/email'
     | '/_authenticated/mensagens'
     | '/_authenticated/paginas'
     | '/_authenticated/relacionamento'
@@ -502,6 +537,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm/leads/$id'
     | '/_authenticated/crm/oportunidades/$id'
     | '/api/public/convite/$token'
+    | '/api/public/email/webhook'
     | '/api/public/hooks/backfill-buttons'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
@@ -512,6 +548,7 @@ export interface FileRouteTypes {
     | '/api/public/revenue/track.js'
     | '/_authenticated/crm/leads/'
     | '/_authenticated/crm/oportunidades/'
+    | '/api/public/email/unsubscribe/$token'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   fileRoutesById: FileRoutesById
@@ -526,6 +563,7 @@ export interface RootRouteChildren {
   RTokenRoute: typeof RTokenRoute
   ApiPublicZapiWebhookRoute: typeof ApiPublicZapiWebhookRoute
   ApiPublicConviteTokenRoute: typeof ApiPublicConviteTokenRoute
+  ApiPublicEmailWebhookRoute: typeof ApiPublicEmailWebhookRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
   ApiPublicHooksLearnPlaybooksRoute: typeof ApiPublicHooksLearnPlaybooksRoute
   ApiPublicHooksReconcileGroupsRoute: typeof ApiPublicHooksReconcileGroupsRoute
@@ -534,6 +572,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
   ApiPublicHooksSyncProfilePhotosRoute: typeof ApiPublicHooksSyncProfilePhotosRoute
   ApiPublicRevenueTrackDotjsRoute: typeof ApiPublicRevenueTrackDotjsRoute
+  ApiPublicEmailUnsubscribeTokenRoute: typeof ApiPublicEmailUnsubscribeTokenRoute
   ApiPublicRevenueFormsKeyRoute: typeof ApiPublicRevenueFormsKeyRoute
   ApiPublicRevenueWebhookSecretRoute: typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -615,6 +654,13 @@ declare module '@tanstack/react-router' {
       path: '/crm'
       fullPath: '/crm'
       preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email': {
+      id: '/_authenticated/email'
+      path: '/email'
+      fullPath: '/email'
+      preLoaderRoute: typeof AuthenticatedEmailRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/mensagens': {
@@ -750,6 +796,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicConviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/webhook': {
+      id: '/api/public/email/webhook'
+      path: '/api/public/email/webhook'
+      fullPath: '/api/public/email/webhook'
+      preLoaderRoute: typeof ApiPublicEmailWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/backfill-buttons': {
       id: '/api/public/hooks/backfill-buttons'
       path: '/api/public/hooks/backfill-buttons'
@@ -806,6 +859,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRevenueTrackDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/unsubscribe/$token': {
+      id: '/api/public/email/unsubscribe/$token'
+      path: '/api/public/email/unsubscribe/$token'
+      fullPath: '/api/public/email/unsubscribe/$token'
+      preLoaderRoute: typeof ApiPublicEmailUnsubscribeTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/revenue/forms/$key': {
       id: '/api/public/revenue/forms/$key'
       path: '/api/public/revenue/forms/$key'
@@ -854,6 +914,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedConversasRoute: typeof AuthenticatedConversasRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRouteWithChildren
+  AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
   AuthenticatedMensagensRoute: typeof AuthenticatedMensagensRoute
   AuthenticatedPaginasRoute: typeof AuthenticatedPaginasRoute
   AuthenticatedRelacionamentoRoute: typeof AuthenticatedRelacionamentoRoute
@@ -872,6 +933,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedConversasRoute: AuthenticatedConversasRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRouteWithChildren,
+  AuthenticatedEmailRoute: AuthenticatedEmailRoute,
   AuthenticatedMensagensRoute: AuthenticatedMensagensRoute,
   AuthenticatedPaginasRoute: AuthenticatedPaginasRoute,
   AuthenticatedRelacionamentoRoute: AuthenticatedRelacionamentoRoute,
@@ -894,6 +956,7 @@ const rootRouteChildren: RootRouteChildren = {
   RTokenRoute: RTokenRoute,
   ApiPublicZapiWebhookRoute: ApiPublicZapiWebhookRoute,
   ApiPublicConviteTokenRoute: ApiPublicConviteTokenRoute,
+  ApiPublicEmailWebhookRoute: ApiPublicEmailWebhookRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,
   ApiPublicHooksLearnPlaybooksRoute: ApiPublicHooksLearnPlaybooksRoute,
   ApiPublicHooksReconcileGroupsRoute: ApiPublicHooksReconcileGroupsRoute,
@@ -902,6 +965,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
   ApiPublicHooksSyncProfilePhotosRoute: ApiPublicHooksSyncProfilePhotosRoute,
   ApiPublicRevenueTrackDotjsRoute: ApiPublicRevenueTrackDotjsRoute,
+  ApiPublicEmailUnsubscribeTokenRoute: ApiPublicEmailUnsubscribeTokenRoute,
   ApiPublicRevenueFormsKeyRoute: ApiPublicRevenueFormsKeyRoute,
   ApiPublicRevenueWebhookSecretRoute: ApiPublicRevenueWebhookSecretRoute,
 }

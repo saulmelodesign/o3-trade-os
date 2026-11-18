@@ -1266,6 +1266,58 @@ export type Database = {
           },
         ]
       }
+      company_contacts: {
+        Row: {
+          company_id: string
+          contact_id: string
+          created_at: string
+          id: string
+          is_primary: boolean
+          role: string | null
+          tenant_id: string
+        }
+        Insert: {
+          company_id: string
+          contact_id: string
+          created_at?: string
+          id?: string
+          is_primary?: boolean
+          role?: string | null
+          tenant_id: string
+        }
+        Update: {
+          company_id?: string
+          contact_id?: string
+          created_at?: string
+          id?: string
+          is_primary?: boolean
+          role?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_contacts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_contacts_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_contacts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contact_delivery_addresses: {
         Row: {
           city: string | null
@@ -1378,6 +1430,57 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "contacts"
             referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      contact_preferences: {
+        Row: {
+          channel: string
+          contact_id: string
+          evidence_at: string
+          id: string
+          purpose: string
+          source: string | null
+          status: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          channel: string
+          contact_id: string
+          evidence_at?: string
+          id?: string
+          purpose: string
+          source?: string | null
+          status: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          channel?: string
+          contact_id?: string
+          evidence_at?: string
+          id?: string
+          purpose?: string
+          source?: string | null
+          status?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_preferences_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_preferences_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1779,6 +1882,349 @@ export type Database = {
           },
         ]
       }
+      email_campaigns: {
+        Row: {
+          audience: Json
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          scheduled_at: string | null
+          status: string
+          template_id: string | null
+          template_version: number | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: Json
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          scheduled_at?: string | null
+          status?: string
+          template_id?: string | null
+          template_version?: number | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: Json
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          scheduled_at?: string | null
+          status?: string
+          template_id?: string | null
+          template_version?: number | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_campaigns_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "email_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_campaigns_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_events: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          payload: Json | null
+          processed_at: string | null
+          provider_event_id: string
+          provider_id: string | null
+          tenant_id: string | null
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          payload?: Json | null
+          processed_at?: string | null
+          provider_event_id: string
+          provider_id?: string | null
+          tenant_id?: string | null
+          type: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          payload?: Json | null
+          processed_at?: string | null
+          provider_event_id?: string
+          provider_id?: string | null
+          tenant_id?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_events_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_recipients: {
+        Row: {
+          attempts: number
+          campaign_id: string | null
+          clicked_at: string | null
+          contact_id: string | null
+          created_at: string
+          created_by: string | null
+          email: string
+          html: string | null
+          id: string
+          idempotency_key: string
+          kind: string
+          lease_until: string | null
+          provider_id: string | null
+          purpose: string | null
+          reason: string | null
+          related: Json
+          run_at: string
+          status: string
+          subject: string | null
+          tenant_id: string
+          text_body: string | null
+          unsubscribe_token: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          campaign_id?: string | null
+          clicked_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          email: string
+          html?: string | null
+          id?: string
+          idempotency_key: string
+          kind: string
+          lease_until?: string | null
+          provider_id?: string | null
+          purpose?: string | null
+          reason?: string | null
+          related?: Json
+          run_at?: string
+          status?: string
+          subject?: string | null
+          tenant_id: string
+          text_body?: string | null
+          unsubscribe_token?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          campaign_id?: string | null
+          clicked_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          html?: string | null
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          lease_until?: string | null
+          provider_id?: string | null
+          purpose?: string | null
+          reason?: string | null
+          related?: Json
+          run_at?: string
+          status?: string
+          subject?: string | null
+          tenant_id?: string
+          text_body?: string | null
+          unsubscribe_token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_recipients_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "email_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_recipients_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_recipients_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_suppressions: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          reason: string
+          source: string | null
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          reason: string
+          source?: string | null
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          reason?: string
+          source?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_suppressions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_template_versions: {
+        Row: {
+          blocks: Json | null
+          created_at: string
+          created_by: string | null
+          html: string | null
+          id: string
+          mode: string
+          preheader: string | null
+          subject: string
+          template_id: string
+          tenant_id: string
+          version: number
+        }
+        Insert: {
+          blocks?: Json | null
+          created_at?: string
+          created_by?: string | null
+          html?: string | null
+          id?: string
+          mode: string
+          preheader?: string | null
+          subject: string
+          template_id: string
+          tenant_id: string
+          version: number
+        }
+        Update: {
+          blocks?: Json | null
+          created_at?: string
+          created_by?: string | null
+          html?: string | null
+          id?: string
+          mode?: string
+          preheader?: string | null
+          subject?: string
+          template_id?: string
+          tenant_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_template_versions_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "email_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_template_versions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_templates: {
+        Row: {
+          archived: boolean
+          created_at: string
+          current_version: number
+          id: string
+          kind: string
+          name: string
+          purpose: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          archived?: boolean
+          created_at?: string
+          current_version?: number
+          id?: string
+          kind: string
+          name: string
+          purpose?: string | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          archived?: boolean
+          created_at?: string
+          current_version?: number
+          id?: string
+          kind?: string
+          name?: string
+          purpose?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_templates_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_test_sends: {
         Row: {
           attempt_key: string
@@ -1952,6 +2398,60 @@ export type Database = {
           },
           {
             foreignKeyName: "event_registrations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      forecast_submissions: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string
+          id: string
+          membership_id: string
+          metric: string
+          note: string | null
+          quarter: number
+          tenant_id: string
+          year: number
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by: string
+          id?: string
+          membership_id: string
+          metric: string
+          note?: string | null
+          quarter: number
+          tenant_id: string
+          year: number
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          membership_id?: string
+          metric?: string
+          note?: string | null
+          quarter?: number
+          tenant_id?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "forecast_submissions_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "forecast_submissions_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -3664,6 +4164,147 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      ticket_links: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          label: string | null
+          ref: string
+          tenant_id: string
+          ticket_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          label?: string | null
+          ref: string
+          tenant_id: string
+          ticket_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          label?: string | null
+          ref?: string
+          tenant_id?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ticket_links_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_links_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ticket_notes: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          tenant_id: string
+          ticket_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          tenant_id: string
+          ticket_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          tenant_id?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ticket_notes_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_notes_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ticket_replies: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          destination: string
+          detail: string | null
+          id: string
+          ref: string
+          status: string
+          tenant_id: string
+          ticket_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          destination: string
+          detail?: string | null
+          id?: string
+          ref: string
+          status?: string
+          tenant_id: string
+          ticket_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          destination?: string
+          detail?: string | null
+          id?: string
+          ref?: string
+          status?: string
+          tenant_id?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ticket_replies_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_replies_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       tickets: {
         Row: {

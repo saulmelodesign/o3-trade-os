@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
-  LayoutDashboard, BarChart3, MessagesSquare, Briefcase, CalendarDays, Repeat, Send, MessageSquareText, Bot,
+  LayoutDashboard, BarChart3, Mail, MessagesSquare, Briefcase, CalendarDays, Repeat, Send, MessageSquareText, Bot,
   UsersRound, Target, HeartHandshake, LifeBuoy, Globe, Settings, Bell, Search, LogOut, User,
 } from "lucide-react";
 import { AzifyMark } from "@/components/azify-mark";
@@ -26,6 +26,7 @@ const NAV = [
   { to: "/cadencias", label: "Cadências", icon: Repeat },
   { to: "/sdr", label: "SDR / disparos", icon: Send },
   { to: "/mensagens", label: "Mensagens", icon: MessageSquareText },
+  { to: "/email", label: "E-mail", icon: Mail },
   { to: "/assistente", label: "Assistente inteligente", icon: Bot },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/abm", label: "ABM", icon: Target },

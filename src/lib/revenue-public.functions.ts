@@ -97,6 +97,20 @@ export const submitPublicForm = createServerFn({ method: "POST" })
       const { data: ev } = await db.from("page_events").select("platform,location").eq("page_id", page.id).maybeSingle();
       platform = [ev?.platform, ev?.location].filter(Boolean).join(" · ") || null;
     }
+    if (contactId && !dup) {
+      const now = new Date().toISOString();
+      if (data.consent === true || data.consent === "on") {
+        // aceite explícito da caixa do formulário, com origem e data
+        await db.from("contact_preferences").upsert(["email", "whatsapp"].map((channel) => ({ tenant_id: tenantId, contact_id: contactId!, channel, purpose: "marketing", status: "opt_in", source: `landing:${page.slug}`, evidence_at: now, updated_at: now })), { onConflict: "tenant_id,contact_id,channel,purpose" });
+      }
+      const purpose = page.kind === "material" ? "material_solicitado" : page.kind === "evento" || page.kind === "webinar" ? (registration === "confirmada" ? "inscricao_aprovada" : "inscricao_recebida") : null;
+      if (purpose) {
+        try {
+          const { enqueueTransactional } = await import("./email.server");
+          await enqueueTransactional({ tenantId, contactId, purpose, idempotencyKey: `form-${page.id}-${data.idempotencyKey}`, related: { page_id: page.id }, button: purpose === "material_solicitado" && materialUrl ? { label: "Baixar material", url: materialUrl } : undefined });
+        } catch (e) { console.error("email transacional", (e as Error).message); }
+      }
+    }
     const outcome = { kind: page.kind, registration, materialUrl };
     return { ok: true, registration, materialUrl, platform, message: formSuccessMessage(outcome) };
   });

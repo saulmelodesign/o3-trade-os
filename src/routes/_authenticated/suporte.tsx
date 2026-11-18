@@ -8,6 +8,7 @@ import { EmptyState, PageTitle } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TicketPanel, TicketFromGroup } from "@/components/revenue/ticket-panel";
 
 export const Route = createFileRoute("/_authenticated/suporte")({
   head: () => ({ meta: [{ title: "Suporte — Azify Revenue" }, { name: "description", content: "Tickets ligados ao cadastro do contato, com SLA, primeira resposta e resolução." }] }),
@@ -24,6 +25,7 @@ function Support() {
   const act = useAction();
   const [f, setF] = useState({ contact_id: "", subject: "", priority: "media" });
   const [res, setRes] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<string | null>(null);
   const list = tickets.data?.rows ?? [];
   const avg = (arr: number[]) => (arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length / 3600000).toFixed(1) + "h" : "—");
   const frt = list.filter((t) => t.first_response_at).map((t) => +new Date(t.first_response_at) - +new Date(t.created_at));
@@ -40,6 +42,7 @@ function Support() {
           <Button type="submit" size="sm">Abrir</Button>
         </form>
       </Card>
+      <TicketFromGroup contacts={contacts.data?.rows ?? []} />
       <Card title="Tickets">
         {!list.length ? <EmptyState title="Nenhum ticket" /> : <ul className="divide-y">{list.map((t) => (
           <li key={t.id} className="space-y-1 py-2 text-sm">
@@ -53,8 +56,10 @@ function Support() {
                 <Input className="h-8 w-56" placeholder="Resolução" value={res[t.id] ?? ""} onChange={(e) => setRes({ ...res, [t.id]: e.target.value })} />
                 <Button size="sm" onClick={() => act(upd({ data: { tenantId: tenant.id, id: t.id, action: "resolver", resolution: res[t.id] } }), "Resolvido")}>Resolver</Button>
               </> : <Button size="sm" variant="outline" onClick={() => act(upd({ data: { tenantId: tenant.id, id: t.id, action: "reabrir" } }), "Reaberto")}>Reabrir</Button>}
+              <Button size="sm" variant={open === t.id ? "default" : "outline"} onClick={() => setOpen(open === t.id ? null : t.id)}>{open === t.id ? "Fechar" : "Abrir atendimento"}</Button>
               {t.status === "resolvido" && <NativeSelect value={t.csat ?? ""} onChange={(e) => save("tickets", { id: t.id, csat: +e.target.value || null }, "Satisfação registrada")}><option value="">Satisfação…</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</NativeSelect>}
             </div>
+            {open === t.id && <TicketPanel ticketId={t.id} />}
           </li>))}</ul>}
       </Card>
     </div>

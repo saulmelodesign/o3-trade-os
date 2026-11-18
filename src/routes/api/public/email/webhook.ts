@@ -1,0 +1,34 @@
+// Webhook do Resend: assinatura svix verificada sobre o corpo bruto; eventos deduplicados pelo id externo.
+import { createFileRoute } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/api/public/email/webhook")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const secret = process.env["RESEND_WEBHOOK_SECRET"];
+        if (!secret) return new Response("not configured", { status: 503 });
+        const body = await request.text();
+        const { verifySvix, mapResendEvent, nextEmailStatus } = await import("@/lib/email-core");
+        const h = { id: request.headers.get("svix-id"), timestamp: request.headers.get("svix-timestamp"), signature: request.headers.get("svix-signature") };
+        if (!(await verifySvix(secret, h, body))) return new Response("invalid signature", { status: 401 });
+        let evt: { type?: string; data?: { email_id?: string; to?: string[] } };
+        try { evt = JSON.parse(body); } catch { return new Response("bad json", { status: 400 }); }
+        const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        const providerId = evt.data?.email_id ?? null;
+        const { data: rec } = providerId ? await db.from("email_recipients").select("id,tenant_id,status,email").eq("provider_id", providerId).maybeSingle() : { data: null };
+        const ins = await db.from("email_events").insert({ provider_event_id: h.id!, type: String(evt.type ?? "desconhecido").slice(0, 60), provider_id: providerId, email: rec?.email ?? evt.data?.to?.[0] ?? null, tenant_id: rec?.tenant_id ?? null, payload: { type: evt.type } });
+        if (ins.error) return new Response("ok", { status: 200 }); // repetido (único por id) → sem efeito
+        if (rec) {
+          const m = mapResendEvent(String(evt.type));
+          const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+          if (m.status) patch.status = nextEmailStatus(rec.status, m.status);
+          if (evt.type === "email.clicked") patch.clicked_at = new Date().toISOString(); // sinal, não prova de leitura
+          await db.from("email_recipients").update(patch as never).eq("id", rec.id);
+          if (m.suppress) await db.from("email_suppressions").upsert({ tenant_id: rec.tenant_id, email: rec.email.toLowerCase(), reason: m.suppress, source: "resend" }, { onConflict: "tenant_id,email" });
+          await db.from("email_events").update({ processed_at: new Date().toISOString() }).eq("provider_event_id", h.id!);
+        }
+        return new Response("ok", { status: 200 });
+      },
+    },
+  },
+});

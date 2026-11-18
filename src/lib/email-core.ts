@@ -28,3 +28,124 @@ export function rateLimitError(recent: number[], now: number): string | null {
   if (lastHour.length >= EMAIL_MAX_PER_HOUR) return `Limite de ${EMAIL_MAX_PER_HOUR} testes por hora atingido`;
   return null;
 }
+
+// ================= E-mail nativo =================
+export type EmailKind = "marketing" | "transacional";
+export type Pref = { channel: string; purpose: string; status: string };
+
+/** Quem pode receber. Marketing exige aceite explícito; transacional só exige endereço não bloqueado. */
+export function emailEligibility(o: { kind: EmailKind; email: string | null; prefs: Pref[]; suppressed: string | null; contactOptedOut?: boolean }): { ok: true } | { ok: false; reason: string } {
+  if (!o.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) return { ok: false, reason: "sem e-mail válido" };
+  if (o.suppressed === "devolucao") return { ok: false, reason: "e-mail devolvido" };
+  if (o.suppressed === "reclamacao") return { ok: false, reason: "reclamou de spam" };
+  if (o.kind === "transacional") return { ok: true };
+  if (o.suppressed) return { ok: false, reason: "descadastrado" };
+  if (o.contactOptedOut) return { ok: false, reason: "descadastrado" };
+  const p = o.prefs.find((x) => x.channel === "email" && x.purpose === "marketing");
+  if (!p) return { ok: false, reason: "sem aceite de marketing" };
+  if (p.status !== "opt_in") return { ok: false, reason: "recusou marketing" };
+  return { ok: true };
+}
+
+/** Transacional não pode carregar promoção para contornar supressão. */
+const PROMO = /\b(promo[cç][aã]o|desconto|oferta|cupom|black ?friday|compre j[aá]|imperd[ií]vel)\b/i;
+export function transactionalPromoError(subject: string, text: string): string | null {
+  return PROMO.test(`${subject} ${text}`) ? "E-mail de operação não pode conter promoção. Use uma campanha de marketing." : null;
+}
+
+export const EMAIL_VARS = ["nome", "primeiro_nome", "empresa", "link_descadastro"] as const;
+export function renderVars(tpl: string, vars: Partial<Record<(typeof EMAIL_VARS)[number], string>>, escape = true): string {
+  return tpl.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (m, k: string) => {
+    if (!(EMAIL_VARS as readonly string[]).includes(k)) return "";
+    const v = vars[k as keyof typeof vars] ?? "";
+    return escape ? escapeHtml(v) : v;
+  });
+}
+export function escapeHtml(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/** Remove scripts, iframes, formulários, handlers on* e URLs javascript:. */
+export function sanitizeEmailHtml(html: string): string {
+  return html
+    .replace(/<\s*(script|style|iframe|object|embed)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
+    .replace(/<\s*\/?\s*(script|iframe|object|embed|form|input|button|textarea|select|meta|link|base)\b[^>]*>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(href|src)\s*=\s*("|')\s*(javascript|data|vbscript):[^"']*\2/gi, '$1="#"')
+    .slice(0, 200_000);
+}
+
+export type SimpleEmail = { headerImage?: string; headerAlt?: string; title?: string; text?: string; buttonLabel?: string; buttonUrl?: string; footer?: string };
+/** Layout fixo: trocar a imagem não refaz o resto. */
+export function renderSimpleEmail(b: SimpleEmail, preheader = ""): string {
+  const img = b.headerImage && /^https:\/\//i.test(b.headerImage) ? `<img src="${escapeHtml(b.headerImage)}" alt="${escapeHtml(b.headerAlt ?? "")}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0">` : "";
+  const btn = b.buttonLabel && b.buttonUrl && /^https:\/\//i.test(b.buttonUrl) ? `<p style="margin:24px 0"><a href="${escapeHtml(b.buttonUrl)}" style="background:#2859ef;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;display:inline-block">${escapeHtml(b.buttonLabel)}</a></p>` : "";
+  const paras = (b.text ?? "").split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px;line-height:1.6">${escapeHtml(p).replace(/\n/g, "<br>").replace(/\{\{\s*([a-z_]+)\s*\}\}/g, "{{$1}}")}</p>`).join("");
+  return `<!doctype html><html><body style="margin:0;background:#f7f9fc"><span style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</span><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f9fc"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e7ecf4;border-radius:14px;overflow:hidden;font-family:Arial,sans-serif;color:#18253d;font-size:15px"><tr><td>${img}</td></tr><tr><td style="padding:28px">${b.title ? `<h1 style="margin:0 0 16px;font-size:22px">${escapeHtml(b.title)}</h1>` : ""}${paras}${btn}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid #e7ecf4;font-size:12px;color:#7a88a0">${escapeHtml(b.footer ?? "")}</td></tr></table></td></tr></table></body></html>`;
+}
+export function htmlToText(html: string) {
+  return html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n").replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Assinatura svix do webhook Resend: HMAC-SHA256 de "id.timestamp.body" com a chave whsec_ (base64). */
+export async function verifySvix(secret: string, h: { id: string | null; timestamp: string | null; signature: string | null }, body: string, nowSec = Math.floor(Date.now() / 1000)): Promise<boolean> {
+  if (!secret || !h.id || !h.timestamp || !h.signature) return false;
+  const ts = Number(h.timestamp);
+  if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) return false;
+  const raw = Uint8Array.from(atob(secret.replace(/^whsec_/, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${h.id}.${h.timestamp}.${body}`)));
+  const expected = btoa(String.fromCharCode(...sig));
+  return h.signature.split(" ").some((part) => { const [v, s] = part.split(","); return v === "v1" && s === expected; });
+}
+
+/** Mapeia o evento do Resend para status do envio e supressão. */
+export function mapResendEvent(type: string): { status: string | null; suppress: "devolucao" | "reclamacao" | null } {
+  switch (type) {
+    case "email.delivered": return { status: "entregue", suppress: null };
+    case "email.bounced": return { status: "devolvido", suppress: "devolucao" };
+    case "email.complained": return { status: "reclamacao", suppress: "reclamacao" };
+    case "email.failed": return { status: "falhou", suppress: null };
+    default: return { status: null, suppress: null };
+  }
+}
+const STATUS_RANK: Record<string, number> = { rascunho: 0, pendente: 1, enviando: 2, aceito: 3, falhou: 3, entregue: 4, devolvido: 5, reclamacao: 6 };
+/** Status nunca regride (ex.: "entregue" não volta para "aceito"). */
+export function nextEmailStatus(current: string, incoming: string) {
+  return (STATUS_RANK[incoming] ?? 0) > (STATUS_RANK[current] ?? 0) ? incoming : current;
+}
+
+/** Envio real só com domínio verificado; sem isso, só o destinatário de teste. */
+export function sendBlockReason(o: { domainVerified: boolean; to: string }): string | null {
+  if (o.domainVerified) return null;
+  if (o.to.toLowerCase() === EMAIL_TEST_TO) return null;
+  return "Domínio de envio ainda não verificado no Resend — envio a clientes bloqueado";
+}
+
+export type LeadSignal = { kind: "reuniao" | "material" | "inscricao" | "ticket" | "proposta" | "retomada"; at: string; label: string; ref?: string };
+/** Sugestões determinísticas com motivo e origem; nunca disparam sozinhas. */
+export function suggestEmails(signals: LeadSignal[], now = Date.now()) {
+  const out: { purpose: string; kind: EmailKind; reason: string; source: string; ref?: string }[] = [];
+  for (const s of signals) {
+    const ageDays = (now - new Date(s.at).getTime()) / 86400000;
+    if (s.kind === "reuniao") out.push({ purpose: "reuniao_confirmada", kind: "transacional", reason: `Reunião ${s.label}`, source: "Agenda", ref: s.ref });
+    if (s.kind === "material") out.push({ purpose: "material_solicitado", kind: "transacional", reason: `Pediu o material “${s.label}”`, source: "Landing page", ref: s.ref });
+    if (s.kind === "inscricao") out.push({ purpose: "inscricao_recebida", kind: "transacional", reason: `Inscrição em “${s.label}”`, source: "Landing page", ref: s.ref });
+    if (s.kind === "ticket") out.push({ purpose: "ticket_atualizado", kind: "transacional", reason: `Ticket “${s.label}”`, source: "Suporte", ref: s.ref });
+    if (s.kind === "proposta" && ageDays >= 3) out.push({ purpose: "acompanhamento_proposta", kind: "marketing", reason: `Oportunidade “${s.label}” em proposta há ${Math.floor(ageDays)} dias`, source: "CRM", ref: s.ref });
+    if (s.kind === "retomada" && ageDays >= 30) out.push({ purpose: "retomada_interesse", kind: "marketing", reason: `Sem contato há ${Math.floor(ageDays)} dias`, source: "CRM", ref: s.ref });
+  }
+  return out.slice(0, 6);
+}
+
+export const TRANSACTIONAL_PRESETS: { purpose: string; name: string; subject: string; title: string; text: string }[] = [
+  { purpose: "inscricao_recebida", name: "Inscrição recebida", subject: "Recebemos sua inscrição", title: "Inscrição recebida", text: "Olá, {{primeiro_nome}}.\n\nRecebemos sua inscrição. Avisaremos assim que ela for confirmada." },
+  { purpose: "inscricao_aprovada", name: "Inscrição aprovada", subject: "Sua inscrição foi confirmada", title: "Inscrição confirmada", text: "Olá, {{primeiro_nome}}.\n\nSua inscrição está confirmada. Até lá!" },
+  { purpose: "material_solicitado", name: "Material solicitado", subject: "Seu material", title: "Aqui está o material que você pediu", text: "Olá, {{primeiro_nome}}.\n\nObrigado pelo interesse. Use o botão abaixo para acessar o material." },
+  { purpose: "reuniao_confirmada", name: "Reunião confirmada", subject: "Reunião confirmada", title: "Sua reunião está confirmada", text: "Olá, {{primeiro_nome}}.\n\nSua reunião com a {{empresa}} está confirmada. Use o botão para adicionar à agenda." },
+  { purpose: "reuniao_remarcada", name: "Reunião remarcada", subject: "Reunião remarcada", title: "Sua reunião mudou de horário", text: "Olá, {{primeiro_nome}}.\n\nSua reunião foi remarcada. Atualize sua agenda pelo botão abaixo." },
+  { purpose: "reuniao_cancelada", name: "Reunião cancelada", subject: "Reunião cancelada", title: "Reunião cancelada", text: "Olá, {{primeiro_nome}}.\n\nSua reunião foi cancelada. Se quiser remarcar, responda este e-mail." },
+  { purpose: "lembrete", name: "Lembrete", subject: "Lembrete da sua reunião", title: "Lembrete", text: "Olá, {{primeiro_nome}}.\n\nPassando para lembrar da sua reunião." },
+  { purpose: "ticket_atualizado", name: "Atualização de ticket", subject: "Atualização do seu atendimento", title: "Seu atendimento foi atualizado", text: "Olá, {{primeiro_nome}}.\n\nHá uma atualização no seu atendimento." },
+  { purpose: "ticket_resolvido", name: "Ticket resolvido", subject: "Atendimento resolvido", title: "Seu atendimento foi resolvido", text: "Olá, {{primeiro_nome}}.\n\nMarcamos seu atendimento como resolvido. Se algo continuar, é só responder." },
+];

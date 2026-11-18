@@ -13,7 +13,10 @@ export const Route = createFileRoute("/api/public/hooks/revenue-worker")({
         await sweepPendingAiReplies();
         const jobs = await processJobs(30);
         const outbox = await processOutbox(30);
-        return Response.json({ ok: true, jobs: jobs.length, outbox: outbox.length });
+        const { processEmailQueue } = await import("@/lib/email.server");
+        const emails = await processEmailQueue(30);
+        await (await import("@/lib/email.server")).promoteScheduledCampaigns();
+        return Response.json({ ok: true, jobs: jobs.length, outbox: outbox.length, emails: emails.length });
       },
     },
   },

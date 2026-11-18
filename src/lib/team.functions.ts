@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { memberChangeError } from "./forecast-core";
+import { generatePassword, memberChangeError } from "./forecast-core";
 
 type DB = SupabaseClient<Database>;
 const ROLES = ["admin", "gestor", "vendedor", "atendente"] as const;
@@ -19,7 +19,7 @@ async function assertAdmin(sb: DB, tenantId: string) {
 export const createTeamUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: Record<string, unknown>) => ({
-    tenantId: s(i.tenantId, 64), email: s(i.email, 200).toLowerCase(), name: s(i.name, 120), password: typeof i.password === "string" ? i.password : "",
+    tenantId: s(i.tenantId, 64), email: s(i.email, 200).toLowerCase(), name: s(i.name, 120),
     role: (ROLES as readonly string[]).includes(i.role as string) ? (i.role as Role) : "atendente",
   }))
   .handler(async ({ data, context }) => {
@@ -30,9 +30,10 @@ export const createTeamUser = createServerFn({ method: "POST" })
     const { data: prof } = await supabaseAdmin.from("profiles").select("id").ilike("email", data.email).maybeSingle();
     let userId = prof?.id ?? null;
     let created = false;
+    let password: string | null = null;
     if (!userId) {
-      if (data.password.length < 8) throw new Error("Senha provisória precisa ter pelo menos 8 caracteres");
-      const { data: u, error } = await supabaseAdmin.auth.admin.createUser({ email: data.email, password: data.password, email_confirm: true, user_metadata: { full_name: data.name || data.email } });
+      password = generatePassword();
+      const { data: u, error } = await supabaseAdmin.auth.admin.createUser({ email: data.email, password, email_confirm: true, user_metadata: { full_name: data.name || data.email } });
       if (error || !u.user) throw new Error(error?.message?.includes("registered") ? "Este e-mail já tem conta" : "Não foi possível criar o usuário");
       userId = u.user.id; created = true;
       await supabaseAdmin.from("profiles").upsert({ id: userId, email: data.email, display_name: data.name || null });
@@ -41,7 +42,8 @@ export const createTeamUser = createServerFn({ method: "POST" })
     if (existing) throw new Error("Esta pessoa já faz parte da empresa");
     const { error } = await supabaseAdmin.from("memberships").insert({ tenant_id: data.tenantId, user_id: userId, role: data.role, status: "active" });
     if (error) throw new Error(error.message);
-    return { ok: true, created };
+    // A senha volta só nesta resposta; não é gravada em lugar nenhum.
+    return { ok: true, created, password };
   });
 
 export const updateTeamMember = createServerFn({ method: "POST" })
@@ -63,4 +65,18 @@ export const updateTeamMember = createServerFn({ method: "POST" })
     const { error } = await sb.from("memberships").update(patch).eq("tenant_id", data.tenantId).eq("id", data.membershipId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const resetTeamPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: s(i.tenantId, 64), membershipId: s(i.membershipId, 64) }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, data.tenantId);
+    const { data: m } = await context.supabase.from("memberships").select("user_id").eq("tenant_id", data.tenantId).eq("id", data.membershipId).maybeSingle();
+    if (!m) throw new Error("Usuário não encontrado nesta empresa");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const password = generatePassword();
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(m.user_id, { password });
+    if (error) throw new Error("Não foi possível gerar a nova senha");
+    return { password };
   });

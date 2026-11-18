@@ -118,3 +118,13 @@ export function memberChangeError(members: Member[], targetId: string, change: {
   if (otherAdmins === 0) return "A empresa precisa de pelo menos um administrador ativo";
   return null;
 }
+
+/** Senha provisória forte, sem caracteres ambíguos (0/O, 1/l/I). */
+export const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+export function generatePassword(length = 14, rand: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+  // rejeição de viés: só aceita bytes < 56*4
+  const max = Math.floor(256 / PASSWORD_ALPHABET.length) * PASSWORD_ALPHABET.length;
+  let out = "";
+  while (out.length < length) for (const b of rand(length * 2)) { if (b < max && out.length < length) out += PASSWORD_ALPHABET[b % PASSWORD_ALPHABET.length]; }
+  return out;
+}

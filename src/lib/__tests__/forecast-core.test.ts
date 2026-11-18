@@ -49,3 +49,14 @@ describe("último administrador", () => {
   it("não suspende a si mesmo", () => expect(memberChangeError([...ms, { id: "c", user_id: "u3", role: "admin", status: "active" }], "a", { status: "disabled" }, "u1")).toMatch(/próprio/));
   it("com outro admin, pode", () => expect(memberChangeError([...ms, { id: "c", user_id: "u3", role: "admin", status: "active" }], "a", { role: "gestor" }, "u3")).toBeNull());
 });
+
+import { generatePassword, PASSWORD_ALPHABET } from "../forecast-core";
+describe("senha automática", () => {
+  it("14 caracteres do alfabeto sem ambíguos e diferentes a cada chamada", () => {
+    const a = generatePassword(), b = generatePassword();
+    expect(a).toHaveLength(14);
+    expect([...a].every((c) => PASSWORD_ALPHABET.includes(c))).toBe(true);
+    expect(a).not.toMatch(/[0O1lI]/);
+    expect(a).not.toBe(b);
+  });
+});

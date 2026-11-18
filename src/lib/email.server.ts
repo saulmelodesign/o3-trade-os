@@ -1,0 +1,167 @@
+// Motor de e-mail nativo (Resend via gateway). Só servidor.
+import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import {
+  EMAIL_TEST_FROM, TRANSACTIONAL_PRESETS, emailEligibility, htmlToText, renderSimpleEmail, renderVars, sanitizeEmailHtml,
+  sendBlockReason, transactionalPromoError, type EmailKind, type SimpleEmail,
+} from "./email-core";
+
+const GATEWAY = "https://connector-gateway.lovable.dev/resend";
+export function appOrigin() {
+  return process.env["PUBLIC_APP_URL"] || "https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app";
+}
+function keys() {
+  const lovable = process.env["LOVABLE_API_KEY"], resend = process.env["RESEND_API_KEY"];
+  return lovable && resend ? { lovable, resend } : null;
+}
+async function gw(path: string, init: RequestInit = {}) {
+  const k = keys();
+  if (!k) throw new Error("Conexão Resend não configurada no servidor");
+  return fetch(`${GATEWAY}${path}`, { ...init, headers: { "Content-Type": "application/json", Authorization: `Bearer ${k.lovable}`, "X-Connection-Api-Key": k.resend, ...(init.headers ?? {}) } });
+}
+
+type EmailSettings = { from?: string };
+export async function tenantEmailSettings(tenantId: string): Promise<EmailSettings> {
+  const { data } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
+  return ((data?.settings as { email?: EmailSettings } | null)?.email ?? {}) as EmailSettings;
+}
+
+/** Consulta o Resend: o domínio do remetente está verificado? */
+export async function domainStatus(from: string | undefined): Promise<{ verified: boolean; detail: string }> {
+  if (!from) return { verified: false, detail: "Remetente não configurado" };
+  const domain = from.match(/@([^>\s]+)>?$/)?.[1]?.toLowerCase();
+  if (!domain) return { verified: false, detail: "Remetente inválido" };
+  if (domain === "resend.dev") return { verified: false, detail: "resend.dev só entrega para o dono da conta" };
+  try {
+    const r = await gw("/domains");
+    if (!r.ok) return { verified: false, detail: `Resend respondeu ${r.status}` };
+    const j = (await r.json()) as { data?: { name: string; status: string }[] };
+    const d = (j.data ?? []).find((x) => x.name.toLowerCase() === domain);
+    if (!d) return { verified: false, detail: `Domínio ${domain} não cadastrado no Resend` };
+    return { verified: d.status === "verified", detail: d.status === "verified" ? `Domínio ${domain} verificado` : `Domínio ${domain}: ${d.status}` };
+  } catch {
+    return { verified: false, detail: "Falha ao consultar o Resend" };
+  }
+}
+
+export async function contactEmail(tenantId: string, contactId: string) {
+  const { data } = await db.from("contact_identities").select("normalized_value").eq("tenant_id", tenantId).eq("contact_id", contactId).eq("channel", "email").limit(1);
+  return data?.[0]?.normalized_value ?? null;
+}
+export async function eligibilityFor(tenantId: string, contactId: string | null, email: string | null, kind: EmailKind) {
+  const [prefs, sup, ct] = await Promise.all([
+    contactId ? db.from("contact_preferences").select("channel,purpose,status").eq("tenant_id", tenantId).eq("contact_id", contactId) : Promise.resolve({ data: [] }),
+    email ? db.from("email_suppressions").select("reason").eq("tenant_id", tenantId).eq("email", email.toLowerCase()).maybeSingle() : Promise.resolve({ data: null }),
+    contactId ? db.from("contacts").select("opted_out_at").eq("id", contactId).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  return emailEligibility({ kind, email, prefs: (prefs.data ?? []) as { channel: string; purpose: string; status: string }[], suppressed: (sup.data as { reason: string } | null)?.reason ?? null, contactOptedOut: kind === "marketing" && !!(ct.data as { opted_out_at: string | null } | null)?.opted_out_at });
+}
+
+export type RenderInput = { mode: "simple" | "html"; subject: string; preheader?: string | null; blocks?: SimpleEmail | null; html?: string | null };
+export function renderEmail(v: RenderInput, vars: { nome?: string; empresa?: string }) {
+  const first = (vars.nome ?? "").split(/\s+/)[0] ?? "";
+  const base = v.mode === "html" ? sanitizeEmailHtml(v.html ?? "") : renderSimpleEmail(v.blocks ?? {}, v.preheader ?? "");
+  const html = renderVars(base, { nome: vars.nome ?? "", primeiro_nome: first, empresa: vars.empresa ?? "" }, true);
+  return { subject: renderVars(v.subject, { nome: vars.nome ?? "", primeiro_nome: first, empresa: vars.empresa ?? "" }, false), html };
+}
+
+/** Modelo de operação por finalidade (instalado ou preset). */
+export async function transactionalTemplate(tenantId: string, purpose: string): Promise<RenderInput | null> {
+  const { data: t } = await db.from("email_templates").select("id,current_version").eq("tenant_id", tenantId).eq("purpose", purpose).maybeSingle();
+  if (t?.current_version) {
+    const { data: v } = await db.from("email_template_versions").select("mode,subject,preheader,blocks,html").eq("template_id", t.id).eq("version", t.current_version).maybeSingle();
+    if (v) return v as RenderInput;
+  }
+  const p = TRANSACTIONAL_PRESETS.find((x) => x.purpose === purpose);
+  return p ? { mode: "simple", subject: p.subject, blocks: { title: p.title, text: p.text, footer: "Você recebeu este e-mail por causa de uma ação sua conosco." } } : null;
+}
+
+/** Regras determinísticas acionam modelos aprovados; idempotente por chave. */
+export async function enqueueTransactional(o: { tenantId: string; contactId: string; purpose: string; idempotencyKey: string; related?: Record<string, unknown>; button?: { label: string; url: string } }) {
+  const tpl = await transactionalTemplate(o.tenantId, o.purpose);
+  if (!tpl) return { ok: false as const, reason: "sem modelo" };
+  const email = await contactEmail(o.tenantId, o.contactId);
+  const { data: c } = await db.from("contacts").select("name,company:companies(name)").eq("id", o.contactId).maybeSingle();
+  const withBtn = o.button && tpl.mode === "simple" ? { ...tpl, blocks: { ...(tpl.blocks ?? {}), buttonLabel: o.button.label, buttonUrl: o.button.url } } : tpl;
+  const r = renderEmail(withBtn, { nome: c?.name ?? "", empresa: (c?.company as { name: string } | null)?.name ?? "" });
+  const elig = await eligibilityFor(o.tenantId, o.contactId, email, "transacional");
+  const promo = transactionalPromoError(r.subject, htmlToText(r.html));
+  const { error } = await db.from("email_recipients").insert({
+    tenant_id: o.tenantId, kind: "transacional", purpose: o.purpose, contact_id: o.contactId, email: email ?? "sem-email",
+    status: !elig.ok || promo ? "suprimido" : "pendente", reason: !elig.ok ? elig.reason : promo,
+    idempotency_key: o.idempotencyKey, subject: r.subject, html: r.html, text_body: htmlToText(r.html), related: (o.related ?? {}) as never,
+  });
+  if (error && error.code !== "23505") throw new Error(error.message);
+  return { ok: true as const };
+}
+
+type Row = { id: string; tenant_id: string; kind: string; contact_id: string | null; email: string; subject: string | null; html: string | null; text_body: string | null; idempotency_key: string; unsubscribe_token: string; attempts: number };
+
+/** Processa a fila: re-checa elegibilidade e domínio na hora do envio. */
+export async function processEmailQueue(limit = 20, onlyIds?: string[]) {
+  const now = new Date().toISOString();
+  let q = db.from("email_recipients").select("id").eq("status", "pendente").lte("run_at", now).limit(limit);
+  if (onlyIds?.length) q = q.in("id", onlyIds);
+  const { data: ids } = await q;
+  const results: { id: string; status: string }[] = [];
+  const domainCache = new Map<string, { from: string; verified: boolean }>();
+  for (const { id } of ids ?? []) {
+    // reivindica com lease (evita envio duplo entre execuções concorrentes)
+    const { data: claimed } = await db.from("email_recipients").update({ status: "enviando", lease_until: new Date(Date.now() + 120_000).toISOString(), updated_at: now })
+      .eq("id", id).eq("status", "pendente").select("id,tenant_id,kind,contact_id,email,subject,html,text_body,idempotency_key,unsubscribe_token,attempts").maybeSingle();
+    if (!claimed) continue;
+    const row = claimed as Row;
+    const finish = async (patch: Record<string, unknown>) => { await db.from("email_recipients").update({ ...(patch as object), lease_until: null, updated_at: new Date().toISOString() }).eq("id", row.id); results.push({ id: row.id, status: String(patch.status) }); };
+    const elig = await eligibilityFor(row.tenant_id, row.contact_id, row.email, row.kind as EmailKind);
+    if (!elig.ok) { await finish({ status: "suprimido", reason: elig.reason }); continue; }
+    if (!domainCache.has(row.tenant_id)) {
+      const s = await tenantEmailSettings(row.tenant_id);
+      const d = await domainStatus(s.from);
+      domainCache.set(row.tenant_id, { from: d.verified && s.from ? s.from : EMAIL_TEST_FROM, verified: d.verified });
+    }
+    const dom = domainCache.get(row.tenant_id)!;
+    const block = sendBlockReason({ domainVerified: dom.verified, to: row.email });
+    if (block) { await finish({ status: "bloqueado", reason: block }); continue; }
+    const unsub = `${appOrigin()}/api/public/email/unsubscribe/${row.unsubscribe_token}`;
+    const html = (row.html ?? "").replace(/\{\{\s*link_descadastro\s*\}\}/g, unsub) + (row.kind === "marketing" ? `<p style="font-family:Arial,sans-serif;font-size:12px;color:#7a88a0;text-align:center"><a href="${unsub}" style="color:#7a88a0">Não quero mais receber estes e-mails</a></p>` : "");
+    try {
+      const res = await gw("/emails", {
+        method: "POST",
+        headers: { "Idempotency-Key": row.idempotency_key.slice(0, 256) },
+        body: JSON.stringify({
+          from: dom.from, to: [row.email], subject: row.subject ?? "", html, text: (row.text_body ?? "") + (row.kind === "marketing" ? `\n\nDescadastrar: ${unsub}` : ""),
+          headers: row.kind === "marketing" ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
+        }),
+      });
+      const body = await res.text();
+      if (res.ok) {
+        const pid = (JSON.parse(body) as { id?: string }).id;
+        await finish(pid ? { status: "aceito", provider_id: pid, attempts: row.attempts + 1, reason: null } : { status: "falhou", reason: "Resend não retornou ID", attempts: row.attempts + 1 });
+      } else if (res.status === 429 || res.status >= 500) {
+        const attempts = row.attempts + 1;
+        await finish(attempts >= 5 ? { status: "falhou", reason: `Resend ${res.status}`, attempts } : { status: "pendente", attempts, run_at: new Date(Date.now() + 2 ** attempts * 60_000).toISOString(), reason: `tentativa ${attempts}: Resend ${res.status}` });
+      } else {
+        let msg = body.slice(0, 200);
+        try { const j = JSON.parse(body); msg = j.message || msg; } catch { /* texto */ }
+        await finish({ status: "falhou", reason: `Resend ${res.status}: ${msg}`, attempts: row.attempts + 1 });
+      }
+    } catch {
+      // timeout após possível aceite: a chave de idempotência evita duplicar no retry
+      const attempts = row.attempts + 1;
+      await finish({ status: attempts >= 5 ? "falhou" : "pendente", attempts, run_at: new Date(Date.now() + 2 ** attempts * 60_000).toISOString(), reason: "falha de rede — tentando de novo com a mesma chave" });
+    }
+  }
+  // libera leases vencidos
+  await db.from("email_recipients").update({ status: "pendente" }).eq("status", "enviando").lt("lease_until", new Date(Date.now() - 60_000).toISOString());
+  return results;
+}
+
+/** Campanhas agendadas cujo horário chegou passam a enviar; concluídas quando não há pendentes. */
+export async function promoteScheduledCampaigns() {
+  const now = new Date().toISOString();
+  await db.from("email_campaigns").update({ status: "enviando", updated_at: now }).eq("status", "agendada").lte("scheduled_at", now);
+  const { data: sending } = await db.from("email_campaigns").select("id").eq("status", "enviando").limit(50);
+  for (const c of sending ?? []) {
+    const { count } = await db.from("email_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).in("status", ["pendente", "enviando"]);
+    if (!count) await db.from("email_campaigns").update({ status: "concluida", updated_at: now }).eq("id", c.id);
+  }
+}
