@@ -108,3 +108,13 @@ describe("piloto automático", () => {
     expect(deviceMessageMeansHuman({ humanOnDevice: true, knownAppMessage: false, sameTextRecentlySentByApp: false })).toBe(true);
   });
 });
+
+import { stuckOutboxAction, needsAiReply } from "../revenue-core";
+describe("envio preso e retomada da assistente", () => {
+  it("cópia já recebida marca como enviado, sem reenviar", () => expect(stuckOutboxAction({ attempts: 1, echoed: true })).toBe("enviado"));
+  it("primeiro corte volta para a fila", () => expect(stuckOutboxAction({ attempts: 1, echoed: false })).toBe("retry"));
+  it("segundo corte vira falhou", () => expect(stuckOutboxAction({ attempts: 2, echoed: false })).toBe("falhou"));
+  it("cliente sem resposta há 40s precisa de resposta", () => expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 40000)).toBe(true));
+  it("com humano não responde", () => expect(needsAiReply({ handling: "humano", awaitingReply: true, lastMessageAt: 0 }, 40000)).toBe(false));
+  it("antes de 30s ainda não", () => expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 10000)).toBe(false));
+});

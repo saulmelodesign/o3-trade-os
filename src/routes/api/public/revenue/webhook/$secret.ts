@@ -20,20 +20,14 @@ export const Route = createFileRoute("/api/public/revenue/webhook/$secret")({
         try {
           const { handleWebhook } = await import("@/lib/revenue.server");
           const r = await handleWebhook(params.secret, payload);
-          // Resposta automática do assistente sai já (o cron só alcança o app publicado).
+          // IA + envio + grupos rodam depois da resposta: a Z-API cancela pedidos lentos (~8s).
           if (r.status === 200 && !("duplicate" in r && r.duplicate)) {
-            try {
+            const { runInBackground } = await import("@/lib/background.server");
+            runInBackground("revenue-webhook", async () => {
               const { processJobs, processOutbox } = await import("@/lib/revenue.server");
-              await processJobs(3);
-              await processOutbox(5);
-            } catch (e) { console.error("[revenue-webhook] assistente", (e as Error).message); }
-          }
-          // Alimenta também os grupos (nomes, fotos, humor, cliques) — só para integração válida.
-          if (r.status === 200 && !("duplicate" in r && r.duplicate)) {
-            try {
-              const { processLegacyZapi } = await import("@/lib/legacy-zapi-webhook.server");
-              await processLegacyZapi(payload);
-            } catch (e) { console.error("[revenue-webhook] legado", (e as Error).message); }
+              try { await processOutbox(5); await processJobs(3); await processOutbox(5); } catch (e) { console.error("[revenue-webhook] assistente", (e as Error).message); }
+              try { const { processLegacyZapi } = await import("@/lib/legacy-zapi-webhook.server"); await processLegacyZapi(payload); } catch (e) { console.error("[revenue-webhook] legado", (e as Error).message); }
+            });
           }
           return new Response(r.status === 404 ? "not found" : "ok", { status: r.status });
         } catch (e) {

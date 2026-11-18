@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  ABM_TOUCHES, DEFAULT_BOOKING, EVAL_CASES, asksForHuman, budgetLevel, generateSlots, isOptOut, planWaves, reminderTimes, renderTemplate, sanitizeBlocks, type BookingRules,
+  ABM_TOUCHES, DEFAULT_BOOKING, needsAiReply, EVAL_CASES, asksForHuman, budgetLevel, generateSlots, isOptOut, planWaves, reminderTimes, renderTemplate, sanitizeBlocks, type BookingRules,
 } from "./revenue-core";
 import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
 
@@ -151,6 +151,32 @@ export const sendConversationMessage = createServerFn({ method: "POST" })
     await processOutbox(5);
     const { data: after } = await sb.from("messages").select("status").eq("id", msg.id).single();
     return { ok: true, status: after?.status ?? "pendente" };
+  });
+
+// Destrava a conversa: retoma envios presos/resposta da assistente; com messageId, reenvia uma mensagem que falhou.
+export const kickConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; conversationId: string; messageId?: string }) => {
+    if (!UUID.test(i.conversationId) || (i.messageId && !UUID.test(i.messageId))) throw new Error("Dados inválidos");
+    return i;
+  })
+  .handler(async ({ data, context }) => {
+    const sb = (context as Ctx).supabase;
+    await member(sb, data.tenantId);
+    const { data: conv } = await sb.from("conversations").select("id,chat_key,handling,awaiting_reply,last_message_at").eq("tenant_id", data.tenantId).eq("id", data.conversationId).single();
+    if (!conv) throw new Error("Conversa não encontrada nesta empresa");
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { enqueue, processOutbox, processJobs } = await import("./revenue.server");
+    if (data.messageId) {
+      const { data: m } = await db.from("messages").select("id,body,status,from_me").eq("id", data.messageId).eq("conversation_id", conv.id).single();
+      if (!m || !m.from_me || m.status !== "falhou") throw new Error("Só mensagens que falharam podem ser reenviadas");
+      await db.from("messages").update({ status: "pendente" }).eq("id", m.id);
+      await enqueue(db, { tenant_id: data.tenantId, action_key: `resend:${m.id}:${Date.now()}`, kind: "manual", target: conv.chat_key, conversation_id: conv.id, payload: { text: m.body, messageId: m.id, conversationId: conv.id } });
+    } else if (needsAiReply({ handling: conv.handling, awaitingReply: !!conv.awaiting_reply, lastMessageAt: new Date(conv.last_message_at).getTime() }, Date.now())) {
+      await db.from("jobs").upsert({ tenant_id: data.tenantId, kind: "ai_reply", exec_key: `ai:${conv.id}:sweep:${conv.last_message_at}`, payload: { conversationId: conv.id }, run_at: new Date().toISOString() }, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
+    }
+    await processOutbox(5); await processJobs(3); await processOutbox(5);
+    return { ok: true };
   });
 
 export const setHandling = createServerFn({ method: "POST" })

@@ -4,7 +4,7 @@ import { generateText } from "ai";
 import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 import {
   addBusinessDays, asksForHuman, budgetLevel, estimateCost, isOptOut, mapZapiStatus, scoreLead, suppressionReason, type Fact,
-  deviceMessageMeansHuman,
+  deviceMessageMeansHuman, stuckOutboxAction,
 } from "./revenue-core";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,10 +93,25 @@ async function eligibility(db: DB, item: { tenant_id: string; kind: string; payl
   return suppressionReason({ optedOut, humanActive, repliedSince, hasMeeting, recentProactive: item.kind === "campaign" ? 0 : recent, cap: 2, connected, requireNoMeeting: p.requireNoMeeting ?? item.kind === "followup" });
 }
 
+// Envio preso em "enviando" (pedido cortado): se a cópia do WhatsApp já chegou → enviado;
+// senão volta à fila uma vez; depois disso vira "falhou" (com Reenviar na tela).
+async function recoverStuckOutbox(db: DB) {
+  const { data: stuck } = await db.from("outbox").select("id,attempts,payload,provider_id").eq("status", "enviando").lt("lease_until", new Date().toISOString()).limit(20);
+  for (const it of stuck ?? []) {
+    const mid = (it.payload as J)?.messageId as string | undefined;
+    let echoed: string | null = null;
+    if (mid) { const { data: m } = await db.from("messages").select("provider_message_id").eq("id", mid).maybeSingle(); echoed = m?.provider_message_id ?? null; }
+    const action = stuckOutboxAction({ attempts: it.attempts, echoed: !!echoed || !!it.provider_id });
+    if (action === "enviado") await db.from("outbox").update({ status: "enviado", provider_id: it.provider_id ?? echoed, lease_until: null }).eq("id", it.id);
+    else if (action === "retry") await db.from("outbox").update({ status: "pendente", lease_until: null, run_at: new Date().toISOString(), error: "retomado após corte" }).eq("id", it.id);
+    else { await db.from("outbox").update({ status: "falhou", lease_until: null, error: "Sem confirmação após novas tentativas" }).eq("id", it.id); if (mid) await db.from("messages").update({ status: "falhou" }).eq("id", mid).eq("status", "pendente"); }
+  }
+}
+
 export async function processOutbox(limit = 20) {
   const db = await admin();
   // itens presos em "enviando" após lease vencido viram incertos (não reenviar às cegas)
-  await db.from("outbox").update({ status: "incerto", error: "Sem confirmação do provedor após o envio; conciliar antes de reenviar" }).eq("status", "enviando").lt("lease_until", new Date().toISOString());
+  await recoverStuckOutbox(db);
   const { data: items, error } = await db.rpc("claim_outbox", { _limit: limit });
   if (error) throw new Error(error.message);
   const results: { id: string; status: string }[] = [];

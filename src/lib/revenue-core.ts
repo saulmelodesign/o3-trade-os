@@ -289,3 +289,15 @@ export function notifyPhonesFromSettings(s: unknown): string[] {
 export function deviceMessageMeansHuman(o: { humanOnDevice: boolean; knownAppMessage: boolean; sameTextRecentlySentByApp: boolean }): boolean {
   return o.humanOnDevice && !o.knownAppMessage && !o.sameTextRecentlySentByApp;
 }
+
+/** Envio preso em "enviando": cópia recebida → enviado; 1ª vez → reenviar; senão falhou. */
+export function stuckOutboxAction(it: { attempts: number; echoed: boolean }): "enviado" | "retry" | "falhou" {
+  if (it.echoed) return "enviado";
+  return it.attempts < 2 ? "retry" : "falhou";
+}
+
+/** Assistente precisa responder: IA ativa, última mensagem do cliente, entre 30s e 10min. */
+export function needsAiReply(c: { handling: string; awaitingReply: boolean; lastMessageAt: number }, now: number): boolean {
+  const age = now - c.lastMessageAt;
+  return c.handling === "ia" && c.awaitingReply && age >= 30000 && age <= 600000;
+}

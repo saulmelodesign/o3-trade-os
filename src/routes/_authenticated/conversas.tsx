@@ -6,7 +6,7 @@ import { Bot, Send, StickyNote, UserCheck, Hourglass } from "lucide-react";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows } from "@/hooks/use-rows";
 import { getLead } from "@/lib/crm.functions";
-import { draftAssistantReply, ensureIntegration, sendConversationMessage, setHandling, setOptOut, simulateInbound } from "@/lib/revenue.functions";
+import { draftAssistantReply, ensureIntegration, kickConversation, sendConversationMessage, setHandling, setOptOut, simulateInbound } from "@/lib/revenue.functions";
 import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, fmtDT, uid } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
@@ -93,6 +93,18 @@ function Thread({ conv }: { conv: Record<string, any> }) {
   const [info, setInfo] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView(); }, [msgs.data?.rows.length, conv.id]);
+  const kick = useServerFn(kickConversation);
+  const kicked = useRef<string | null>(null);
+  // Ao abrir: se há envio preso (>1min) ou cliente sem resposta da assistente (>30s), destrava uma vez.
+  useEffect(() => {
+    const rows = msgs.data?.rows; if (!rows || kicked.current === conv.id) return;
+    const now = Date.now();
+    const stuck = rows.some((m) => m.status === "pendente" && now - new Date(m.created_at ?? m.sent_at).getTime() > 60000);
+    const waiting = conv.handling === "ia" && conv.awaiting_reply && now - new Date(conv.last_message_at).getTime() > 30000;
+    if (!stuck && !waiting) return;
+    kicked.current = conv.id;
+    kick({ data: { tenantId: tenant.id, conversationId: conv.id } }).then(() => msgs.refetch()).catch(() => {});
+  }, [msgs.data?.rows, conv.id]);
   return (
     <Card className="flex min-h-0 flex-col p-0">
       <div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">{conv.contact?.name ?? conv.title}</p><p className="text-xs text-muted-foreground">{conv.is_group ? "Grupo" : `+${conv.chat_key}`} · fila {conv.queue} · {conv.owner_name ? `dono: ${conv.owner_name}` : "sem dono"}</p></div></div>
@@ -101,7 +113,8 @@ function Thread({ conv }: { conv: Record<string, any> }) {
           <div key={m.id} className={cn("max-w-[75%] rounded-xl px-3 py-2 text-sm", m.internal_note ? "mx-auto border border-dashed bg-accent/40" : m.from_me ? "ml-auto bg-primary text-primary-foreground" : "bg-muted")}>
             {!m.from_me && conv.is_group && <p className="text-xs font-semibold">{m.sender_name ?? m.sender_phone ?? m.sender_lid}</p>}
             <p className="whitespace-pre-wrap break-words">{m.body}</p>
-            <p className="mt-1 text-[10px] opacity-70">{fmtDT(m.sent_at)} {m.sent_by && `· ${m.sent_by}`} {STATUS_LABEL[m.status] ?? m.status} {m.edited_at && "· editada"}</p>
+            <p className="mt-1 text-[10px] opacity-70">{fmtDT(m.sent_at)} {m.sent_by && `· ${m.sent_by}`} {STATUS_LABEL[m.status] ?? m.status} {m.edited_at && "· editada"}
+              {m.from_me && m.status === "falhou" && <button type="button" className="ml-1 underline" onClick={async () => { await run(kick({ data: { tenantId: tenant.id, conversationId: conv.id, messageId: m.id } })); msgs.refetch(); }}>Reenviar</button>}</p>
           </div>
         ))}
         <div ref={end} />
