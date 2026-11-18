@@ -4,7 +4,7 @@ export const EMAIL_TEST_TO = "azifymarketing@gmail.com";
 export const EMAIL_TEST_SUBJECT = "Azify · teste de conexão Resend";
 export const EMAIL_TEST_TEXT = "Sua conexão de teste de e-mail da Azify foi configurada. Este envio é apenas de validação.";
 export const EMAIL_TEST_HTML = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#111"><h2 style="margin:0 0 12px">Azify</h2><p>${EMAIL_TEST_TEXT}</p></div>`;
-export const EMAIL_ADMIN_ROLES = ["admin"];
+export const EMAIL_ADMIN_ROLES: ("admin")[] = ["admin"];
 export const EMAIL_MIN_INTERVAL_MS = 60_000;
 export const EMAIL_MAX_PER_HOUR = 5;
 
