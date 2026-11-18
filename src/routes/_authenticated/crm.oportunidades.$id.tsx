@@ -72,22 +72,46 @@ function DealPage() {
             <p className="text-2xl font-semibold text-primary">{formatBRL(d.amount)}</p>
             <div className="mt-3 grid gap-1">
               <Label htmlFor="stage" className="text-xs">Etapa</Label>
-              <select id="stage" value={stage?.id} onChange={(e) => patch({ stageId: e.target.value })} className="h-9 rounded-lg border bg-background px-2 text-sm">
+              <select id="stage" value={stage?.id} onChange={(e) => {
+                const target = d.stages.find((s) => s.id === e.target.value);
+                if (target?.is_lost && !d.loss_reason) {
+                  const reason = window.prompt("Motivo da perda (obrigatório)")?.trim();
+                  if (!reason) { e.target.value = stage?.id ?? ""; return; }
+                  patch({ stageId: e.target.value, lossReason: reason });
+                } else patch({ stageId: e.target.value });
+              }} className="h-9 rounded-lg border bg-background px-2 text-sm">
                 {d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
             <dl className="mt-3 space-y-1 text-xs">
               <div className="flex justify-between"><dt className="text-muted-foreground">Responsável</dt><dd>{d.owner_name ?? "—"}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Previsão</dt><dd>{d.expected_close_at ? new Date(d.expected_close_at + "T12:00").toLocaleDateString("pt-BR") : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Status</dt><dd>{({ aberto: "Aberta", ganho: "Ganha", perdido: "Perdida" } as Record<string, string>)[d.status] ?? d.status}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Setup</dt><dd>{d.setup_amount === null ? "—" : formatBRL(d.setup_amount)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">MRR</dt><dd>{d.mrr_amount === null ? "—" : formatBRL(d.mrr_amount)}</dd></div>
+              {d.status !== "aberto" && <div className="flex justify-between"><dt className="text-muted-foreground">Fechamento efetivo</dt><dd className={d.closed_at ? "" : "text-destructive"}>{d.closed_at ? new Date(d.closed_at + "T12:00").toLocaleDateString("pt-BR") : "Pendente"}</dd></div>}
+              <div className="flex justify-between"><dt className="text-muted-foreground">Origem</dt><dd>{d.source ?? "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Prioridade</dt><dd>{({ baixa: "Baixa", media: "Média", alta: "Alta" } as Record<string, string>)[d.priority ?? ""] ?? "—"}</dd></div>
+              {d.loss_reason && <div className="flex justify-between"><dt className="text-muted-foreground">Motivo da perda</dt><dd>{d.loss_reason}</dd></div>}
               <div className="flex justify-between"><dt className="text-muted-foreground">Entrega</dt><dd>{addr ? (addr.confirmation_status === "confirmed" ? `Confirmado · ${addr.city}/${addr.state}` : "Rascunho") : "Não informado"}</dd></div>
             </dl>
             <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => setEditing((v) => !v)}>{editing ? "Fechar edição" : "Editar"}</Button>
             {editing && (
-              <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; patch({ title: f.title, amount: Number(f.amount), nextStep: f.nextStep, expectedCloseAt: f.expectedCloseAt }); setEditing(false); }}>
+              <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; patch({ title: f.title, amount: Number(f.amount), nextStep: f.nextStep, expectedCloseAt: f.expectedCloseAt, setup: f.setup, mrr: f.mrr, source: f.source, priority: f.priority, actionPlan: f.actionPlan, ...(d.status !== "aberto" ? { closedAt: f.closedAt, lossReason: f.lossReason } : {}) }); setEditing(false); }}>
                 <Input name="title" defaultValue={d.title} aria-label="Título" required />
                 <Input name="amount" type="number" min={0} defaultValue={Number(d.amount)} aria-label="Valor" />
                 <Input name="expectedCloseAt" type="date" defaultValue={d.expected_close_at ?? ""} aria-label="Previsão de fechamento" />
                 <Input name="nextStep" defaultValue={d.next_step ?? ""} placeholder="Próximo passo" aria-label="Próximo passo" />
+                <div className="grid grid-cols-2 gap-2">
+                  <Input name="setup" type="number" min={0} defaultValue={d.setup_amount ?? ""} placeholder="Setup" aria-label="Setup" />
+                  <Input name="mrr" type="number" min={0} defaultValue={d.mrr_amount ?? ""} placeholder="MRR" aria-label="MRR" />
+                </div>
+                <Input name="source" defaultValue={d.source ?? ""} placeholder="Origem do negócio" aria-label="Origem do negócio" />
+                <select name="priority" defaultValue={d.priority ?? ""} aria-label="Prioridade" className="h-9 rounded-lg border bg-background px-2 text-sm"><option value="">Sem prioridade</option><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option></select>
+                <Input name="actionPlan" defaultValue={d.action_plan ?? ""} placeholder="Plano de ação" aria-label="Plano de ação" />
+                {d.status !== "aberto" && <Label className="text-xs">Fechamento efetivo<Input name="closedAt" type="date" defaultValue={d.closed_at ?? ""} /></Label>}
+                {d.status === "perdido" && <Input name="lossReason" defaultValue={d.loss_reason ?? ""} placeholder="Motivo da perda" aria-label="Motivo da perda" required />}
+                <p className="text-[11px] text-muted-foreground">Setup e MRR vazios ficam como "não informado" (diferente de zero).</p>
                 <Button size="sm" type="submit">Salvar</Button>
               </form>
             )}

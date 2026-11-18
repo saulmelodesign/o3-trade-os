@@ -22,6 +22,14 @@ async function assertMember(sb: DB, tenantId: string) {
   if (error || !data) throw new Error("Sem acesso a esta empresa");
 }
 
+/** undefined = não mexe; "" ou null = limpa (vazio ≠ zero). */
+function optMoney(v: unknown): number | null | undefined {
+  if (v === undefined) return undefined;
+  if (v === null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 function str(v: unknown, max = 500): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
@@ -425,7 +433,7 @@ export const getDeal = createServerFn({ method: "POST" })
       sb.from("notes").select("id,body,created_at").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("created_at", { ascending: false }),
       sb.from("tasks").select("id,title,due_at,done").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("created_at", { ascending: false }),
       sb.from("activities").select("id,kind,description,occurred_at").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("occurred_at", { ascending: false }).limit(50),
-      sb.from("stages").select("id,name,position").eq("pipeline_id", d.pipeline_id).order("position"),
+      sb.from("stages").select("id,name,position,is_lost").eq("pipeline_id", d.pipeline_id).order("position"),
     ]);
     return { ...d, contacts: contacts.data ?? [], notes: notes.data ?? [], tasks: tasks.data ?? [], activities: acts.data ?? [], stages: stages.data ?? [] };
   });
@@ -463,6 +471,12 @@ export const updateDeal = createServerFn({ method: "POST" })
     amount: i.amount === undefined ? undefined : Math.max(0, Number(i.amount) || 0),
     nextStep: typeof i.nextStep === "string" ? str(i.nextStep, 300) : undefined,
     expectedCloseAt: typeof i.expectedCloseAt === "string" ? str(i.expectedCloseAt, 20) || null : undefined,
+    setup: optMoney(i.setup), mrr: optMoney(i.mrr),
+    closedAt: typeof i.closedAt === "string" ? str(i.closedAt, 20) || null : undefined,
+    source: typeof i.source === "string" ? str(i.source, 120) : undefined,
+    priority: typeof i.priority === "string" ? (["baixa", "media", "alta"].includes(i.priority) ? i.priority : "") : undefined,
+    actionPlan: typeof i.actionPlan === "string" ? str(i.actionPlan, 1000) : undefined,
+    lossReason: typeof i.lossReason === "string" ? str(i.lossReason, 300) : undefined,
   }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
@@ -473,6 +487,21 @@ export const updateDeal = createServerFn({ method: "POST" })
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.nextStep !== undefined) patch.next_step = data.nextStep || null;
     if (data.expectedCloseAt !== undefined) patch.expected_close_at = data.expectedCloseAt;
+    if (data.setup !== undefined) patch.setup_amount = data.setup;
+    if (data.mrr !== undefined) patch.mrr_amount = data.mrr;
+    if (data.closedAt !== undefined) patch.closed_at = data.closedAt;
+    if (data.source !== undefined) patch.source = data.source || null;
+    if (data.priority !== undefined) patch.priority = data.priority || null;
+    if (data.actionPlan !== undefined) patch.action_plan = data.actionPlan || null;
+    if (data.lossReason !== undefined) patch.loss_reason = data.lossReason || null;
+    if (data.stageId) {
+      const { data: target } = await sb.from("stages").select("is_lost").eq("tenant_id", data.tenantId).eq("id", data.stageId).maybeSingle();
+      if (!target) throw new Error("Etapa inválida");
+      if (target.is_lost) {
+        const { data: cur } = await sb.from("deals").select("loss_reason").eq("tenant_id", data.tenantId).eq("id", data.id).maybeSingle();
+        if (!(data.lossReason || cur?.loss_reason)) throw new Error("Informe o motivo da perda");
+      }
+    }
     const { error } = await sb.from("deals").update(patch).eq("tenant_id", data.tenantId).eq("id", data.id);
     if (error) throw new Error(error.message);
     if (data.stageId) {
@@ -491,7 +520,7 @@ export const getSettings = createServerFn({ method: "POST" })
     const [tenant, members, stages] = await Promise.all([
       sb.from("tenants").select("id,name,slug,is_demo,timezone,currency").eq("id", s.tenantId).single(),
       sb.from("memberships").select("id,user_id,role,status,created_at").eq("tenant_id", s.tenantId),
-      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost").eq("tenant_id", s.tenantId).order("position"),
+      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost,probability").eq("tenant_id", s.tenantId).order("position"),
     ]);
     const ids = (members.data ?? []).map((m) => m.user_id);
     const { data: profiles } = ids.length ? await sb.from("profiles").select("id,display_name,email").in("id", ids) : { data: [] };
@@ -504,13 +533,13 @@ export const getSettings = createServerFn({ method: "POST" })
 
 export const renameStage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 80) }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 80), probability: i.probability === undefined ? undefined : Math.max(0, Math.min(100, Math.round(Number(i.probability) || 0))) }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     const { data: ok } = await sb.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] });
     if (!ok) throw new Error("Somente administradores e gestores alteram o pipeline");
     if (!data.name) throw new Error("Informe o nome");
-    const { error } = await sb.from("stages").update({ name: data.name }).eq("tenant_id", data.tenantId).eq("id", data.id);
+    const { error } = await sb.from("stages").update(data.probability === undefined ? { name: data.name } : { name: data.name, probability: data.probability }).eq("tenant_id", data.tenantId).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

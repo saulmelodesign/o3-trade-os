@@ -7,9 +7,9 @@
 - [x] Testes (a)–(h)
 
 ## Atualização consolidada (próximos lotes)
-- [ ] Login, multiusuários e master (convites de usuário, papéis)
+- [x] Multiusuários: criar usuário com senha provisória, papéis, suspender, último admin protegido (login Microsoft fica para depois)
 - [ ] UX/UI fiel ao MVP-Azify-2
 - [ ] E-mail nativo com Resend (marketing + transacional) — bloqueado até verificar domínio azify.com para destinatários reais
 - [ ] Landing pages, link na bio e conversões nativas
-- [ ] Relatórios e forecast (Setup/MRR, histórico de etapas)
-- [ ] Modelo de dados: contact_preferences, company_contacts, deal_stage_history
+- [x] Relatórios e forecast (Setup/MRR, metas, histórico de etapas)
+- [ ] Modelo de dados: contact_preferences, company_contacts (deal_stage_history feito)

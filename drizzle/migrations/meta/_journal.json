@@ -99,6 +99,13 @@
       "when": 1795020331837,
       "tag": "0013_seller_connections_and_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795021026126,
+      "tag": "0014_forecast_and_goals",
+      "breakpoints": true
     }
   ]
 }

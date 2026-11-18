@@ -1602,22 +1602,81 @@ export type Database = {
           },
         ]
       }
+      deal_stage_history: {
+        Row: {
+          actor_id: string | null
+          changed_at: string
+          deal_id: string
+          from_stage_id: string | null
+          from_status: string | null
+          id: string
+          tenant_id: string
+          to_stage_id: string | null
+          to_status: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          changed_at?: string
+          deal_id: string
+          from_stage_id?: string | null
+          from_status?: string | null
+          id?: string
+          tenant_id: string
+          to_stage_id?: string | null
+          to_status?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          changed_at?: string
+          deal_id?: string
+          from_stage_id?: string | null
+          from_status?: string | null
+          id?: string
+          tenant_id?: string
+          to_stage_id?: string | null
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_stage_history_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_stage_history_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deals: {
         Row: {
+          action_plan: string | null
           amount: number
+          closed_at: string | null
           company_id: string | null
           created_at: string
           currency: string
           expected_close_at: string | null
           id: string
+          loss_reason: string | null
+          mrr_amount: number | null
           next_step: string | null
           next_step_due_at: string | null
           owner_id: string | null
           owner_name: string | null
           pipeline_id: string
           primary_contact_id: string | null
+          priority: string | null
           renewal_at: string | null
+          setup_amount: number | null
+          source: string | null
           stage_id: string
+          status: string
           summary: string | null
           tenant_id: string
           title: string
@@ -1625,20 +1684,28 @@ export type Database = {
           version: number
         }
         Insert: {
+          action_plan?: string | null
           amount?: number
+          closed_at?: string | null
           company_id?: string | null
           created_at?: string
           currency?: string
           expected_close_at?: string | null
           id?: string
+          loss_reason?: string | null
+          mrr_amount?: number | null
           next_step?: string | null
           next_step_due_at?: string | null
           owner_id?: string | null
           owner_name?: string | null
           pipeline_id: string
           primary_contact_id?: string | null
+          priority?: string | null
           renewal_at?: string | null
+          setup_amount?: number | null
+          source?: string | null
           stage_id: string
+          status?: string
           summary?: string | null
           tenant_id: string
           title: string
@@ -1646,20 +1713,28 @@ export type Database = {
           version?: number
         }
         Update: {
+          action_plan?: string | null
           amount?: number
+          closed_at?: string | null
           company_id?: string | null
           created_at?: string
           currency?: string
           expected_close_at?: string | null
           id?: string
+          loss_reason?: string | null
+          mrr_amount?: number | null
           next_step?: string | null
           next_step_due_at?: string | null
           owner_id?: string | null
           owner_name?: string | null
           pipeline_id?: string
           primary_contact_id?: string | null
+          priority?: string | null
           renewal_at?: string | null
+          setup_amount?: number | null
+          source?: string | null
           stage_id?: string
+          status?: string
           summary?: string | null
           tenant_id?: string
           title?: string
@@ -3237,6 +3312,57 @@ export type Database = {
           },
         ]
       }
+      sales_goals: {
+        Row: {
+          amount: number
+          id: string
+          membership_id: string
+          metric: string
+          quarter: number
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+          year: number
+        }
+        Insert: {
+          amount: number
+          id?: string
+          membership_id: string
+          metric: string
+          quarter: number
+          tenant_id: string
+          updated_at?: string
+          updated_by?: string | null
+          year: number
+        }
+        Update: {
+          amount?: number
+          id?: string
+          membership_id?: string
+          metric?: string
+          quarter?: number
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_goals_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_goals_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sdr_leads: {
         Row: {
           created_at: string
@@ -3354,6 +3480,7 @@ export type Database = {
           name: string
           pipeline_id: string
           position: number
+          probability: number | null
           slug: string
           tenant_id: string
         }
@@ -3366,6 +3493,7 @@ export type Database = {
           name: string
           pipeline_id: string
           position: number
+          probability?: number | null
           slug: string
           tenant_id: string
         }
@@ -3378,6 +3506,7 @@ export type Database = {
           name?: string
           pipeline_id?: string
           position?: number
+          probability?: number | null
           slug?: string
           tenant_id?: string
         }

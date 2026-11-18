@@ -23,6 +23,7 @@ import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/cr
 import { Route as AuthenticatedMensagensRouteImport } from './routes/_authenticated/mensagens'
 import { Route as AuthenticatedPaginasRouteImport } from './routes/_authenticated/paginas'
 import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authenticated/relacionamento'
+import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sdr'
 import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
 import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
@@ -120,6 +121,11 @@ const AuthenticatedRelacionamentoRoute =
     path: '/relacionamento',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRelatoriosRoute = AuthenticatedRelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSdrRoute = AuthenticatedSdrRouteImport.update({
   id: '/sdr',
   path: '/sdr',
@@ -274,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/mensagens': typeof AuthenticatedMensagensRoute
   '/paginas': typeof AuthenticatedPaginasRoute
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
+  '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
@@ -313,6 +320,7 @@ export interface FileRoutesByTo {
   '/mensagens': typeof AuthenticatedMensagensRoute
   '/paginas': typeof AuthenticatedPaginasRoute
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
+  '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
@@ -355,6 +363,7 @@ export interface FileRoutesById {
   '/_authenticated/mensagens': typeof AuthenticatedMensagensRoute
   '/_authenticated/paginas': typeof AuthenticatedPaginasRoute
   '/_authenticated/relacionamento': typeof AuthenticatedRelacionamentoRoute
+  '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/sdr': typeof AuthenticatedSdrRoute
   '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
   '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
@@ -397,6 +406,7 @@ export interface FileRouteTypes {
     | '/mensagens'
     | '/paginas'
     | '/relacionamento'
+    | '/relatorios'
     | '/sdr'
     | '/suporte'
     | '/visao-geral'
@@ -436,6 +446,7 @@ export interface FileRouteTypes {
     | '/mensagens'
     | '/paginas'
     | '/relacionamento'
+    | '/relatorios'
     | '/sdr'
     | '/suporte'
     | '/visao-geral'
@@ -477,6 +488,7 @@ export interface FileRouteTypes {
     | '/_authenticated/mensagens'
     | '/_authenticated/paginas'
     | '/_authenticated/relacionamento'
+    | '/_authenticated/relatorios'
     | '/_authenticated/sdr'
     | '/_authenticated/suporte'
     | '/_authenticated/visao-geral'
@@ -624,6 +636,13 @@ declare module '@tanstack/react-router' {
       path: '/relacionamento'
       fullPath: '/relacionamento'
       preLoaderRoute: typeof AuthenticatedRelacionamentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/relatorios': {
+      id: '/_authenticated/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof AuthenticatedRelatoriosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/sdr': {
@@ -838,6 +857,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMensagensRoute: typeof AuthenticatedMensagensRoute
   AuthenticatedPaginasRoute: typeof AuthenticatedPaginasRoute
   AuthenticatedRelacionamentoRoute: typeof AuthenticatedRelacionamentoRoute
+  AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedSdrRoute: typeof AuthenticatedSdrRoute
   AuthenticatedSuporteRoute: typeof AuthenticatedSuporteRoute
   AuthenticatedVisaoGeralRoute: typeof AuthenticatedVisaoGeralRoute
@@ -855,6 +875,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMensagensRoute: AuthenticatedMensagensRoute,
   AuthenticatedPaginasRoute: AuthenticatedPaginasRoute,
   AuthenticatedRelacionamentoRoute: AuthenticatedRelacionamentoRoute,
+  AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedSdrRoute: AuthenticatedSdrRoute,
   AuthenticatedSuporteRoute: AuthenticatedSuporteRoute,
   AuthenticatedVisaoGeralRoute: AuthenticatedVisaoGeralRoute,

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { useAction, useSave } from "@/hooks/use-rows";
 import { notifyPhonesFromSettings } from "@/lib/revenue-core";
+import { createTeamUser, updateTeamMember } from "@/lib/team.functions";
 import { EmailSection } from "@/components/revenue/EmailSection";
 import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, saveConversionNotify, setBudget } from "@/lib/revenue.functions";
 
@@ -44,22 +45,15 @@ function Settings() {
               <div className="flex justify-between"><dt className="text-muted-foreground">Tipo</dt><dd>{q.data.tenant?.is_demo ? "Demonstração (dados fictícios)" : "Produção"}</dd></div>
             </dl>
           </section>
-          <section className="rounded-2xl border bg-card p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold">Usuários</h2>
-            <ul className="space-y-2 text-sm">
-              {q.data.members.map((m) => (
-                <li key={m.id} className="flex justify-between"><span>{m.profile?.display_name || m.profile?.email || m.user_id.slice(0, 8)}</span><span className="text-muted-foreground">{ROLE_LABELS[m.role]}</span></li>
-              ))}
-            </ul>
-            <p className="mt-3 text-xs text-muted-foreground">Convites por e-mail entram na fase 2 (e-mail desativado no piloto).</p>
-          </section>
+          <TeamSection members={q.data.members} />
           <WhatsAppSection />
           <SellerConnectionsSection />
           <SiteFormsSection />
           <EmailSection />
           <OpsSection />
           <section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
-            <h2 className="mb-3 text-sm font-semibold">Etapas do pipeline</h2>
+            <h2 className="mb-1 text-sm font-semibold">Etapas do pipeline</h2>
+            <p className="mb-3 text-xs text-muted-foreground">Nome e probabilidade de fechamento (%) usada no forecast ponderado.</p>
             <ul className="grid gap-2 sm:grid-cols-2">
               {q.data.stages.map((s) => (
                 <li key={s.id} className="flex items-center gap-2">
@@ -74,6 +68,16 @@ function Settings() {
                       catch (err) { toast.error((err as Error).message); }
                     }}
                   />
+                  <Input
+                    type="number" min={0} max={100} className="w-20" defaultValue={s.probability ?? ""} disabled={!canEdit}
+                    aria-label={`Probabilidade da etapa ${s.position} (%)`}
+                    onBlur={async (e) => {
+                      if (Number(e.target.value) === s.probability) return;
+                      try { await rename({ data: { tenantId: tenant.id, id: s.id, name: s.name, probability: Number(e.target.value) } }); toast.success("Probabilidade salva"); qc.invalidateQueries(); }
+                      catch (err) { toast.error((err as Error).message); }
+                    }}
+                  />
+                  <span className="text-xs text-muted-foreground">%</span>
                   {s.is_won && <span className="text-xs text-primary">ganho</span>}
                   {s.is_lost && <span className="text-xs text-destructive">perdido</span>}
                 </li>
@@ -194,5 +198,52 @@ function NotifyField({ initial }: { initial: string[] }) {
       </div>
       <p className="text-xs text-muted-foreground">Até 5 números. Cada um recebe nome, formulário, página, origem e os campos preenchidos. Deixe vazio para desligar.</p>
     </form>
+  );
+}
+
+type TeamMember = { id: string; user_id: string; role: string; status: string; profile: { display_name: string | null; email: string | null } | null };
+function TeamSection({ members }: { members: TeamMember[] }) {
+  const tenant = useActiveTenant();
+  const create = useServerFn(createTeamUser);
+  const update = useServerFn(updateTeamMember);
+  const run = useAction();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const admin = tenant.role === "admin";
+  const roles = ["admin", "gestor", "vendedor", "atendente"];
+  return (
+    <Card title="Usuários" actions={admin ? <Button size="sm" variant="outline" onClick={() => setOpen((v) => !v)}>{open ? "Fechar" : "Novo usuário"}</Button> : undefined}>
+      {open && (
+        <form className="mb-3 grid gap-2 rounded-xl border p-3" onSubmit={async (e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          const f = Object.fromEntries(new FormData(form)) as Record<string, string>;
+          const r = await run(create({ data: { tenantId: tenant.id, ...f } }), (x) => x.created ? "Usuário criado — envie a senha provisória por um canal seguro" : "Pessoa já tinha conta e foi adicionada à empresa");
+          if (r) { form.reset(); setOpen(false); qc.invalidateQueries({ queryKey: ["settings"] }); }
+        }}>
+          <Input name="name" placeholder="Nome" aria-label="Nome" />
+          <Input name="email" type="email" required placeholder="E-mail" aria-label="E-mail" />
+          <Input name="password" type="text" minLength={8} placeholder="Senha provisória (mín. 8)" aria-label="Senha provisória" autoComplete="off" />
+          <select name="role" defaultValue="atendente" aria-label="Papel" className="h-9 rounded-lg border bg-background px-2 text-sm">{roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r}</option>)}</select>
+          <Button size="sm" type="submit">Criar</Button>
+          <p className="text-[11px] text-muted-foreground">Nenhum e-mail é enviado. Se a pessoa já tiver conta, ela só ganha acesso a esta empresa (a senha é ignorada).</p>
+        </form>
+      )}
+      <ul className="space-y-2 text-sm">
+        {members.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className={m.status === "active" ? "" : "text-muted-foreground line-through"}>{m.profile?.display_name || m.profile?.email || m.user_id.slice(0, 8)}</span>
+            {admin ? (
+              <span className="flex items-center gap-2">
+                <select aria-label="Papel" value={m.role} className="h-8 rounded-lg border bg-background px-2 text-xs" onChange={async (e) => { await run(update({ data: { tenantId: tenant.id, membershipId: m.id, role: e.target.value } }), "Papel atualizado"); qc.invalidateQueries({ queryKey: ["settings"] }); }}>
+                  {roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r}</option>)}
+                </select>
+                <Button size="sm" variant="ghost" onClick={async () => { await run(update({ data: { tenantId: tenant.id, membershipId: m.id, status: m.status === "active" ? "disabled" : "active" } }), m.status === "active" ? "Acesso suspenso" : "Acesso reativado"); qc.invalidateQueries({ queryKey: ["settings"] }); }}>{m.status === "active" ? "Suspender" : "Reativar"}</Button>
+              </span>
+            ) : <span className="text-muted-foreground">{ROLE_LABELS[m.role as keyof typeof ROLE_LABELS]}</span>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
