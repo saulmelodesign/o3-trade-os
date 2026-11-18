@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { useAction, useSave } from "@/hooks/use-rows";
 import { notifyPhonesFromSettings } from "@/lib/revenue-core";
+import { EmailSection } from "@/components/revenue/EmailSection";
 import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, saveConversionNotify, setBudget } from "@/lib/revenue.functions";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
@@ -53,6 +54,7 @@ function Settings() {
           </section>
           <WhatsAppSection />
           <SiteFormsSection />
+          <EmailSection />
           <OpsSection />
           <section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
             <h2 className="mb-3 text-sm font-semibold">Etapas do pipeline</h2>

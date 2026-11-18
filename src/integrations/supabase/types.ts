@@ -1603,6 +1603,50 @@ export type Database = {
           },
         ]
       }
+      email_test_sends: {
+        Row: {
+          attempt_key: string
+          created_at: string
+          error: string | null
+          id: string
+          provider_id: string | null
+          recipient: string
+          status: string
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          attempt_key: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          provider_id?: string | null
+          recipient: string
+          status?: string
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          attempt_key?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          provider_id?: string | null
+          recipient?: string
+          status?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_test_sends_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       enrollments: {
         Row: {
           appointment_id: string | null

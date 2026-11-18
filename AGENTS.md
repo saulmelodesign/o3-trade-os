@@ -11,3 +11,4 @@
 - Ready-made presets (cadences, message/ABM templates) live in src/lib/revenue-presets.ts with fixed keys and are installed via installPresets, so re-installing never duplicates.
 - Site form conversions match leads by email and Brazilian phone variants (with/without the extra 9), stamp last_conversion_at and open a deal only when the lead has no open one.
 - The Z-API webhook answers immediately and runs AI/outbox/legacy work via runInBackground (src/lib/background.server.ts, ctx.waitUntil) because Z-API cancels slow requests; stuck outbox items are recovered by stuckOutboxAction (echo → sent, first cut → retry, then failed).
+- E-mail de teste via Resend usa remetente/destinatário fixos no servidor (src/lib/email-core.ts); só modo teste até verificar domínio.
