@@ -32,7 +32,7 @@ function Support() {
   const rt = list.filter((t) => t.resolved_at).map((t) => +new Date(t.resolved_at) - +new Date(t.created_at));
   return (
     <div className="space-y-4 p-6 lg:px-8">
-      <PageTitle title="Suporte" subtitle="Ticket usa o lead existente. Status de mensagem não resolve ticket — resolução é explícita." />
+      <PageTitle title="Suporte com todo o contexto." subtitle="Ticket usa o lead existente. Status de mensagem não resolve ticket — resolução é explícita." />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Stat label="Abertos" value={list.filter((t) => t.status !== "resolvido").length} /><Stat label="SLA vencido" value={list.filter((t) => t.status !== "resolvido" && t.sla_due_at && new Date(t.sla_due_at) < new Date()).length} /><Stat label="1ª resposta (média)" value={avg(frt)} /><Stat label="Resolução (média)" value={avg(rt)} /></div>
       <Card title="Novo ticket">
         <form className="flex flex-wrap gap-2" onSubmit={async (e) => { e.preventDefault(); if (!f.contact_id || !f.subject) return; await save("tickets", { ...f, sla_due_at: new Date(Date.now() + SLA_H[f.priority] * 3600000).toISOString() }, "Ticket aberto"); setF({ contact_id: "", subject: "", priority: "media" }); }}>

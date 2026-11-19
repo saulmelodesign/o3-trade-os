@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Users, Briefcase, CalendarCheck, ArrowRight, Sparkles } from "lucide-react";
-import { getDashboard } from "@/lib/crm.functions";
+import { Users, Briefcase, CalendarDays, ArrowRight, Sparkles, Target, Plus, MessageCircle, LifeBuoy, ChevronRight } from "lucide-react";
+import { getDashboard, getDashboardInsights } from "@/lib/crm.functions";
+import { Page, PageHeading, StatGrid, Section, Banner, Badge, Initials } from "@/components/revenue/page";
+import { Button } from "@/components/ui/button";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
-import { ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { useRows } from "@/hooks/use-rows";
 
 type Search = { period: Period };
@@ -29,89 +31,106 @@ function Overview() {
   const { period } = Route.useSearch();
   const navigate = Route.useNavigate();
   const fetchDash = useServerFn(getDashboard);
+  const fetchIns = useServerFn(getDashboardInsights);
   const q = useQuery({ queryKey: ["dashboard", tenant.id, period], queryFn: () => fetchDash({ data: { tenantId: tenant.id, period } }) });
-
+  const ins = useQuery({ queryKey: ["dashboard-insights", tenant.id], queryFn: () => fetchIns({ data: { tenantId: tenant.id } }) });
+  const i = ins.data;
   return (
-    <div className="p-6 lg:px-8">
-      <PageTitle
+    <Page>
+      <PageHeading
         title="Sua operação, em movimento."
-        subtitle={`${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · ${tenant.name}`}
-        actions={
-          <select aria-label="Período" value={period} onChange={(e) => navigate({ search: { period: e.target.value as Period } })} className="h-10 rounded-lg border bg-card px-3 text-sm font-medium">
-            {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </select>
-        }
+        subtitle={`${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · Uma visão do que merece sua atenção.`}
+        actions={<>
+          <label className="flex h-10 items-center gap-2 rounded-lg border bg-card px-3 text-[13px] font-semibold">
+            <CalendarDays className="h-4 w-4" />
+            <select aria-label="Período" value={period} onChange={(e) => navigate({ search: { period: e.target.value as Period } })} className="bg-transparent outline-none">
+              {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </label>
+          <Button asChild><Link to="/crm/leads" search={{ period: "all", q: "", page: 0 }}><Plus className="h-4 w-4" />Novo lead</Link></Button>
+        </>}
       />
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <>
-          <Link to="/conversas" className="mb-6 flex items-center gap-4 rounded-[14px] border border-primary/15 bg-accent/60 p-4 transition hover:border-primary/40">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-sm"><Sparkles className="h-4 w-4" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">O próximo bom contato pode estar a uma conversa de distância.</span>
-              <span className="block text-xs text-muted-foreground">{q.data.leads} leads na base · {q.data.openDeals.count} oportunidades abertas · {q.data.meetings} reuniões agendadas</span>
-            </span>
-            <span className="hidden items-center gap-1 text-sm font-semibold text-primary sm:flex">Abrir conversas <ArrowRight className="h-4 w-4" /></span>
-          </Link>
-          <div className="grid gap-4 md:grid-cols-3">
-            <Link to="/crm/leads" search={{ period, q: "", page: 0 }} className="group rounded-[14px] border bg-card p-5 transition hover:border-primary/50 hover:shadow-md">
-              <Kpi icon={Users} label="Leads na base" value={String(q.data.leads)} hint="contatos únicos" />
-            </Link>
-            <Link to="/crm/oportunidades" search={{ period, status: "open", view: "table" }} className="group rounded-[14px] border bg-card p-5 transition hover:border-primary/50 hover:shadow-md">
-              <Kpi icon={Briefcase} label="Pipeline em aberto" value={formatBRL(q.data.openDeals.amount)} hint={`${q.data.openDeals.count} negócios abertos`} />
-            </Link>
-            <Link to="/agenda" search={{ period }} className="group rounded-[14px] border bg-card p-5 transition hover:border-primary/50 hover:shadow-md">
-              <Kpi icon={CalendarCheck} label="Reuniões agendadas" value={String(q.data.meetings)} hint="agendadas ou confirmadas" />
-            </Link>
-          </div>
-          <div className="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
-            <section className="rounded-[14px] border bg-card p-5">
-              <h2 className="mb-4 text-sm font-semibold">Pipeline por etapa</h2>
-              {q.data.stages.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma oportunidade no período.</p> : (
-                <ul className="space-y-3">
-                  {q.data.stages.map((s) => {
-                    const max = Math.max(...q.data.stages.map((x) => x.count));
-                    return (
-                      <li key={s.name}>
-                        <div className="mb-1 flex justify-between text-xs"><span>{s.name}</span><span className="text-muted-foreground">{s.count} · {formatBRL(s.amount)}</span></div>
-                        <div className="h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${(s.count / max) * 100}%` }} /></div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-            <section className="rounded-[14px] border bg-card p-5">
-              <h2 className="mb-4 text-sm font-semibold">Próximas reuniões</h2>
-              {q.data.upcoming.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma reunião agendada.</p> : (
-                <ul className="space-y-3 text-sm">
-                  {q.data.upcoming.map((m) => (
-                    <li key={m.id}>
-                      <p className="font-medium">{m.title}</p>
-                      <p className="text-xs text-muted-foreground">{new Date(m.starts_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · {m.owner_name ?? "—"}</p>
+          <Banner icon={Sparkles} title="O próximo bom contato pode estar a uma conversa de distância."
+            text={`${i?.fitCount ?? 0} leads com boa aderência e ${i?.waitingCount ?? 0} conversa(s) aguardando sua equipe.`}
+            action={<Link to="/conversas" className="flex items-center gap-1 text-[13px] font-semibold text-primary">Ver sugestões <ArrowRight className="h-4 w-4" /></Link>} />
+          <StatGrid items={[
+            { label: "Leads na base", value: q.data.leads, hint: "contatos únicos", icon: Users, to: "/crm/leads", search: { period, q: "", page: 0 } },
+            { label: "Pipeline em aberto", value: formatBRL(q.data.openDeals.amount), hint: `${q.data.openDeals.count} oportunidades ativas`, icon: Briefcase, to: "/crm/oportunidades", search: { period, status: "open", view: "table" } },
+            { label: "Reuniões agendadas", value: q.data.meetings, hint: "agendadas ou confirmadas", icon: CalendarDays, to: "/agenda", search: { period } },
+            { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, hint: "score dos leads", icon: Target },
+          ]} />
+          <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
+            <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"
+              actions={<div className="flex gap-3 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary" />Conversas</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary/25" />Qualificadas</span></div>}
+              bodyClassName="p-0">
+              <BarChart data={i?.series ?? []} />
+              <div className="flex items-center justify-between border-t px-5 py-3 text-[11px] text-muted-foreground">
+                <span>Conversas com mensagem do contato · oportunidades abertas no dia</span>
+                <Link to="/crm/oportunidades" search={{ period: "all", status: "all", view: "kanban" }} className="flex items-center gap-1 font-semibold text-primary">Ver oportunidades <ArrowRight className="h-4 w-4" /></Link>
+              </div>
+            </Section>
+            <Section title="Precisa da sua atenção" subtitle="Próximas ações sugeridas" actions={<Badge tone="orange">{i?.attention.length ?? 0} pendências</Badge>}>
+              {!i?.attention.length ? <p className="text-sm text-muted-foreground">Nada pendente agora. Tudo em dia.</p> : (
+                <ul className="divide-y">
+                  {i.attention.map((a) => (
+                    <li key={a.id} className="flex items-start gap-3 py-3.5 first:pt-0">
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${a.kind === "human" ? "bg-destructive/10 text-destructive" : "bg-accent text-primary"}`}>{a.kind === "human" ? <MessageCircle className="h-4 w-4" /> : <LifeBuoy className="h-4 w-4" />}</span>
+                      <div className="min-w-0 flex-1"><p className="text-[12px] font-semibold">{a.title}</p><p className="text-[11px] text-muted-foreground">{a.hint}</p></div>
+                      {a.kind === "human" ? <Link to="/conversas" className="self-center text-[12px] font-semibold text-primary">Assumir</Link> : <Link to="/suporte" className="self-center text-[12px] font-semibold text-primary">Revisar</Link>}
                     </li>
                   ))}
                 </ul>
               )}
-            </section>
+            </Section>
+            <Section title="Próximas conversas" subtitle="Horário de Brasília · America/Sao_Paulo" actions={<Link to="/agenda" search={{ period: "all" }} className="flex items-center gap-1 text-[12px] font-semibold text-primary">Ver agenda <ArrowRight className="h-4 w-4" /></Link>} bodyClassName="p-0 pt-3">
+              {!i?.upcoming.length ? <p className="px-5 pb-5 text-sm text-muted-foreground">Nenhuma reunião agendada.</p> : (
+                <table className="w-full text-[12px]">
+                  <thead className="border-y bg-muted/40 text-left text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-5 py-3 font-medium">Contato</th><th className="px-3 py-3 font-medium">Quando</th><th className="px-3 py-3 font-medium">Presença</th><th /></tr></thead>
+                  <tbody>{i.upcoming.map((m) => { const c = m.contact as { id: string; name: string; company?: { name?: string } | null } | null; return (
+                    <tr key={m.id} className="border-b last:border-0">
+                      <td className="px-5 py-3"><div className="flex items-center gap-3"><Initials name={c?.name ?? "?"} /><div><p className="font-semibold">{c?.name ?? m.title}</p><p className="text-muted-foreground">{c?.company?.name ?? m.title}</p></div></div></td>
+                      <td className="px-3 py-3">{new Date(m.starts_at).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: "America/Sao_Paulo" })}<br /><span className="text-muted-foreground">{new Date(m.starts_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</span></td>
+                      <td className="px-3 py-3"><Badge tone={m.status === "confirmado" ? "green" : "orange"}>{m.status === "confirmado" ? "Confirmada" : "A confirmar"}</Badge></td>
+                      <td className="px-3 py-3 text-right">{c && <Link to="/crm/leads/$id" params={{ id: c.id }} aria-label="Abrir lead" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border"><ChevronRight className="h-4 w-4" /></Link>}</td>
+                    </tr>); })}</tbody>
+                </table>
+              )}
+            </Section>
+            <Section title="Do contato ao próximo passo" subtitle="Contatos únicos na base">
+              <ul className="space-y-4">
+                {(i?.funnel ?? []).map((f, idx, arr) => (
+                  <li key={f.label}>
+                    <div className="mb-1.5 flex justify-between text-[11px] text-muted-foreground"><span>{f.label}</span><span className="font-semibold text-foreground">{f.value}</span></div>
+                    <div className="h-1.5 rounded-full bg-muted"><div className={`h-1.5 rounded-full ${idx === arr.length - 1 ? "bg-success" : idx === 0 ? "bg-primary" : idx === 1 ? "bg-primary/75" : "bg-primary/45"}`} style={{ width: `${arr[0].value ? (f.value / arr[0].value) * 100 : 0}%` }} /></div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-5 rounded-lg bg-success/10 px-4 py-3 text-[11px] text-muted-foreground">Qualificação, agendamento e presença são etapas diferentes.</p>
+            </Section>
           </div>
           <SiteConversions period={period} />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
-function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Users; label: string; value: string; hint?: string }) {
+function BarChart({ data }: { data: { label: string; values: Record<string, number> }[] }) {
+  const max = Math.max(4, ...data.map((d) => d.values.conversas ?? 0), ...data.map((d) => d.values.qualificadas ?? 0));
+  const top = Math.ceil(max / 4) * 4;
   return (
-    <div>
-      <div className="flex items-start justify-between text-sm text-muted-foreground">
-        <span>{label}</span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-primary"><Icon className="h-4 w-4" /></span>
-      </div>
-      <p className="mt-3 font-display text-3xl font-extrabold tracking-tight text-foreground" data-testid={`kpi-${label}`}>{value}</p>
-      <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-        <span>{hint ?? "\u00a0"}</span>
-        <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:text-primary" />
+    <div className="flex h-[230px] gap-3 px-5 pb-8 pt-6">
+      <div className="flex flex-col justify-between text-[9px] text-muted-foreground">{[4, 3, 2, 1, 0].map((k) => <span key={k}>{(top / 4) * k}</span>)}</div>
+      <div className="relative flex flex-1 items-end justify-around border-b">
+        {data.map((d) => (
+          <div key={d.label} className="relative flex h-full w-full items-end justify-center gap-1.5">
+            <div className="w-4 rounded-t bg-primary" style={{ height: `${((d.values.conversas ?? 0) / top) * 100}%` }} title={`${d.values.conversas} conversas`} />
+            <div className="w-4 rounded-t bg-primary/25" style={{ height: `${((d.values.qualificadas ?? 0) / top) * 100}%` }} title={`${d.values.qualificadas} qualificadas`} />
+            <span className="absolute -bottom-6 text-[9px] text-muted-foreground">{d.label}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -136,7 +155,7 @@ function SiteConversions({ period }: { period: string }) {
   const byOrigin = rank(originOf);
   const byCampaign = rank((s) => s.source?.utm?.utm_campaign ?? "sem campanha");
   return (
-    <section className="mt-6 rounded-[14px] border bg-card p-5">
+    <section className="mt-5 rounded-[14px] border bg-card p-5">
       <div className="mb-4 flex items-baseline justify-between"><h2 className="text-sm font-semibold">Conversões do site</h2><span className="text-2xl font-semibold">{q.data?.total ?? 0}</span></div>
       {!rows.length ? <p className="text-sm text-muted-foreground">Nenhuma conversão no período.</p> : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr_1fr]">

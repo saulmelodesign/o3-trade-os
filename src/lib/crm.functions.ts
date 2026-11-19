@@ -12,6 +12,7 @@ import {
   type AddressFields,
   type Period,
 } from "./crm-core";
+import { contactFunnel, dailySeries, GOOD_FIT_SCORE, sdrQuickAddError } from "./mvp-insights";
 
 type DB = SupabaseClient<Database>;
 const PAGE = 20;
@@ -56,7 +57,7 @@ async function openStageIds(sb: DB, tenantId: string) {
 function dealsQuery(sb: DB, s: Scope, stageIds: string[] | null) {
   let q = sb
     .from("deals")
-    .select("id,title,amount,currency,owner_name,expected_close_at,next_step,created_at,stage_id,stage:stages(id,name,slug,position,is_won,is_lost),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name),company:companies(id,name)", { count: "exact" })
+    .select("id,title,amount,currency,owner_name,expected_close_at,next_step,created_at,updated_at,source,stage_id,stage:stages(id,name,slug,position,is_won,is_lost),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name),company:companies(id,name)", { count: "exact" })
     .eq("tenant_id", s.tenantId);
   const since = periodSince(s.period ?? "all");
   if (since) q = q.gte("created_at", since);
@@ -542,4 +543,76 @@ export const renameStage = createServerFn({ method: "POST" })
     const { error } = await sb.from("stages").update(data.probability === undefined ? { name: data.name } : { name: data.name, probability: data.probability }).eq("tenant_id", data.tenantId).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/** Blocos da Visão geral no padrão do MVP: série de 7 dias, pendências, próximas conversas e funil. */
+export const getDashboardInsights = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => ({ tenantId: str((i as { tenantId?: string })?.tenantId, 64) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    const t = data.tenantId;
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    const nowIso = new Date().toISOString();
+    const [msgs, deals7, waiting, base, fit, appts, won, scores, upcoming, openQ] = await Promise.all([
+      sb.from("messages").select("conversation_id,created_at,conversations!inner(is_group)").eq("tenant_id", t).eq("from_me", false).eq("conversations.is_group", false).gte("created_at", since).limit(5000),
+      sb.from("deals").select("created_at").eq("tenant_id", t).gte("created_at", since),
+      sb.from("conversations").select("id,title,handling,last_message_at,contact:contacts(name)").eq("tenant_id", t).eq("is_group", false).in("handling", ["espera"]).order("last_message_at", { ascending: false }).limit(5),
+      sb.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", t),
+      sb.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", t).gte("score", GOOD_FIT_SCORE),
+      sb.from("appointments").select("contact_id").eq("tenant_id", t).in("status", ["reserva", "confirmado", "realizado"]),
+      sb.from("deals").select("primary_contact_id").eq("tenant_id", t).eq("status", "ganho"),
+      sb.from("contacts").select("score").eq("tenant_id", t).limit(5000),
+      sb.from("appointments").select("id,title,starts_at,status,attendance,contact:contacts(id,name,company:companies(name))").eq("tenant_id", t).in("status", ["reserva", "confirmado"]).gte("starts_at", nowIso).order("starts_at").limit(5),
+      sb.from("tickets").select("id", { count: "exact", head: true }).eq("tenant_id", t).in("status", ["aberto", "reaberto"]),
+    ]);
+    // "Conversas" = conversas distintas com mensagem do contato no dia; "Qualificadas" = oportunidades abertas no dia.
+    const seen = new Set<string>();
+    const convTs: string[] = [];
+    for (const m of msgs.data ?? []) { const k = `${m.conversation_id}|${m.created_at.slice(0, 10)}`; if (!seen.has(k)) { seen.add(k); convTs.push(m.created_at); } }
+    const series = dailySeries({ conversas: convTs, qualificadas: (deals7.data ?? []).map((d) => d.created_at) }, 7, new Date());
+    const sc = (scores.data ?? []).map((r) => Number(r.score) || 0);
+    const attention = [
+      ...(waiting.data ?? []).map((c) => ({ kind: "human" as const, id: c.id, title: `${(c.contact as { name?: string } | null)?.name ?? c.title ?? "Contato"} pediu atendimento humano`, hint: "Conversa na fila de atendimento" })),
+      ...((openQ.count ?? 0) > 0 ? [{ kind: "ticket" as const, id: "tickets", title: `${openQ.count} ticket(s) de suporte em aberto`, hint: "Suporte" }] : []),
+    ];
+    return {
+      avgScore: sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null,
+      fitCount: fit.count ?? 0,
+      waitingCount: waiting.data?.length ?? 0,
+      series,
+      attention,
+      upcoming: upcoming.data ?? [],
+      funnel: contactFunnel({ base: base.count ?? 0, fit: fit.count ?? 0, meeting: new Set((appts.data ?? []).map((a) => a.contact_id)).size, client: new Set((won.data ?? []).map((d) => d.primary_contact_id)).size }),
+    };
+  });
+
+/** SDR: escolhe um lead existente (por id) ou cadastra um número novo com autorização registrada. Nunca envia mensagem. */
+export const sdrQuickLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64), phone: str(i.phone, 40), name: str(i.name, 200), company: str(i.company, 200), consent: i.consent === true }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertMember(sb, data.tenantId);
+    if (data.contactId) {
+      const { data: c } = await sb.from("contacts").select("id,name").eq("tenant_id", data.tenantId).eq("id", data.contactId).maybeSingle();
+      if (!c) throw new Error("Lead não encontrado");
+      return { id: c.id, existing: true };
+    }
+    const phone = normalizePhone(data.phone);
+    if (phone) {
+      const { data: hit } = await sb.from("contact_identities").select("contact_id").eq("tenant_id", data.tenantId).eq("channel", "phone").eq("normalized_value", phone).maybeSingle();
+      if (hit) return { id: hit.contact_id, existing: true };
+    }
+    const err = sdrQuickAddError({ existing: false, consent: data.consent, hasPhone: !!phone });
+    if (err) throw new Error(err);
+    const companyId = await findOrCreateCompany(sb, data.tenantId, data.company);
+    const { data: c, error } = await sb.from("contacts").insert({ tenant_id: data.tenantId, name: data.name || `+${phone}`, company_id: companyId, source_first: "SDR", source_last: "SDR", owner_id: context.userId }).select("id").single();
+    if (error) throw new Error(error.message);
+    await sb.from("contact_identities").insert({ tenant_id: data.tenantId, contact_id: c.id, channel: "phone", normalized_value: phone! });
+    const now = new Date().toISOString();
+    await sb.from("contact_preferences").upsert({ tenant_id: data.tenantId, contact_id: c.id, channel: "whatsapp", purpose: "marketing", status: "opt_in", source: "sdr:autorizacao_registrada", evidence_at: now, updated_at: now }, { onConflict: "tenant_id,contact_id,channel,purpose" });
+    await sb.from("activities").insert({ tenant_id: data.tenantId, contact_id: c.id, kind: "lead_created", description: "Lead cadastrado no SDR (autorização de contato registrada)", actor_id: context.userId });
+    return { id: c.id, existing: false };
   });

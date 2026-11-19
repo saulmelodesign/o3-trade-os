@@ -1,8 +1,8 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
-  LayoutDashboard, BarChart3, Mail, MessagesSquare, Briefcase, CalendarDays, Repeat, Send, MessageSquareText, Bot,
+  LayoutDashboard, BarChart3, Mail, MessagesSquare, Briefcase, CalendarDays, Repeat, Send, Bot,
   UsersRound, Target, HeartHandshake, LifeBuoy, Globe, Settings, Bell, Search, LogOut, User,
 } from "lucide-react";
 import { AzifyMark } from "@/components/azify-mark";
@@ -21,19 +21,17 @@ const NAV = [
   { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
   { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/crm", label: "CRM e oportunidades", icon: Briefcase },
-  { to: "/relatorios", label: "Relatórios e forecast", icon: BarChart3 },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/cadencias", label: "Cadências", icon: Repeat },
   { to: "/sdr", label: "SDR / disparos", icon: Send },
-  { to: "/mensagens", label: "Mensagens", icon: MessageSquareText },
-  { to: "/email", label: "E-mail", icon: Mail },
   { to: "/assistente", label: "Assistente inteligente", icon: Bot },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/abm", label: "ABM", icon: Target },
   { to: "/relacionamento", label: "Relacionamento", icon: HeartHandshake },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
   { to: "/paginas", label: "Landing pages", icon: Globe },
-  { to: "/configuracoes", label: "Configurações", icon: Settings },
+  { to: "/email", label: "E-mail", icon: Mail },
+  { to: "/relatorios", label: "Relatórios e forecast", icon: BarChart3 },
 ] as const;
 
 export function RevenueShell({ children, email }: { children: ReactNode; email: string | null }) {
@@ -41,6 +39,12 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { tenant, tenants, setTenantId } = useTenant();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); (document.getElementById("global-search") as HTMLInputElement | null)?.focus(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function signOut() {
     await qc.cancelQueries();
@@ -80,6 +84,11 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
               );
             })}
           </nav>
+          {!isSellerRole(tenant?.role) && (
+            <Tooltip><TooltipTrigger asChild>
+              <Link to="/configuracoes" aria-label="Configurações" className={cn("mt-2 flex h-10 w-10 items-center justify-center rounded-xl border-t border-sidebar-border transition-colors", pathname.startsWith("/configuracoes") ? "bg-sidebar-primary text-sidebar-primary-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-border")}><Settings className="h-[18px] w-[18px]" /></Link>
+            </TooltipTrigger><TooltipContent side="right">Configurações</TooltipContent></Tooltip>
+          )}
           <span aria-hidden className="mt-2 flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-border text-xs font-semibold uppercase text-sidebar-foreground">{(email ?? tenant?.name ?? "A").slice(0, 1)}</span>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -93,8 +102,9 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                   navigate({ to: "/crm/leads", search: { q, period: "all", page: 0 } });
                 }}
               >
-                <input name="q" aria-label="Pesquisar leads" placeholder="Pesquisar leads" className="h-9 w-full rounded-lg border border-sidebar-border bg-sidebar-border/40 pl-9 pr-3 text-sm placeholder:text-sidebar-foreground/50 focus:outline-none focus:ring-2 focus:ring-sidebar-ring" />
+                <input id="global-search" name="q" aria-label="Buscar leads (Ctrl+K)" placeholder="Buscar" className="h-9 w-full rounded-lg border border-sidebar-border bg-sidebar-border/40 pl-9 pr-14 text-sm placeholder:text-sidebar-foreground/50 focus:outline-none focus:ring-2 focus:ring-sidebar-ring" />
               </form>
+              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-sidebar-border px-1.5 text-[9px] opacity-70">⌘ K</kbd>
             </div>
             {tenant && <WhatsAppPill tenantId={tenant.id} />}
             {tenant?.is_demo && (

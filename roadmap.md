@@ -13,3 +13,10 @@
 - [x] Landing pages: material, evento, webinar e link na bio; consentimento, UTMs e sucesso fiel (domínio próprio pendente)
 - [x] Relatórios e forecast (Setup/MRR, metas, histórico de etapas)
 - [ ] Modelo de dados: contact_preferences, company_contacts (deal_stage_history feito)
+
+## Fidelidade ao MVP-Azify-2 (19/11)
+- [x] Base comum: menu na ordem do MVP (sem "Mensagens"), busca ⌘K, topo/cartões/rodapé padrão
+- [x] Visão geral: Conversas que avançam, Precisa da sua atenção, Próximas conversas, Do contato ao próximo passo
+- [x] CRM: título, abas, Exportar, Nova oportunidade, cartões do quadro
+- [x] Agenda: insights + semana; SDR: insights, adicionar número/lead, histórico; Comunidade 3 colunas; ABM cartões por conta
+- [ ] Demais telas (Cadências, Assistente, Relacionamento, Suporte, Landing pages, E-mail, Relatórios, Configurações): só títulos e cartões padronizados; layout detalhado do MVP pendente

@@ -5,7 +5,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows } from "@/hooks/use-rows";
 import { bookAppointment, cancelAppointment, getBooking, saveBookingRules } from "@/lib/revenue.functions";
-import { EmptyState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { EmptyState, LoadingState } from "@/components/revenue/states";
+import { Page, PageHeading, StatGrid } from "@/components/revenue/page";
+import { localDay, workWeek } from "@/lib/mvp-insights";
+import { ArrowLeft, CalendarDays, Check, ChevronRight, Clock, ExternalLink, Plus, Users } from "lucide-react";
 import { Card, NativeSelect, Pill } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,9 +38,25 @@ function Agenda() {
   const tz = slots.data?.rules.timezone ?? "America/Sao_Paulo";
   const fmt = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: tz, dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
   const target = reschedule?.contact_id ?? contactId;
+  const all = appts.data?.rows ?? [];
+  const future = all.filter((a) => ["reserva", "confirmado"].includes(a.status) && a.starts_at >= new Date().toISOString());
   return (
-    <div className="space-y-4 p-6 lg:px-8">
-      <PageTitle title="Agenda" subtitle={`Agenda interna (fuso ${tz}). Google Calendar entra como adaptador opcional quando conectado.`} />
+    <Page className="space-y-0">
+      <PageHeading title="Espaço para boas conversas." subtitle="Agendamentos e presença em um só lugar · Horário de Brasília."
+        actions={<><Button variant="outline" asChild><a href="#agendar"><ExternalLink className="h-4 w-4" />Página de agendamento</a></Button><Button asChild><a href="#agendar"><Plus className="h-4 w-4" />Nova reunião</a></Button></>} />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[14px] border bg-card p-5">
+        <div className="flex items-center gap-4"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-primary"><CalendarDays className="h-5 w-5" /></span>
+          <div><p className="text-[14px] font-bold">Agenda externa</p><p className="text-[11px] text-muted-foreground">Não conectada · a agenda interna e os convites .ics funcionam sem ela.</p></div></div>
+        <Button variant="secondary" size="sm" asChild><a href="#agendar"><Clock className="h-4 w-4" />Sugerir horários</a></Button>
+      </div>
+      <StatGrid items={[
+        { label: "Agendadas", value: future.length, hint: "próximas reuniões", icon: CalendarDays },
+        { label: "Presenças confirmadas", value: future.filter((a) => a.status === "confirmado").length, hint: "confirmação do participante", icon: Check },
+        { label: "Realizadas", value: all.filter((a) => a.status === "realizado").length, hint: "registro da equipe", icon: Users },
+        { label: "A confirmar", value: future.filter((a) => a.status === "reserva").length, hint: "aguardando resposta", icon: Clock },
+      ]} />
+      <WeekGrid appts={all} tz={tz} />
+      <h2 id="agendar" className="mb-3 mt-8 font-display text-[15px] font-extrabold">Agendar e regras</h2>
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <Card title={reschedule ? `Remarcar: ${reschedule.contact?.name}` : "Agendar reunião"} actions={reschedule && <Button size="sm" variant="ghost" onClick={() => setReschedule(null)}>Cancelar remarcação</Button>}>
           <div className="mb-3 flex flex-wrap gap-2">
@@ -69,7 +88,60 @@ function Agenda() {
         )}
         <p className="mt-2 text-xs text-muted-foreground">Comparecimento é marcado pela equipe — nunca inferido só porque o horário passou.</p>
       </Card>
-    </div>
+    </Page>
+  );
+}
+
+function WeekGrid({ appts, tz }: { appts: Record<string, any>[]; tz: string }) {
+  const [anchor, setAnchor] = useState(() => localDay(new Date(), tz));
+  const [mode, setMode] = useState<"semana" | "lista">("semana");
+  const days = workWeek(anchor);
+  const today = localDay(new Date(), tz);
+  const hours = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+  const hourOf = (iso: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(iso)));
+  const time = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: tz, timeStyle: "short" }).format(new Date(iso));
+  const shift = (n: number) => { const d = new Date(`${anchor}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); setAnchor(d.toISOString().slice(0, 10)); };
+  const weekAppts = appts.filter((a) => days.includes(localDay(new Date(a.starts_at), tz)) && a.status !== "cancelado");
+  const label = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { ...o, timeZone: "UTC" });
+  const tone = (st: string) => st === "confirmado" ? "border-success bg-success/10 text-success" : st === "realizado" ? "border-secondary-foreground bg-secondary text-secondary-foreground" : "border-primary bg-accent text-primary";
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="icon" aria-label="Semana anterior" onClick={() => shift(-7)}><ArrowLeft className="h-4 w-4" /></Button>
+          <span className="text-[13px] font-bold">{label(days[0], { day: "numeric", month: "short" })} — {label(days[4], { day: "numeric", month: "short", year: "numeric" })}</span>
+          <Button variant="outline" size="icon" aria-label="Próxima semana" onClick={() => shift(7)}><ChevronRight className="h-4 w-4" /></Button>
+        </div>
+        <div className="inline-flex rounded-lg border bg-muted/50 p-0.5 text-[11px]">
+          {(["semana", "lista"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`rounded-md px-3 py-1.5 capitalize ${mode === m ? "bg-card font-semibold shadow-sm" : "text-muted-foreground"}`}>{m === "semana" ? "Semana" : "Lista"}</button>)}
+        </div>
+      </div>
+      {mode === "lista" ? (
+        <Card>{!weekAppts.length ? <EmptyState title="Nenhuma reunião nesta semana" /> : <ul className="divide-y text-sm">{weekAppts.map((a) => <li key={a.id} className="flex justify-between py-2"><span>{a.title ?? "Reunião"} · {a.contact?.name ?? "—"}</span><span className="text-muted-foreground">{label(localDay(new Date(a.starts_at), tz), { weekday: "short", day: "numeric" })} {time(a.starts_at)}</span></li>)}</ul>}</Card>
+      ) : (
+        <div className="overflow-x-auto rounded-[14px] border bg-card">
+          <div className="min-w-[720px]">
+            <div className="grid grid-cols-[64px_repeat(5,1fr)] border-b">
+              <div className="p-4 text-[10px] text-muted-foreground">GMT-3</div>
+              {days.map((d) => <div key={d} className="p-3 text-center"><p className="text-[10px] uppercase text-muted-foreground">{label(d, { weekday: "short" }).replace(".", "")}</p><p className={`mx-auto mt-1 flex h-8 w-8 items-center justify-center rounded-full font-display text-[18px] font-bold ${d === today ? "bg-primary text-primary-foreground" : ""}`}>{Number(d.slice(8))}</p></div>)}
+            </div>
+            {hours.map((h) => (
+              <div key={h} className="grid min-h-[78px] grid-cols-[64px_repeat(5,1fr)] border-b last:border-0">
+                <div className="p-3 text-[10px] text-muted-foreground">{h}:00</div>
+                {days.map((d) => (
+                  <div key={d} className="space-y-1 border-l p-1.5">
+                    {weekAppts.filter((a) => localDay(new Date(a.starts_at), tz) === d && hourOf(a.starts_at) === h).map((a) => (
+                      <div key={a.id} className={`rounded-md border-l-2 px-2.5 py-2 text-[10px] ${tone(a.status)}`}><p className="font-semibold">{a.title ?? "Reunião"} · {a.contact?.name ?? "—"}</p><p className="mt-1 opacity-80">{time(a.starts_at)} · {a.status === "confirmado" ? "Confirmada" : a.status === "realizado" ? "Realizada" : "A confirmar"}</p></div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="mt-4 flex items-center gap-2 rounded-[12px] border bg-accent/40 px-4 py-3 text-[11px] text-muted-foreground"><CalendarDays className="h-4 w-4" />Escolher horário → preencher dados → reunião agendada → confirmar presença. O convite .ics vai pelo WhatsApp; nenhuma agenda externa é alterada.</p>
+    </>
   );
 }
 

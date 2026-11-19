@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { BarChart3, CalendarDays, Plus, RefreshCw, Search, Settings2, Ticket, UsersRound } from "lucide-react";
+import { Page, PageHeading, Badge, Initials } from "@/components/revenue/page";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,7 +10,7 @@ import { useAction, useRows, useSave } from "@/hooks/use-rows";
 import { groupInsights, importGroups, scheduleGroupPost, summarizeGroup } from "@/lib/revenue.functions";
 import { listHubMembers, sendHubRich, setHubMemberProfile, type HubMember } from "@/lib/community-hub.functions";
 import { getGroupCategory, setGroupCategory, GROUP_CATEGORIES } from "@/lib/group-playbook.functions";
-import { EmptyState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { EmptyState, LoadingState } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { MessageComposer, type ComposerPayload } from "@/components/message-composer";
 import { GroupMoodStrip } from "@/components/group-mood-strip";
@@ -31,38 +33,50 @@ function Community() {
   const tenant = useActiveTenant();
   const imp = useServerFn(importGroups);
   const act = useAction();
+  const [view, setView] = useState<"grupos" | "membros">("grupos");
+  const [tab, setTab] = useState("conversa");
   return (
-    <div className="flex h-screen flex-col p-4">
-      <PageTitle title="Comunidade" subtitle="Grupos monitorados, humor, insights, playbook de suporte e membros." actions={<Button size="sm" variant="outline" onClick={() => act(imp({ data: { tenantId: tenant.id } }), (r) => `${r.found} grupos encontrados (ative o monitoramento dos que quiser)`)}>Buscar grupos</Button>} />
-      <Tabs defaultValue="grupos" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="w-fit"><TabsTrigger value="grupos">Grupos</TabsTrigger><TabsTrigger value="membros">Membros</TabsTrigger></TabsList>
-        <TabsContent value="grupos" className="min-h-0 flex-1"><Groups /></TabsContent>
-        <TabsContent value="membros" className="min-h-0 flex-1 overflow-y-auto"><Members /></TabsContent>
-      </Tabs>
-    </div>
+    <Page>
+      <PageHeading title="Comunidade" subtitle="Conversas e contexto no mesmo lugar. Acompanhe o que merece atenção."
+        actions={<><Button variant="outline" onClick={() => act(imp({ data: { tenantId: tenant.id } }), (r) => `${r.found} grupos encontrados (ative o monitoramento dos que quiser)`)}><RefreshCw className="h-4 w-4" />Sincronizar grupos</Button>
+          <Button onClick={() => { setView("grupos"); setTab("posts"); }}><CalendarDays className="h-4 w-4" />Agendar post</Button></>} />
+      <div className="mb-4 flex gap-6 border-b">
+        {(["grupos", "membros"] as const).map((t) => <button key={t} onClick={() => setView(t)} className={`-mb-px border-b-2 pb-3 text-[13px] ${view === t ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}>{t === "grupos" ? "Grupos" : "Membros"}</button>)}
+      </div>
+      {view === "grupos" ? <Groups tab={tab} setTab={setTab} /> : <Members />}
+    </Page>
   );
 }
 
-function Groups() {
+function Groups({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
   const groups = useRows({ table: "community_groups", order: "name", asc: true });
-  const { save } = useSave();
   const [sel, setSel] = useState<string | null>(null);
-  const g = groups.data?.rows.find((x) => x.id === sel);
+  const [term, setTerm] = useState("");
+  const rows = (groups.data?.rows ?? []).filter((x) => !term || x.name.toLowerCase().includes(term.toLowerCase()));
+  const g = (groups.data?.rows ?? []).find((x) => x.id === sel) ?? (groups.data?.rows ?? []).find((x) => x.monitored);
+  const monitored = (groups.data?.rows ?? []).filter((x) => x.monitored).length;
   return (
-    <div className="grid h-full min-h-0 gap-3 lg:grid-cols-[240px_1fr]">
-      <Card className="min-h-0 overflow-y-auto p-2">
-        {!groups.data?.rows.length ? <EmptyState title="Nenhum grupo">Use “Buscar grupos”.</EmptyState> : groups.data.rows.map((x) => (
-          <div key={x.id} className={`mb-1 flex items-center justify-between gap-2 rounded-lg p-2 text-sm hover:bg-muted ${sel === x.id ? "bg-muted" : ""}`}>
-            <button className="flex-1 truncate text-left" onClick={() => setSel(x.id)}>{x.name}{x.tags?.length ? <span className="block text-xs text-muted-foreground">{x.tags.join(", ")}</span> : null}</button>
-            <Switch checked={x.monitored} onCheckedChange={(v) => save("community_groups", { id: x.id, monitored: v }, v ? "Monitorando" : "Pausado (dados preservados)")} aria-label="Monitorar" />
-          </div>))}
-      </Card>
-      {g ? <GroupView key={g.id} g={g} /> : <Card className="flex items-center justify-center text-sm text-muted-foreground">Selecione um grupo</Card>}
+    <div className="grid min-h-[640px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(100vh-230px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+      <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
+        <div className="p-4">
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-[14px] font-extrabold">Seus grupos</h2><Badge tone="blue">{groups.data?.rows.length ?? 0}</Badge></div>
+          <label className="flex h-9 items-center gap-2 rounded-lg border bg-muted/40 px-3"><Search className="h-4 w-4 text-muted-foreground" /><input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar grupo..." aria-label="Buscar grupo" className="min-w-0 flex-1 bg-transparent text-[11px] outline-none" /></label>
+        </div>
+        <div className="max-h-72 min-h-0 flex-1 overflow-y-auto lg:max-h-none">
+          {!rows.length ? <p className="p-4 text-sm text-muted-foreground">Nenhum grupo. Use “Sincronizar grupos”.</p> : rows.map((x) => (
+            <button key={x.id} onClick={() => setSel(x.id)} className={`flex w-full items-center gap-3 border-t px-4 py-3.5 text-left hover:bg-muted/40 ${g?.id === x.id ? "border-l-[3px] border-l-primary bg-accent/50" : ""}`}>
+              <Initials name={x.name} className="h-9 w-9" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold">{x.name}</span><span className="block truncate text-[10px] text-muted-foreground">{x.monitored ? (x.tags?.length ? x.tags.join(", ") : "Monitorado") : "Monitoramento pausado"}</span></span>
+            </button>))}
+        </div>
+        <p className="flex items-center gap-2 border-t px-4 py-3 text-[10px] text-muted-foreground"><i className="h-1.5 w-1.5 rounded-full bg-success" />{monitored} grupos monitorados</p>
+      </aside>
+      {g ? <GroupView key={g.id} g={g} tab={tab} setTab={setTab} /> : <div className="col-span-2 flex items-center justify-center p-10 text-sm text-muted-foreground">Selecione um grupo</div>}
     </div>
   );
 }
 
-function GroupView({ g }: { g: Record<string, any> }) {
+function GroupView({ g, tab, setTab }: { g: Record<string, any>; tab: string; setTab: (t: string) => void }) {
   const tenant = useActiveTenant();
   const { save } = useSave();
   const qc = useQueryClient();
@@ -70,28 +84,42 @@ function GroupView({ g }: { g: Record<string, any> }) {
   const setCat = useServerFn(setGroupCategory);
   const cat = useQuery({ queryKey: ["gcat", g.chat_key], queryFn: () => getCat({ data: { groupId: g.chat_key } }) });
   const category = cat.data?.category ?? null;
+  const [cfg, setCfg] = useState(false);
   return (
-    <Card className="flex min-h-0 flex-col p-0">
-      <div className="flex flex-wrap items-center gap-2 border-b p-3">
-        <div className="mr-auto"><p className="font-semibold">{g.name}</p><p className="font-mono text-[11px] text-muted-foreground">{g.chat_key}</p></div>
-        <NativeSelect value={category ?? ""} onChange={async (e) => { await setCat({ data: { groupId: g.chat_key, category: (e.target.value || null) as never } }); qc.invalidateQueries({ queryKey: ["gcat", g.chat_key] }); toast.success("Categoria salva"); }}>
-          <option value="">Sem categoria</option>{GROUP_CATEGORIES.map((c) => <option key={c} value={c}>{CAT_LABEL[c]}</option>)}
-        </NativeSelect>
-        <Input className="h-8 w-40" defaultValue={(g.tags ?? []).join(", ")} placeholder="tags" onBlur={(e) => save("community_groups", { id: g.id, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
-        <Input className="h-8 w-36" defaultValue={g.owner_name ?? ""} placeholder="responsável" onBlur={(e) => save("community_groups", { id: g.id, owner_name: e.target.value })} />
-      </div>
-      <Tabs defaultValue="conversa" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-3 mt-2 w-fit">
-          <TabsTrigger value="conversa">Conversa</TabsTrigger><TabsTrigger value="humor">Humor</TabsTrigger><TabsTrigger value="insights">Insights</TabsTrigger>
-          {category === "suporte" && <TabsTrigger value="playbook">Playbook IA</TabsTrigger>}<TabsTrigger value="posts">Posts</TabsTrigger>
-        </TabsList>
-        <TabsContent value="conversa" className="flex min-h-0 flex-1 flex-col"><Conversation g={g} tenantId={tenant.id} /></TabsContent>
-        <TabsContent value="humor" className="min-h-0 flex-1 overflow-y-auto p-3"><SupportMoodPanel groupId={g.chat_key} /></TabsContent>
-        <TabsContent value="insights" className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3"><RevenueInsights g={g} /><GroupInsightsPanel groupId={g.chat_key} /></TabsContent>
-        {category === "suporte" && <TabsContent value="playbook" className="min-h-0 flex-1 overflow-y-auto p-3"><GroupPlaybookPanel groupId={g.chat_key} /></TabsContent>}
-        <TabsContent value="posts" className="min-h-0 flex-1 overflow-y-auto p-3"><Posts g={g} /></TabsContent>
-      </Tabs>
-    </Card>
+    <>
+      <section className="flex min-h-[560px] min-w-0 flex-col border-b lg:min-h-0 lg:border-b-0 lg:border-r">
+        <div className="flex items-center gap-3 border-b px-5 py-4">
+          <Initials name={g.name} className="h-9 w-9" />
+          <div className="min-w-0 flex-1"><p className="truncate font-display text-[14px] font-extrabold">{g.name}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{g.chat_key}{category ? ` · ${CAT_LABEL[category]}` : ""}</p></div>
+          <Button variant="outline" size="icon" aria-label="Configurar grupo" aria-expanded={cfg} onClick={() => setCfg(!cfg)}><Settings2 className="h-4 w-4" /></Button>
+        </div>
+        {cfg && (
+          <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-5 py-3">
+            <label className="flex items-center gap-2 text-[11px]"><Switch checked={g.monitored} onCheckedChange={(v) => save("community_groups", { id: g.id, monitored: v }, v ? "Monitorando" : "Pausado (dados preservados)")} aria-label="Monitorar" />Monitorar</label>
+            <NativeSelect value={category ?? ""} onChange={async (e) => { await setCat({ data: { groupId: g.chat_key, category: (e.target.value || null) as never } }); qc.invalidateQueries({ queryKey: ["gcat", g.chat_key] }); toast.success("Categoria salva"); }}>
+              <option value="">Sem categoria</option>{GROUP_CATEGORIES.map((c) => <option key={c} value={c}>{CAT_LABEL[c]}</option>)}
+            </NativeSelect>
+            <Input className="h-8 w-40" defaultValue={(g.tags ?? []).join(", ")} placeholder="tags" onBlur={(e) => save("community_groups", { id: g.id, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
+            <Input className="h-8 w-36" defaultValue={g.owner_name ?? ""} placeholder="responsável" onBlur={(e) => save("community_groups", { id: g.id, owner_name: e.target.value })} />
+          </div>
+        )}
+        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex items-center justify-between gap-2 border-b px-5">
+            <TabsList className="h-auto gap-4 bg-transparent p-0">
+              {[["conversa", "Conversa"], ["posts", "Posts agendados"], ["humor", "Humor"], ...(category === "suporte" ? [["playbook", "Playbook IA"]] : [])].map(([v, l]) => (
+                <TabsTrigger key={v} value={v} className="rounded-none border-b-2 border-transparent px-0 pb-3 pt-3 text-[11px] shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{l}</TabsTrigger>
+              ))}
+            </TabsList>
+            <Badge tone={g.monitored ? "green" : "muted"}>{g.monitored ? "Monitoramento ativo" : "Monitoramento pausado"}</Badge>
+          </div>
+          <TabsContent value="conversa" className="mt-0 flex min-h-0 flex-1 flex-col"><Conversation g={g} tenantId={tenant.id} /></TabsContent>
+          <TabsContent value="posts" className="mt-0 min-h-0 flex-1 overflow-y-auto p-5"><Posts g={g} /></TabsContent>
+          <TabsContent value="humor" className="mt-0 min-h-0 flex-1 space-y-3 overflow-y-auto p-5"><SupportMoodPanel groupId={g.chat_key} /><GroupInsightsPanel groupId={g.chat_key} /></TabsContent>
+          {category === "suporte" && <TabsContent value="playbook" className="mt-0 min-h-0 flex-1 overflow-y-auto p-5"><GroupPlaybookPanel groupId={g.chat_key} /></TabsContent>}
+        </Tabs>
+      </section>
+      <InsightsRail g={g} onSchedule={() => setTab("posts")} />
+    </>
   );
 }
 
@@ -148,27 +176,56 @@ function Conversation({ g, tenantId }: { g: Record<string, any>; tenantId: strin
   );
 }
 
-function RevenueInsights({ g }: { g: Record<string, any> }) {
+function InsightsRail({ g, onSchedule }: { g: Record<string, any>; onSchedule: () => void }) {
   const tenant = useActiveTenant();
-  const [days, setDays] = useState(7);
   const fn = useServerFn(groupInsights);
   const sum = useServerFn(summarizeGroup);
   const act = useAction();
-  const q = useQuery({ queryKey: ["ginsights", g.id, days], queryFn: () => fn({ data: { tenantId: tenant.id, groupId: g.id, days } }) });
+  const q = useQuery({ queryKey: ["ginsights", g.id, 30], queryFn: () => fn({ data: { tenantId: tenant.id, groupId: g.id, days: 30 } }) });
   const d = q.data;
+  const themes = ((d?.insights as { themes?: { theme: string; sentiment: string }[] })?.themes ?? []);
+  const neg = themes.filter((t) => t.sentiment === "negativo").length, pos = themes.filter((t) => t.sentiment === "positivo").length;
+  const mood = !themes.length ? "Sem leitura" : neg > pos ? "Atenção" : pos > neg ? "Positivo" : "Neutro";
+  const open = d?.openQuestions ?? [];
   return (
-    <div className="grid gap-3 md:grid-cols-2">
-      <Card title="Resumo do período" actions={<NativeSelect value={days} onChange={(e) => setDays(+e.target.value)}><option value={1}>24h</option><option value={7}>7 dias</option><option value={30}>30 dias</option></NativeSelect>}>
-        <div className="grid grid-cols-2 gap-2"><Stat label="Mensagens" value={d?.total ?? "—"} /><Stat label="Participantes ativos" value={d?.participants ?? "—"} /></div>
-        <p className="mt-3 text-xs font-semibold">Mais ativos</p><ul className="text-sm">{(d?.top ?? []).map((t) => <li key={t.name} className="flex justify-between"><span>{t.name}</span><span>{t.count}</span></li>)}</ul>
-        <p className="mt-3 text-xs font-semibold">Perguntas em aberto</p><ul className="space-y-1 text-sm">{(d?.openQuestions ?? []).map((o) => <li key={o.id}>{o.who}: {o.body}</li>)}</ul>
-      </Card>
-      <Card title="Resumo e temas (IA)" actions={<Button size="sm" variant="outline" onClick={() => act(sum({ data: { tenantId: tenant.id, groupId: g.id } }), (r) => (r.unchanged ? "Sem mensagens novas" : "Resumo atualizado"))}>Atualizar</Button>}>
-        <p className="text-sm">{d?.summary ?? "Ainda sem resumo."}</p>
-        <ul className="mt-2 space-y-1 text-sm">{((d?.insights as { themes?: { theme: string; sentiment: string }[] })?.themes ?? []).map((t) => <li key={t.theme}><Pill tone={t.sentiment === "negativo" ? "danger" : t.sentiment === "positivo" ? "ok" : "muted"}>{t.sentiment}</Pill> {t.theme}</li>)}</ul>
-        <p className="mt-2 text-xs text-muted-foreground">Atualizado: {fmtDT(d?.summaryAt)} · sentimento é sinal incerto.</p>
-      </Card>
-    </div>
+    <aside className="min-h-0 overflow-y-auto">
+      <div className="flex items-start gap-3 border-b p-5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary"><BarChart3 className="h-4 w-4" /></span>
+        <div><h2 className="font-display text-[14px] font-extrabold">Insights do grupo</h2>
+          <Button variant="outline" size="sm" className="mt-2" asChild><Link to="/suporte"><Ticket className="h-4 w-4" />Criar ticket</Link></Button>
+          <p className="mt-2 text-[10px] text-muted-foreground">Contexto para agir melhor</p></div>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5 border-b p-5">
+        <div className="rounded-[10px] border bg-muted/30 p-3"><p className="font-display text-[22px] font-extrabold">{d?.total ?? "—"}</p><p className="text-[9px] text-muted-foreground">Mensagens · 30d</p></div>
+        <div className="rounded-[10px] border bg-muted/30 p-3"><p className="font-display text-[22px] font-extrabold text-warning">{open.length}</p><p className="text-[9px] text-muted-foreground">Para revisar</p></div>
+      </div>
+      <div className="border-b p-5">
+        <div className="mb-2 flex items-center justify-between"><p className="text-[12px] font-semibold">Resumo</p><Badge tone={mood === "Atenção" ? "red" : mood === "Positivo" ? "green" : "muted"}>{mood}</Badge></div>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{d?.summary ?? "Ainda sem resumo. Atualize para a IA ler as mensagens recentes."}</p>
+        <div className="mt-2 flex items-center justify-between text-[9px] text-muted-foreground"><span>Atualizado: {fmtDT(d?.summaryAt)}</span>
+          <button className="font-semibold text-primary" onClick={() => act(sum({ data: { tenantId: tenant.id, groupId: g.id } }), (r) => (r.unchanged ? "Sem mensagens novas" : "Resumo atualizado"))}>Atualizar</button></div>
+      </div>
+      <div className="border-b p-5">
+        <p className="mb-2 text-[12px] font-semibold">Tópicos em destaque</p>
+        {!themes.length ? <p className="text-[11px] text-muted-foreground">Sem tópicos ainda.</p> : <ul className="divide-y">{themes.slice(0, 5).map((t) => <li key={t.theme} className="flex items-center gap-2 py-2.5 text-[11px] text-muted-foreground"><i className={`h-1.5 w-1.5 rounded-full ${t.sentiment === "negativo" ? "bg-destructive" : t.sentiment === "positivo" ? "bg-success" : "bg-primary"}`} />{t.theme}</li>)}</ul>}
+      </div>
+      <div className="border-b p-5">
+        <div className="mb-2 flex items-center justify-between"><p className="text-[12px] font-semibold">Pendências</p><Badge tone="orange">{open.length}</Badge></div>
+        {!open.length ? <p className="text-[11px] text-muted-foreground">Nenhuma pergunta sem resposta.</p> : (
+          <ul className="space-y-2">{open.slice(0, 5).map((o) => <li key={o.id}><button className="text-left text-[11px] text-muted-foreground hover:text-foreground" onClick={() => document.getElementById(`m-${o.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })}><span className="font-semibold text-foreground">{o.who}:</span> {o.body}</button></li>)}</ul>
+        )}
+        <p className="mt-3 text-[10px] text-muted-foreground">Revise os relatos, atribua uma resposta e confirme a resolução.</p>
+      </div>
+      <div className="p-5">
+        <p className="mb-3 text-[12px] font-semibold">Próximos passos</p>
+        <ul className="space-y-2.5 text-[11px] text-muted-foreground">
+          <li className="flex gap-2"><UsersRound className="h-4 w-4 shrink-0" />{g.owner_name ? `Responsável: ${g.owner_name}.` : "Defina um responsável pelo acompanhamento."}</li>
+          <li className="flex gap-2"><CalendarDays className="h-4 w-4 shrink-0" />Preparar conteúdo relevante para a próxima conversa.</li>
+        </ul>
+        <Button variant="outline" className="mt-4 w-full" onClick={onSchedule}><Plus className="h-4 w-4" />Agendar um post</Button>
+        <p className="mt-4 text-[9px] text-muted-foreground">Sentimento é um sinal incerto. Insights não substituem a revisão da equipe.</p>
+      </div>
+    </aside>
   );
 }
 

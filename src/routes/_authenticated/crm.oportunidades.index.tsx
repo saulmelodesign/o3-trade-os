@@ -1,13 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { LayoutGrid, Table2 } from "lucide-react";
-import { listDeals, updateDeal } from "@/lib/crm.functions";
+import { LayoutGrid, List, Search as SearchIcon, Download, Plus, Clock, MoreHorizontal } from "lucide-react";
+import { createDeal, listDeals, updateDeal } from "@/lib/crm.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
+import { useRows } from "@/hooks/use-rows";
 import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
-import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
-import { FilterChip } from "@/components/revenue/filter-chip";
+import { csvSafe } from "@/lib/revenue-core";
+import { EmptyState, ErrorState, LoadingState } from "@/components/revenue/states";
+import { Page, PageHeading, Badge, Initials, relDays } from "@/components/revenue/page";
+import { CrmTabs } from "@/components/revenue/crm-tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 type Search = { period: Period; status: "open" | "all"; view: "kanban" | "table" };
@@ -17,9 +25,15 @@ export const Route = createFileRoute("/_authenticated/crm/oportunidades/")({
     status: s.status === "open" ? "open" : "all",
     view: s.view === "table" ? "table" : "kanban",
   }),
-  head: () => ({ meta: [{ title: "Oportunidades — Azify Revenue" }, { name: "description", content: "Pipeline de oportunidades em Kanban ou tabela." }] }),
+  head: () => ({ meta: [{ title: "CRM e oportunidades — Azify Revenue" }, { name: "description", content: "Pipeline de oportunidades em quadro ou lista." }, { property: "og:title", content: "CRM e oportunidades — Azify Revenue" }, { property: "og:description", content: "Pipeline de oportunidades." }] }),
   component: Deals,
 });
+
+const DOT = ["bg-primary", "bg-secondary-foreground", "bg-warning", "bg-destructive", "bg-success", "bg-muted-foreground"];
+function sourceTone(s?: string | null): "blue" | "purple" | "green" | "orange" {
+  const v = (s ?? "").toLowerCase();
+  return v.includes("abm") ? "purple" : v.includes("indica") ? "orange" : v.includes("evento") || v.includes("webinar") ? "green" : "blue";
+}
 
 function Deals() {
   const tenant = useActiveTenant();
@@ -28,80 +42,142 @@ function Deals() {
   const fn = useServerFn(listDeals);
   const move = useServerFn(updateDeal);
   const qc = useQueryClient();
+  const [term, setTerm] = useState("");
+  const [stage, setStage] = useState("all");
+  const [newOpen, setNewOpen] = useState(false);
   const q = useQuery({ queryKey: ["deals", tenant.id, search.period, search.status], queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status } }) });
 
   async function onDrop(dealId: string, stageId: string) {
     try { await move({ data: { tenantId: tenant.id, id: dealId, stageId } }); qc.invalidateQueries(); }
     catch (e) { toast.error((e as Error).message); }
   }
+  const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const rows = (q.data?.rows ?? []).filter((d) => (stage === "all" || d.stage_id === stage) && (!term || norm(`${d.title} ${(d.company as { name?: string } | null)?.name ?? ""} ${(d.contact as { name?: string } | null)?.name ?? ""}`).includes(norm(term))));
+  const stages = (q.data?.stages ?? []).filter((s) => (search.status === "all" || !s.is_closed) && (stage === "all" || s.id === stage));
+  function exportCsv() {
+    const csv = ["oportunidade,empresa,contato,etapa,responsavel,valor", ...rows.map((d) => [d.title, (d.company as { name?: string } | null)?.name ?? "", (d.contact as { name?: string } | null)?.name ?? "", (d.stage as { name?: string } | null)?.name ?? "", d.owner_name ?? "", String(d.amount)].map(csvSafe).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "oportunidades.csv"; a.click();
+  }
 
-  const stages = (q.data?.stages ?? []).filter((s) => search.status === "all" || !s.is_closed);
   return (
-    <div className="p-6">
-      <PageTitle
-        title="Oportunidades"
-        subtitle={q.data ? `${q.data.total} negócios · ${formatBRL(q.data.amount)}` : undefined}
-        actions={
-          <div className="inline-flex rounded-lg border bg-card p-0.5">
-            <button aria-label="Kanban" aria-pressed={search.view === "kanban"} onClick={() => navigate({ search: { ...search, view: "kanban" } })} className={cn("rounded-md p-1.5", search.view === "kanban" && "bg-primary text-primary-foreground")}><LayoutGrid className="h-4 w-4" /></button>
-            <button aria-label="Tabela" aria-pressed={search.view === "table"} onClick={() => navigate({ search: { ...search, view: "table" } })} className={cn("rounded-md p-1.5", search.view === "table" && "bg-primary text-primary-foreground")}><Table2 className="h-4 w-4" /></button>
-          </div>
-        }
-      />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <select aria-label="Status" value={search.status} onChange={(e) => navigate({ search: { ...search, status: e.target.value as Search["status"] } })} className="h-9 rounded-lg border bg-card px-3 text-sm">
+    <Page>
+      <PageHeading title="CRM e oportunidades" subtitle="Cada conversa tem contexto. Cada oportunidade, um próximo passo."
+        actions={<><Button variant="outline" onClick={exportCsv}><Download className="h-4 w-4" />Exportar</Button><Button onClick={() => setNewOpen(true)}><Plus className="h-4 w-4" />Nova oportunidade</Button></>} />
+      <CrmTabs deals={q.data?.total} />
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <label className="flex h-10 w-full items-center gap-2 rounded-lg border bg-card px-3 sm:w-56">
+          <SearchIcon className="h-4 w-4 text-muted-foreground" />
+          <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar contato ou empresa..." aria-label="Buscar oportunidade" className="min-w-0 flex-1 bg-transparent text-[12px] outline-none" />
+        </label>
+        <select aria-label="Etapa" value={stage} onChange={(e) => setStage(e.target.value)} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
+          <option value="all">Todas as etapas</option>
+          {(q.data?.stages ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <select aria-label="Status" value={search.status} onChange={(e) => navigate({ search: { ...search, status: e.target.value as Search["status"] } })} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
           <option value="all">Todos os negócios</option><option value="open">Somente abertos</option>
         </select>
-        <select aria-label="Período" value={search.period} onChange={(e) => navigate({ search: { ...search, period: e.target.value as Period } })} className="h-9 rounded-lg border bg-card px-3 text-sm">
-          {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-        </select>
-        {search.status === "open" && <FilterChip label="Somente abertos" onRemove={() => navigate({ search: { ...search, status: "all" } })} />}
-        {search.period !== "all" && <FilterChip label={PERIODS.find((p) => p.value === search.period)!.label} onRemove={() => navigate({ search: { ...search, period: "all" } })} />}
-      </div>
-      <p className="sr-only" data-testid="list-total">{q.data?.total}</p>
-      {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : !q.data?.rows.length ? <EmptyState title="Nenhuma oportunidade">Crie uma a partir do cadastro de um lead.</EmptyState> : search.view === "kanban" ? (
-        <div className="flex gap-3 overflow-x-auto pb-4">
-          {stages.map((s) => {
-            const items = q.data!.rows.filter((d) => d.stage_id === s.id);
-            return (
-              <div key={s.id} className="w-64 shrink-0 rounded-2xl bg-muted/60 p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e.dataTransfer.getData("text/plain"), s.id)}>
-                <div className="mb-2 flex justify-between px-2 pt-1 text-xs font-semibold"><span>{s.name}</span><span className="text-muted-foreground">{items.length} · {formatBRL(items.reduce((a, d) => a + Number(d.amount), 0))}</span></div>
-                <div className="space-y-2">
-                  {items.map((d) => {
-                    const c = d.contact as { name: string } | null;
-                    const co = d.company as { name: string } | null;
-                    return (
-                      <Link key={d.id} to="/crm/oportunidades/$id" params={{ id: d.id }} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", d.id)} className="block rounded-xl border bg-card p-3 text-sm shadow-sm hover:border-primary">
-                        <p className="font-medium">{d.title}</p>
-                        <p className="text-xs text-muted-foreground">{co?.name ?? "—"} · {c?.name ?? "—"}</p>
-                        <p className="mt-2 text-xs font-semibold text-primary">{formatBRL(d.amount)}</p>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+        <div className="ml-auto flex items-center gap-3">
+          <span className="text-[12px] text-muted-foreground" data-testid="list-total">{rows.length} negócios · {formatBRL(rows.reduce((a, d) => a + Number(d.amount), 0))}</span>
+          <div className="inline-flex rounded-lg border bg-muted/50 p-0.5">
+            <button aria-label="Quadro" aria-pressed={search.view === "kanban"} onClick={() => navigate({ search: { ...search, view: "kanban" } })} className={cn("rounded-md p-2", search.view === "kanban" && "bg-card shadow-sm")}><LayoutGrid className="h-4 w-4" /></button>
+            <button aria-label="Lista" aria-pressed={search.view === "table"} onClick={() => navigate({ search: { ...search, view: "table" } })} className={cn("rounded-md p-2", search.view === "table" && "bg-card shadow-sm")}><List className="h-4 w-4" /></button>
+          </div>
         </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2">Oportunidade</th><th className="px-4 py-2">Empresa</th><th className="px-4 py-2">Contato</th><th className="px-4 py-2">Etapa</th><th className="px-4 py-2">Responsável</th><th className="px-4 py-2 text-right">Valor</th></tr></thead>
+      </div>
+      {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : search.view === "kanban" ? (
+        <>
+          <div className="flex gap-4 overflow-x-auto pb-3">
+            {stages.map((s, si) => {
+              const items = rows.filter((d) => d.stage_id === s.id);
+              return (
+                <div key={s.id} className="w-[245px] shrink-0 rounded-[11px] border bg-muted/50 p-3" onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e.dataTransfer.getData("text/plain"), s.id)}>
+                  <div className="mb-4 px-1">
+                    <div className="flex items-center justify-between text-[11px] font-semibold"><span className="flex items-center gap-2"><i className={cn("h-1.5 w-1.5 rounded-full", DOT[si % DOT.length])} />{s.name}</span><span className="font-normal text-muted-foreground">{items.length}</span></div>
+                    <p className="mt-1.5 text-[10px] text-muted-foreground">{formatBRL(items.reduce((a, d) => a + Number(d.amount), 0))}</p>
+                  </div>
+                  <div className="space-y-2.5">
+                    {items.map((d) => {
+                      const c = d.contact as { name: string } | null;
+                      const co = d.company as { name: string } | null;
+                      return (
+                        <Link key={d.id} to="/crm/oportunidades/$id" params={{ id: d.id }} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", d.id)} className="block rounded-[10px] border bg-card p-4 shadow-sm transition hover:-translate-y-px hover:shadow-md">
+                          <div className="flex items-center justify-between"><Badge tone={sourceTone(d.source)}>{d.source || "Cadastro manual"}</Badge><MoreHorizontal className="h-4 w-4 text-muted-foreground" /></div>
+                          <p className="mt-3 text-[12px] font-semibold">{co?.name ?? d.title}</p>
+                          <p className="text-[10px] text-muted-foreground">{co?.name ? d.title : "—"}</p>
+                          <p className="mt-3 font-display text-[15px] font-extrabold">{formatBRL(d.amount)}</p>
+                          <div className="mt-3 flex items-center gap-2 text-[11px]"><Initials name={c?.name ?? "?"} className="h-7 w-7 text-[10px]" />{c?.name ?? "—"}</div>
+                          <div className="mt-3 flex items-center justify-between border-t pt-3 text-[9px] text-muted-foreground">
+                            <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{relDays(d.updated_at ?? d.created_at)}</span>
+                            <Initials name={d.owner_name ?? "?"} className="h-6 w-6 text-[9px]" />
+                          </div>
+                        </Link>
+                      );
+                    })}
+                    <button onClick={() => setNewOpen(true)} className="w-full rounded-lg border border-dashed py-2 text-[10px] text-muted-foreground hover:bg-card hover:text-primary">+ Adicionar oportunidade</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-[12px] text-muted-foreground">Arraste os cartões entre etapas ou abra uma oportunidade para alterar seu estágio.</p>
+        </>
+      ) : !rows.length ? <EmptyState title="Nenhuma oportunidade">Use “Nova oportunidade”.</EmptyState> : (
+        <div className="overflow-x-auto rounded-[14px] border bg-card">
+          <table className="w-full text-[12px]">
+            <thead className="border-b bg-muted/40 text-left text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-5 py-3">Oportunidade</th><th className="px-4 py-3">Empresa</th><th className="px-4 py-3">Contato</th><th className="px-4 py-3">Etapa</th><th className="px-4 py-3">Responsável</th><th className="px-4 py-3 text-right">Valor</th></tr></thead>
             <tbody>
-              {q.data.rows.map((d) => (
-                <tr key={d.id} className="border-t hover:bg-muted/30">
-                  <td className="px-4 py-2"><Link to="/crm/oportunidades/$id" params={{ id: d.id }} className="font-medium text-primary hover:underline">{d.title}</Link></td>
-                  <td className="px-4 py-2">{(d.company as { name: string } | null)?.name ?? "—"}</td>
-                  <td className="px-4 py-2">{(d.contact as { name: string } | null)?.name ?? "—"}</td>
-                  <td className="px-4 py-2">{(d.stage as { name: string } | null)?.name}</td>
-                  <td className="px-4 py-2">{d.owner_name ?? "—"}</td>
-                  <td className="px-4 py-2 text-right">{formatBRL(d.amount)}</td>
+              {rows.map((d) => (
+                <tr key={d.id} className="border-b last:border-0 hover:bg-muted/30">
+                  <td className="px-5 py-3"><Link to="/crm/oportunidades/$id" params={{ id: d.id }} className="font-semibold text-primary hover:underline">{d.title}</Link></td>
+                  <td className="px-4 py-3">{(d.company as { name: string } | null)?.name ?? "—"}</td>
+                  <td className="px-4 py-3">{(d.contact as { name: string } | null)?.name ?? "—"}</td>
+                  <td className="px-4 py-3"><Badge tone="blue">{(d.stage as { name: string } | null)?.name}</Badge></td>
+                  <td className="px-4 py-3">{d.owner_name ?? "—"}</td>
+                  <td className="px-4 py-3 text-right font-semibold">{formatBRL(d.amount)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-    </div>
+      <NewDealDialog open={newOpen} onOpenChange={setNewOpen} />
+    </Page>
+  );
+}
+
+function NewDealDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const tenant = useActiveTenant();
+  const create = useServerFn(createDeal);
+  const qc = useQueryClient();
+  const navigate = Route.useNavigate();
+  const contacts = useRows({ table: "contacts", select: "id,name", order: "name", asc: true, limit: 500 }, open);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Nova oportunidade</DialogTitle></DialogHeader>
+        <form id="new-deal" className="space-y-3" onSubmit={async (e) => {
+          e.preventDefault();
+          const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+          setBusy(true);
+          try {
+            const r = await create({ data: { tenantId: tenant.id, contactId: f.contactId, title: f.title, amount: Number(f.amount) || 0, expectedCloseAt: f.close || null } });
+            toast.success("Oportunidade criada"); qc.invalidateQueries(); onOpenChange(false);
+            navigate({ to: "/crm/oportunidades/$id", params: { id: r.id } });
+          } catch (err) { toast.error((err as Error).message); } finally { setBusy(false); }
+        }}>
+          <div><Label htmlFor="d-contact">Lead</Label>
+            <select id="d-contact" name="contactId" required className="mt-1 h-10 w-full rounded-lg border bg-card px-3 text-sm">
+              <option value="">Selecione…</option>{(contacts.data?.rows ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></div>
+          <div><Label htmlFor="d-title">Título</Label><Input id="d-title" name="title" required placeholder="Ex.: Assistente inteligente de vendas" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label htmlFor="d-amount">Valor (R$)</Label><Input id="d-amount" name="amount" type="number" min="0" step="0.01" /></div>
+            <div><Label htmlFor="d-close">Previsão de fechamento</Label><Input id="d-close" name="close" type="date" /></div>
+          </div>
+        </form>
+        <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button type="submit" form="new-deal" disabled={busy}>Criar oportunidade</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

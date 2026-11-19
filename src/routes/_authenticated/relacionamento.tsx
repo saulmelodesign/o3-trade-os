@@ -18,7 +18,7 @@ function Relationship() {
   const days = (d?: string | null) => (d ? Math.ceil((new Date(d + "T00:00:00").getTime() - Date.now()) / 86400000) : null);
   return (
     <div className="space-y-4 p-6 lg:px-8">
-      <PageTitle title="Relacionamento" subtitle="Clientes ganhos. Saúde do cliente: não disponível (sem sinais de produto/faturamento conectados)." />
+      <PageTitle title="A relação continua depois da venda." subtitle="Clientes ganhos. Saúde do cliente: não disponível (sem sinais de produto/faturamento conectados)." />
       <Card title="Clientes">
         {!rows.length ? <EmptyState title="Nenhum negócio ganho ainda" /> : (
           <table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th>Negócio</th><th>Contato</th><th>Valor</th><th>Renovação</th><th>Próximo passo</th><th>Saúde</th><th></th></tr></thead>

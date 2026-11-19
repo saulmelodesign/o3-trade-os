@@ -2,12 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus } from "lucide-react";
+import { Plus, Download } from "lucide-react";
+import { PageHeading } from "@/components/revenue/page";
+import { CrmTabs } from "@/components/revenue/crm-tabs";
+import { csvSafe } from "@/lib/revenue-core";
 import { toast } from "sonner";
 import { createLead, listLeads } from "@/lib/crm.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { PERIODS, type Period } from "@/lib/crm-core";
-import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { EmptyState, ErrorState, LoadingState } from "@/components/revenue/states";
 import { FilterChip } from "@/components/revenue/filter-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +28,11 @@ export const Route = createFileRoute("/_authenticated/crm/leads/")({
   component: Leads,
 });
 
+function exportCsv(rows: { name: string; role: string | null; source_last: string | null; score: number | null; company: unknown }[]) {
+  const csv = ["nome,empresa,cargo,origem,score", ...rows.map((c) => [c.name, (c.company as { name?: string } | null)?.name ?? "", c.role ?? "", c.source_last ?? "", String(c.score ?? "")].map(csvSafe).join(","))].join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "leads.csv"; a.click();
+}
+
 function Leads() {
   const tenant = useActiveTenant();
   const search = Route.useSearch();
@@ -35,8 +43,9 @@ function Leads() {
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
 
   return (
-    <div className="p-6 lg:px-8">
-      <PageTitle title="Leads" subtitle="Cada pessoa é um único cadastro, identificado por telefone ou e-mail." actions={<Button onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Novo lead</Button>} />
+    <div className="px-4 py-6 md:px-8 md:py-8">
+      <PageHeading title="Leads na base" subtitle="Cada pessoa é um único cadastro, identificado por telefone ou e-mail." actions={<><Button variant="outline" onClick={() => exportCsv(q.data?.rows ?? [])}><Download className="h-4 w-4" /> Exportar leads</Button><Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Novo lead</Button></>} />
+      <CrmTabs leads={q.data?.total} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <form onSubmit={(e) => { e.preventDefault(); navigate({ search: { ...search, q: String(new FormData(e.currentTarget).get("q") ?? ""), page: 0 } }); }}>
           <Input name="q" defaultValue={search.q} key={search.q} placeholder="Buscar por nome" className="h-9 w-64 bg-card" aria-label="Buscar leads" />

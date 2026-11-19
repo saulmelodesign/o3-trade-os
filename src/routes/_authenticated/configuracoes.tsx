@@ -33,7 +33,7 @@ function Settings() {
   const canEdit = tenant.role === "admin" || tenant.role === "gestor";
   return (
     <div className="p-6 lg:px-8">
-      <PageTitle title="Configurações" subtitle={tenant.name} />
+      <PageTitle title="O seu espaço de operação." subtitle={`Integrações, equipe e regras da ${tenant.name}.`} />
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="rounded-2xl border bg-card p-5 shadow-sm">

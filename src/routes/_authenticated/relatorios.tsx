@@ -44,7 +44,7 @@ function Reports() {
 
   return (
     <div className="p-6 lg:px-8">
-      <PageTitle title="Relatórios e forecast" subtitle={r ? `${r.range.label} · valores em ${r.currency} · atualizado ${new Date(r.generatedAt).toLocaleString("pt-BR")}` : tenant.name} />
+      <PageTitle title="Relatórios" subtitle={r ? `${r.range.label} · valores em ${r.currency} · atualizado ${new Date(r.generatedAt).toLocaleString("pt-BR")}` : tenant.name} />
       <div className="mb-4 flex flex-wrap gap-2">
         <select aria-label="Período" className={sel} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as PeriodKind })}>{PERIODS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}</select>
         <select aria-label="Vendedor" className={sel} value={f.ownerId} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">Todos os responsáveis</option>{r?.options.owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>

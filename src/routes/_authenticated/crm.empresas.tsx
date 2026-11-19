@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listCompanies } from "@/lib/crm.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
-import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { EmptyState, ErrorState, LoadingState } from "@/components/revenue/states";
+import { PageHeading } from "@/components/revenue/page";
+import { CrmTabs } from "@/components/revenue/crm-tabs";
 
 export const Route = createFileRoute("/_authenticated/crm/empresas")({
   head: () => ({ meta: [{ title: "Empresas — Azify Revenue" }, { name: "description", content: "Empresas dos leads." }] }),
@@ -15,8 +17,9 @@ function Companies() {
   const fn = useServerFn(listCompanies);
   const q = useQuery({ queryKey: ["companies", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
   return (
-    <div className="p-6 lg:px-8">
-      <PageTitle title="Empresas" subtitle="Cada empresa abre o cadastro dos seus leads." />
+    <div className="px-4 py-6 md:px-8 md:py-8">
+      <PageHeading title="CRM e oportunidades" subtitle="Cada conversa tem contexto. Cada oportunidade, um próximo passo." />
+      <CrmTabs />
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : !q.data?.length ? <EmptyState title="Nenhuma empresa" /> : (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           <table className="w-full text-sm">

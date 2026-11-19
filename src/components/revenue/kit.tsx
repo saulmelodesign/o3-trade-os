@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border bg-card p-4 shadow-sm", className)}>
-      {(title || actions) && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{title}</h2>{actions}</div>}
+    <section className={cn("rounded-[14px] border bg-card p-5", className)}>
+      {(title || actions) && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-[15px] font-extrabold tracking-tight">{title}</h2>{actions}</div>}
       {children}
     </section>
   );
@@ -18,10 +18,10 @@ export function NativeSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
 }
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="rounded-xl border bg-card p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-xl font-semibold">{value}</p>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    <div className="rounded-[14px] border bg-card p-4">
+      <p className="text-[12px] text-muted-foreground">{label}</p>
+      <p className="mt-2 font-display text-2xl font-extrabold tracking-tight">{value}</p>
+      {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
