@@ -335,3 +335,37 @@ export function pickUtms(params: Record<string, unknown>) {
   }
   return out;
 }
+
+/**
+ * Modo de atendimento: quando a conversa está com o Assistente ("ia"), só uma troca manual
+ * na tela muda o modo. Eventos automáticos (mensagem pelo aparelho, pedido de humano,
+ * transferência sugerida pela IA, resposta do operador) apenas sinalizam — retornam null.
+ */
+export type HandlingEvent = "device_message" | "asks_human" | "ai_handoff" | "operator_message";
+export function autoHandling(current: string, event: HandlingEvent, o: { humanOnDevice?: boolean } = {}): "humano" | "espera" | null {
+  if (current === "ia") return null;
+  if (event === "device_message") return o.humanOnDevice ? "humano" : null;
+  if (event === "operator_message") return "humano";
+  return current === "humano" ? null : "espera";
+}
+
+/** Botões das mensagens de aquecimento em Conversas (ids fixos para reconhecer o clique). */
+export const WARMUP_BUTTONS = [{ id: "warm_info", label: "Receber informações" }, { id: "warm_stop", label: "Parar mensagens" }] as const;
+export function warmupButtonAction(buttonId: string | null | undefined, text?: string | null): "optout" | "interest" | null {
+  const id = (buttonId ?? "").trim();
+  const t = (text ?? "").trim().toLowerCase();
+  if (id === "warm_stop" || t === "parar mensagens") return "optout";
+  if (id === "warm_info" || t === "receber informações" || t === "receber informacoes") return "interest";
+  return null;
+}
+/** Preenche {nome} com o primeiro nome (ou "tudo bem" sem nome). */
+export function fillFirstName(text: string, name?: string | null): string {
+  const first = (name ?? "").trim().replace(/^\+?\d[\d\s-]*$/, "").split(/\s+/)[0] ?? "";
+  return text.replace(/\{nome\}/g, first).replace(/Olá !/g, "Olá!");
+}
+
+/** Sugestões de aquecimento para iniciar a conversa 1:1. */
+export const WARMUP_SUGGESTIONS: { key: string; label: string; text: string; buttons: boolean }[] = [
+  { key: "cenario", label: "Entender o cenário", text: "Olá {nome}! Recebi sua aplicação e estou entrando em contato porque preciso entender melhor seu cenário antes de reservar um horário com o especialista.", buttons: false },
+  { key: "confirmar", label: "Confirmar informações (botões)", text: "Olá {nome}!\n\nRecebi sua aplicação e gostaria de confirmar algumas informações, tudo bem?", buttons: true },
+];

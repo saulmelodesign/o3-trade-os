@@ -85,7 +85,7 @@ function EmailPage() {
           <div className="flex items-center gap-3"><div className="relative w-72"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Buscar campanha…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar campanhas" /></div><span className="text-xs text-muted-foreground">{camps.length} comunicações</span></div>
           <Campaigns campaigns={camps} onContinue={(c) => setFlow({ step: "review", tplId: c.template_id, campaignId: c.id })} onNew={() => setFlow({ step: "write", tplId: null })} />
         </TabsContent>
-        <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={(id) => setFlow({ step: "write", tplId: id })} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
+        <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={(id) => setFlow({ step: "write", tplId: id })} onEdit={setEditing} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
         <TabsContent value="transacionais" className="pt-4"><OpsTemplates list={ops} onOpen={setEditing} /></TabsContent>
         <TabsContent value="envios" className="pt-4">
           <StatGrid items={[{ label: "Descadastrados", value: d.suppressions.descadastro ?? 0, icon: Mail }, { label: "Devolvidos", value: d.suppressions.devolucao ?? 0, icon: Mail }, { label: "Reclamações", value: d.suppressions.reclamacao ?? 0, icon: Mail }, { label: "Últimos envios", value: d.recipients.length, icon: Mail }]} />
@@ -106,7 +106,7 @@ function EmailPage() {
   );
 }
 
-function TemplateGrid({ list, onOpen, empty }: { list: Tpl[]; onOpen: (id: string) => void; empty: string }) {
+function TemplateGrid({ list, onOpen, onEdit, empty }: { list: Tpl[]; onOpen: (id: string) => void; onEdit: (id: string) => void; empty: string }) {
   if (!list.length) return <Section><p className="text-sm text-muted-foreground">{empty}</p></Section>;
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.map((t) => {
@@ -117,7 +117,7 @@ function TemplateGrid({ list, onOpen, empty }: { list: Tpl[]; onOpen: (id: strin
           <h3 className="mt-4 font-semibold">{t.name}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{v?.mode === "html" ? "HTML personalizado" : "Modelo simples com imagem de cabeçalho"} · v{t.current_version}</p>
           {v?.subject && <p className="mt-1 truncate text-xs text-muted-foreground">Assunto: {v.subject}</p>}
-          <Button size="sm" variant="secondary" className="mt-5" onClick={() => onOpen(t.id)}>Usar modelo</Button>
+          <div className="mt-5 flex gap-2"><Button size="sm" variant="secondary" onClick={() => onOpen(t.id)}>Usar modelo</Button><Button size="sm" variant="outline" onClick={() => onEdit(t.id)}>Editar modelo</Button></div>
         </article>);
     })}</div>
   );

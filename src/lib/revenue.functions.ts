@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ABM_TOUCHES, DEFAULT_BOOKING, needsAiReply, EVAL_CASES, asksForHuman, budgetLevel, generateSlots, isOptOut, planWaves, reminderTimes, renderTemplate, sanitizeBlocks, type BookingRules,
+  autoHandling,
 } from "./revenue-core";
 import { sellerMayList } from "./seller-access";
 import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
@@ -145,15 +146,16 @@ export const checkConnection = createServerFn({ method: "POST" })
 
 export const sendConversationMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { tenantId: string; conversationId: string; body: string; internal?: boolean; actionKey: string }) => {
+  .inputValidator((i: { tenantId: string; conversationId: string; body: string; internal?: boolean; actionKey: string; buttons?: { id: string; label: string }[] }) => {
     if (!i.body?.trim() || i.body.length > 4000) throw new Error("Mensagem vazia ou longa demais");
+    if (i.buttons && (i.buttons.length > 3 || i.buttons.some((b) => !b.label?.trim() || b.label.length > 20 || !/^[\w-]{1,40}$/.test(b.id)))) throw new Error("Botões inválidos");
     if (!/^[\w:-]{8,80}$/.test(i.actionKey)) throw new Error("Chave de ação inválida");
     return i;
   })
   .handler(async ({ data, context }) => {
     const { supabase: sb, userId } = context as Ctx;
     await member(sb, data.tenantId, undefined, { seller: true });
-    const { data: conv } = await sb.from("conversations").select("id,chat_key").eq("tenant_id", data.tenantId).eq("id", data.conversationId).single();
+    const { data: conv } = await sb.from("conversations").select("id,chat_key,handling").eq("tenant_id", data.tenantId).eq("id", data.conversationId).single();
     if (!conv) throw new Error("Conversa não encontrada nesta empresa");
     const { data: prof } = await sb.from("profiles").select("display_name,email").eq("id", userId).maybeSingle();
     const who = prof?.display_name || prof?.email || "Equipe";
@@ -161,10 +163,12 @@ export const sendConversationMessage = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (data.internal) return { ok: true, status: "nota" };
     // humano respondendo assume a conversa e invalida geração pendente da IA
-    await sb.from("conversations").update({ handling: "humano", owner_name: who, ai_generation_token: null, last_message_at: new Date().toISOString(), last_preview: data.body.slice(0, 120), unread: 0 }).eq("id", conv.id);
+    // no modo Assistente a conversa continua com a IA até alguém trocar manualmente
+    const h = autoHandling(conv.handling, "operator_message");
+    await sb.from("conversations").update({ ...(h ? { handling: h, ai_generation_token: null } : {}), owner_name: who, last_message_at: new Date().toISOString(), last_preview: data.body.slice(0, 120), unread: 0 }).eq("id", conv.id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { enqueue, processOutbox } = await import("./revenue.server");
-    await enqueue(supabaseAdmin, { tenant_id: data.tenantId, action_key: `msg:${data.actionKey}`, kind: "manual", target: conv.chat_key, conversation_id: conv.id, payload: { text: data.body.trim(), messageId: msg.id, conversationId: conv.id } });
+    await enqueue(supabaseAdmin, { tenant_id: data.tenantId, action_key: `msg:${data.actionKey}`, kind: "manual", target: conv.chat_key, conversation_id: conv.id, payload: { text: data.body.trim(), ...(data.buttons?.length && !data.internal ? { buttons: data.buttons } : {}), messageId: msg.id, conversationId: conv.id } });
     await processOutbox(5);
     const { data: after } = await sb.from("messages").select("status").eq("id", msg.id).single();
     return { ok: true, status: after?.status ?? "pendente" };

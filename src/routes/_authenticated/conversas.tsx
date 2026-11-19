@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Plus, Send, StickyNote, UserCheck, Hourglass } from "lucide-react";
+import { Bot, Plus, Send, Sparkles, StickyNote, UserCheck, Hourglass } from "lucide-react";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows } from "@/hooks/use-rows";
 import { getLead } from "@/lib/crm.functions";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { visibleFormFields } from "@/lib/revenue-core";
+import { WARMUP_BUTTONS, WARMUP_SUGGESTIONS, fillFirstName, visibleFormFields } from "@/lib/revenue-core";
 import { isSellerRole } from "@/lib/seller-access";
 import { MyWhatsapp } from "@/components/revenue/my-whatsapp";
 import { InvitePanel } from "@/components/revenue/invite-panel";
@@ -112,6 +112,7 @@ function Thread({ conv }: { conv: Record<string, any> }) {
   const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
+  const [withButtons, setWithButtons] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView(); }, [msgs.data?.rows.length, conv.id]);
   const kick = useServerFn(kickConversation);
@@ -142,12 +143,25 @@ function Thread({ conv }: { conv: Record<string, any> }) {
       </div>
       <form className="space-y-2 border-t p-3" onSubmit={async (e) => {
         e.preventDefault(); if (!text.trim()) return; setBusy(true);
-        const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid() } }));
-        if (r) { setText(""); if (r.status === "falhou" || r.status === "incerto" || r.status === "suprimido") setInfo(`Status do envio: ${STATUS_LABEL[r.status]}`); else setInfo(null); }
+        const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid(), buttons: withButtons && !internal ? [...WARMUP_BUTTONS] : undefined } }));
+        if (r) { setText(""); setWithButtons(false); if (r.status === "falhou" || r.status === "incerto" || r.status === "suprimido") setInfo(`Status do envio: ${STATUS_LABEL[r.status]}`); else setInfo(null); }
         setBusy(false);
       }}>
         {info && <p className="text-xs text-destructive">{info}</p>}
+        {!conv.is_group && !internal && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Sparkles className="h-3.5 w-3.5" />Sugestões</span>
+            {WARMUP_SUGGESTIONS.map((sg) => (
+              <button key={sg.key} type="button" className="rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] hover:bg-accent" onClick={() => { setText(fillFirstName(sg.text, conv.contact?.name)); setWithButtons(sg.buttons); }}>{sg.label}</button>))}
+          </div>
+        )}
         <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={internal ? "Nota interna (não vai para o cliente)" : "Escreva a resposta…"} />
+        {withButtons && !internal && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-[11px]">
+            <span className="text-muted-foreground">Botões:</span>{WARMUP_BUTTONS.map((b) => <span key={b.id} className="rounded-md border bg-card px-2 py-1 font-medium text-primary">{b.label}</span>)}
+            <button type="button" className="ml-auto text-muted-foreground underline" onClick={() => setWithButtons(false)}>remover botões</button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" size="sm" disabled={busy}><Send className="mr-1 h-4 w-4" />{internal ? "Salvar nota" : "Enviar"}</Button>
           <Button type="button" size="sm" variant={internal ? "secondary" : "outline"} onClick={() => setInternal(!internal)}><StickyNote className="mr-1 h-4 w-4" />Nota interna</Button>

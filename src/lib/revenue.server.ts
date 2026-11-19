@@ -5,6 +5,7 @@ import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 import {
   addBusinessDays, asksForHuman, budgetLevel, estimateCost, isOptOut, mapZapiStatus, scoreLead, suppressionReason, type Fact,
   deviceMessageMeansHuman, stuckOutboxAction,
+  autoHandling, warmupButtonAction,
 } from "./revenue-core";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -118,7 +119,7 @@ export async function processOutbox(limit = 20) {
   if (error) throw new Error(error.message);
   const results: { id: string; status: string }[] = [];
   for (const it of items ?? []) {
-    const p = it.payload as { text: string; messageId?: string; campaignId?: string; recipientId?: string; integrationId?: string };
+    const p = it.payload as { text: string; buttons?: { id: string; label: string }[]; messageId?: string; campaignId?: string; recipientId?: string; integrationId?: string };
     let wanted: string | null = p.integrationId ?? null;
     if (!wanted && it.conversation_id) { const { data: cv } = await db.from("conversations").select("integration_id").eq("id", it.conversation_id).maybeSingle(); wanted = cv?.integration_id ?? null; }
     const integ = await integrationFor(db, it.tenant_id, wanted);
@@ -139,13 +140,14 @@ export async function processOutbox(limit = 20) {
       } else {
         let r: { ok: boolean; status: number; data: unknown; raw: string };
         if (integ.is_central) {
-          const { sendText } = await import("./zapi.server");
-          r = await sendText(it.target, p.text);
+          const { sendText, sendButtons } = await import("./zapi.server");
+          r = p.buttons?.length ? await sendButtons(it.target, p.text, p.buttons) : await sendText(it.target, p.text);
         } else {
           const { loadCreds, instSendText } = await import("./zapi-instance.server");
           const c = await loadCreds(db, integ.id);
           if (!c) { await finish(db, it, "falhou", null, "Conexão do vendedor sem instância configurada"); continue; }
-          r = await instSendText(c, it.target, p.text);
+          // instância de vendedor envia texto; botões viram opções numeradas
+          r = await instSendText(c, it.target, p.buttons?.length ? `${p.text}\n\n${p.buttons.map((b, i) => `${i + 1}) ${b.label}`).join("\n")}` : p.text);
         }
         const d = r.data as { messageId?: string; id?: string; zaapId?: string } | null;
         if (!r.ok) throw Object.assign(new Error(`Z-API ${r.status}: ${r.raw.slice(0, 200)}`), { retry: r.status >= 500 || r.status === 429 });
@@ -279,10 +281,12 @@ async function applyMessage(db: DB, integ: J, p: J, messageId: string, isEdit: b
   if (!fromMe) patch.unread = (conv.unread ?? 0) + 1;
   if (!isGroup) patch.awaiting_reply = !fromMe;
   // mensagem manual pelo aparelho = atendimento humano (política configurável)
-  if (fromMe && deviceMessageMeansHuman({ humanOnDevice: !!integ.human_on_device, knownAppMessage: false, sameTextRecentlySentByApp: false })) { patch.handling = "humano"; patch.ai_generation_token = null; }
+  if (fromMe && deviceMessageMeansHuman({ humanOnDevice: !!integ.human_on_device, knownAppMessage: false, sameTextRecentlySentByApp: false }) && autoHandling(conv.handling, "device_message", { humanOnDevice: true })) { patch.handling = "humano"; patch.ai_generation_token = null; }
   if (!fromMe && !isGroup) {
-    if (isOptOut(body) && conv.contact_id) await db.from("contacts").update({ opted_out_at: new Date().toISOString() }).eq("id", conv.contact_id);
-    if (asksForHuman(body)) { patch.handling = "espera"; patch.queue = "humano"; }
+    const warm = warmupButtonAction(s((p.buttonsResponseMessage as J)?.buttonId), body);
+    if ((isOptOut(body) || warm === "optout") && conv.contact_id) await db.from("contacts").update({ opted_out_at: new Date().toISOString() }).eq("id", conv.contact_id);
+    if (warm === "interest") patch.queue = "comercial";
+    if (asksForHuman(body)) { patch.queue = "humano"; const h = autoHandling(conv.handling, "asks_human"); if (h) patch.handling = h; }
     // resposta invalida follow-ups pendentes desta conversa
     await db.from("jobs").update({ status: "cancelado" }).eq("tenant_id", tenantId).eq("status", "pendente").eq("kind", "followup").contains("payload", { conversationId: conv.id });
     // Gabi só responde em conexões com assistente ligada (central por padrão; vendedor é opt-in).
@@ -395,7 +399,9 @@ export async function processJobs(limit = 20) {
       } else if (j.kind === "ai_reply") {
         const r = await draftReply(db, j.tenant_id, String(p.conversationId));
         // humano assumiu durante a geração → descarta
-        if (r.autoEnabled && r.stillValid && r.handling === "ia" && !r.handoff && r.reply) {
+        // no modo Assistente a IA segue respondendo; transferência sugerida só marca a fila
+        if (r.handoff) await db.from("conversations").update({ queue: "humano" }).eq("id", p.conversationId);
+        if (r.autoEnabled && r.stillValid && r.handling === "ia" && r.reply) {
           const { data: conv } = await db.from("conversations").select("chat_key").eq("id", p.conversationId).single();
           const { data: msg } = await db.from("messages").insert({ tenant_id: j.tenant_id, conversation_id: p.conversationId, from_me: true, sent_by: "assistente", body: r.reply, status: "pendente" }).select("id").single();
           await db.from("conversations").update({ awaiting_reply: false }).eq("id", p.conversationId);
@@ -404,8 +410,6 @@ export async function processJobs(limit = 20) {
             const { scheduleInviteCore } = await import("./invites.server");
             await scheduleInviteCore(db, { tenantId: j.tenant_id, conversationId: String(p.conversationId), date: r.appointment.date, time: r.appointment.time, durationMin: r.appointment.durationMin, title: r.appointment.title, actor: "Gabi" }).catch((e: Error) => console.error("convite Gabi:", e.message));
           }
-        } else if (r.handoff) {
-          await db.from("conversations").update({ handling: "espera", queue: "humano" }).eq("id", p.conversationId);
         }
       } else if (j.kind === "group_post") {
         const { data: post } = await db.from("community_posts").select("*,group:community_groups(chat_key,monitored)").eq("id", p.postId).single();
