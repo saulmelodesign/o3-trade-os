@@ -4,9 +4,14 @@
 - Na lista de modelos (marketing e operacionais), botão **Editar** em cada card que abre o editor já existente com o modelo carregado (nome, assunto, corpo), salvando por cima.
 - Modelos usados em campanhas já enviadas: editar não altera o histórico enviado.
 
-## 2. Suporte no padrão da Comunidade
-- Refazer a tela Suporte em 3 colunas como Comunidade: lista de tickets (com filtros/status) · conversa do ticket com caixa de resposta e notas internas · painel direito com dados do cliente, humor, prioridade, sugestão de resposta da IA e histórico.
-- Mantém a regra atual: resposta só vai para destino já vinculado ao ticket; notas internas nunca são enviadas.
+## 2. Suporte igual ao MVP (MVP-Azify-4)
+- Cabeçalho com ações: **Classificar grupo**, **Automação da Gabi** e **Comunicado urgente**.
+- Abas: **Grupos · Tickets · Relatórios · Playbook de problemas**.
+- Aba Grupos em 3 colunas como Comunidade: lista "Grupos de suporte" (com nº de relatos) · conversa do grupo com caixa de resposta · insights à direita (humor, relatos, tickets abertos, sugestão de resposta).
+- Faixa de resumo no topo: grupos de suporte, relatos no grupo, tickets em aberto, status da automação.
+- Grupos marcados como Suporte saem da Comunidade e aparecem aqui (na Comunidade: botão "Marcar como suporte" e aviso "Abrir em Suporte").
+- Tickets: eventos do ticket em cards; Relatórios: principais problemas e respostas/comunicados (automáticas, sugestões pendentes/aprovadas); Playbook: problemas recorrentes aprendidos.
+- Mantém regras atuais: resposta só para destino vinculado; notas internas nunca enviadas.
 
 ## 3. Conversas — modo Assistente/Humano persistente
 - Quando o operador muda para **Assistente**, a conversa fica no automático até um humano voltar manualmente para **Humano**.
