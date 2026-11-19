@@ -30,3 +30,10 @@ Conversas permanece como está.
 - `comunidade.tsx` / `message-composer.tsx`: `h-[calc(100dvh-…)]`, `min-h-0`, `overflow-y-auto`, rodapé sticky.
 - `revenue.functions.ts` (status "iniciar"): após enfileirar, chamar o processador da outbox inline filtrado pela campanha; fechar status no `revenue.server.ts` ao finalizar destinatários.
 - Teste em `revenue-core` para a regra de conclusão da campanha.
+
+## 5. Conversas — nova conversa com número novo
+Hoje não existe. Adicionar botão "Nova conversa" no topo da lista:
+- Campo de número (com DDD), nome opcional e caixa obrigatória "Esta pessoa autorizou receber mensagens".
+- Cria/reaproveita o lead (mesma checagem de telefone com e sem o 9 extra) e abre a conversa já selecionada.
+- Primeira mensagem sai pela fila normal, enviada na hora, pelo número da empresa (ou do vendedor, se for ele).
+- Assistente começa desligada nessa conversa até o contato responder, para não responder sozinha a uma abordagem ativa.
