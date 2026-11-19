@@ -1,7 +1,7 @@
 // Motor de e-mail nativo (Resend via gateway). Só servidor.
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import {
-  EMAIL_TEST_FROM, TRANSACTIONAL_PRESETS, emailEligibility, htmlToText, renderSimpleEmail, renderVars, sanitizeEmailHtml,
+  EMAIL_DEFAULT_FROM, EMAIL_TEST_FROM, TRANSACTIONAL_PRESETS, emailEligibility, htmlToText, renderSimpleEmail, renderVars, sanitizeEmailHtml,
   sendBlockReason, transactionalPromoError, type EmailKind, type SimpleEmail,
 } from "./email-core";
 
@@ -22,7 +22,8 @@ async function gw(path: string, init: RequestInit = {}) {
 type EmailSettings = { from?: string };
 export async function tenantEmailSettings(tenantId: string): Promise<EmailSettings> {
   const { data } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
-  return ((data?.settings as { email?: EmailSettings } | null)?.email ?? {}) as EmailSettings;
+  const e = ((data?.settings as { email?: EmailSettings } | null)?.email ?? {}) as EmailSettings;
+  return { ...e, from: e.from || EMAIL_DEFAULT_FROM };
 }
 
 /** Consulta o Resend: o domínio do remetente está verificado? */

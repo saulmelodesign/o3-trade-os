@@ -20,3 +20,7 @@
 - [x] CRM: título, abas, Exportar, Nova oportunidade, cartões do quadro
 - [x] Agenda: insights + semana; SDR: insights, adicionar número/lead, histórico; Comunidade 3 colunas; ABM cartões por conta
 - [ ] Demais telas (Cadências, Assistente, Relacionamento, Suporte, Landing pages, E-mail, Relatórios, Configurações): só títulos e cartões padronizados; layout detalhado do MVP pendente
+
+- [ ] Comunidade: Sugestão de mensagem na coluna de insights (documento ATUALIZAÇÃO PONTUAL)
+- [x] E-mail: destinatários por segmento ou leads escolhidos; remetente noreply@os.azify.com
+- [x] Canto curvo da área de conteúdo

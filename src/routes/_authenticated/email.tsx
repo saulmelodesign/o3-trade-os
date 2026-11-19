@@ -7,7 +7,7 @@ import { Badge, Banner, Page, PageHeading, Section, StatGrid } from "@/component
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
-  cancelEmailCampaign, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
+  cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
   reviewEmailCampaign, saveEmailSender, saveEmailTemplate,
 } from "@/lib/email.functions";
 import { EMAIL_VARS, renderSimpleEmail, renderVars, sanitizeEmailHtml, type SimpleEmail } from "@/lib/email-core";
@@ -201,6 +201,28 @@ function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => vo
   );
 }
 
+type Lead = { id: string; name: string; company: string; email: string };
+function LeadPicker({ picked, setPicked }: { picked: Lead[]; setPicked: (l: Lead[]) => void }) {
+  const tenant = useActiveTenant();
+  const search = useServerFn(searchEmailLeads);
+  const [q, setQ] = useState("");
+  const res = useQuery({ queryKey: ["email-leads", tenant.id, q], queryFn: () => search({ data: { tenantId: tenant.id, q } }), staleTime: 30_000 });
+  const has = (id: string) => picked.some((p) => p.id === id);
+  return (
+    <div className="space-y-2">
+      {picked.length > 0 && <div className="flex flex-wrap gap-1.5">{picked.map((p) => <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary">{p.name || p.email}<button type="button" aria-label={`Remover ${p.name || p.email}`} onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} className="ml-0.5 opacity-70 hover:opacity-100">×</button></span>)}<span className="text-xs text-muted-foreground">{picked.length} selecionado(s)</span></div>}
+      <Input placeholder="Buscar por nome ou e-mail…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar leads" className="max-w-sm" />
+      <div className="max-h-56 max-w-xl overflow-y-auto rounded-lg border">
+        {(res.data ?? []).length === 0 ? <p className="p-3 text-sm text-muted-foreground">{res.isLoading ? "Carregando…" : "Nenhum lead com e-mail encontrado."}</p> :
+          (res.data ?? []).map((l) => <label key={l.id} className="flex cursor-pointer items-center gap-2 border-b px-3 py-2 text-sm last:border-0 hover:bg-muted/50">
+            <input type="checkbox" checked={has(l.id)} onChange={() => setPicked(has(l.id) ? picked.filter((x) => x.id !== l.id) : picked.length >= 200 ? picked : [...picked, l])} />
+            <span className="flex-1 truncate"><span className="font-medium">{l.name || "Sem nome"}</span> <span className="text-muted-foreground">· {l.email}{l.company ? ` · ${l.company}` : ""}</span></span>
+          </label>)}
+      </div>
+    </div>
+  );
+}
+
 type Camp = { id: string; name: string; status: string; scheduled_at: string | null; created_at: string; template_id: string | null; counts: Record<string, number> };
 function Campaigns({ campaigns, templates }: { campaigns: Camp[]; templates: Tpl[] }) {
   const tenant = useActiveTenant();
@@ -210,19 +232,33 @@ function Campaigns({ campaigns, templates }: { campaigns: Camp[]; templates: Tpl
   const cancel = useServerFn(cancelEmailCampaign);
   const run = useAction();
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: "", templateId: "", lifecycle: "", source: "" });
+  const [f, setF] = useState({ name: "", templateId: "", lifecycle: "" });
+  const [mode, setMode] = useState<"seg" | "pick">("seg");
+  const [picked, setPicked] = useState<Lead[]>([]);
   const [rev, setRev] = useState<Record<string, { total: number; eligible: number; excluded: Record<string, number> }>>({});
   const [when, setWhen] = useState<Record<string, string>>({});
   const marketing = templates.filter((t) => t.kind === "marketing" && t.current_version);
   return (
     <div className="space-y-4">
       <Card title="Nova campanha">
-        <form className="flex flex-wrap gap-2" onSubmit={async (e) => { e.preventDefault(); const r = await run(create({ data: { tenantId: tenant.id, name: f.name, templateId: f.templateId, audience: { lifecycle: f.lifecycle, source: f.source } } }), "Rascunho criado"); if (r) { setF({ name: "", templateId: "", lifecycle: "", source: "" }); qc.invalidateQueries({ queryKey: ["email"] }); } }}>
-          <Input className="w-56" placeholder="Nome da campanha" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required aria-label="Nome da campanha" />
-          <NativeSelect value={f.templateId} onChange={(e) => setF({ ...f, templateId: e.target.value })} aria-label="Modelo"><option value="">Modelo de marketing…</option>{marketing.map((t) => <option key={t.id} value={t.id}>{t.name} (v{t.current_version})</option>)}</NativeSelect>
-          <NativeSelect value={f.lifecycle} onChange={(e) => setF({ ...f, lifecycle: e.target.value })} aria-label="Etapa do lead"><option value="">Todos os leads</option><option value="lead">Leads</option><option value="mql">MQL</option><option value="sql">SQL</option><option value="cliente">Clientes</option></NativeSelect>
-          <Input className="w-44" placeholder="Origem contém…" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} aria-label="Origem" />
-          <Button size="sm" type="submit" disabled={!f.templateId}>Criar rascunho</Button>
+        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); const audience = mode === "pick" ? { contactIds: picked.map((p) => p.id) } : { lifecycle: f.lifecycle }; const r = await run(create({ data: { tenantId: tenant.id, name: f.name, templateId: f.templateId, audience } }), "Rascunho criado"); if (r) { setF({ name: "", templateId: "", lifecycle: "" }); setPicked([]); qc.invalidateQueries({ queryKey: ["email"] }); } }}>
+          <div className="flex flex-wrap gap-2">
+            <Input className="w-56" placeholder="Nome da campanha" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required aria-label="Nome da campanha" />
+            <NativeSelect value={f.templateId} onChange={(e) => setF({ ...f, templateId: e.target.value })} aria-label="Modelo"><option value="">Modelo de marketing…</option>{marketing.map((t) => <option key={t.id} value={t.id}>{t.name} (v{t.current_version})</option>)}</NativeSelect>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Destinatários</p>
+            <div className="mb-2 inline-flex rounded-lg border p-0.5" role="tablist">
+              {([["seg", "Segmento"], ["pick", "Escolher leads"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`rounded-md px-3 py-1 text-sm ${mode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+            </div>
+            {mode === "seg" ? (
+              <div className="flex flex-wrap gap-1.5">
+                {[["", "Todos"], ["lead", "Leads"], ["mql", "MQL"], ["sql", "SQL"], ["cliente", "Clientes"]].map(([v, l]) => <button key={v} type="button" aria-pressed={f.lifecycle === v} onClick={() => setF({ ...f, lifecycle: v })} className={`rounded-full border px-3 py-1 text-sm ${f.lifecycle === v ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+              </div>
+            ) : <LeadPicker picked={picked} setPicked={setPicked} />}
+            <p className="mt-1.5 text-xs text-muted-foreground">Quem não autorizou ou se descadastrou fica de fora automaticamente.</p>
+          </div>
+          <Button size="sm" type="submit" disabled={!f.templateId || (mode === "pick" && !picked.length)}>Criar rascunho</Button>
         </form>
       </Card>
       {campaigns.map((c) => {

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  EMAIL_ADMIN_ROLES, EMAIL_TEST_FROM, EMAIL_TEST_HTML, EMAIL_TEST_SUBJECT, EMAIL_TEST_TEXT, EMAIL_TEST_TO,
+  EMAIL_ADMIN_ROLES, validPickedIds, EMAIL_TEST_FROM, EMAIL_TEST_HTML, EMAIL_TEST_SUBJECT, EMAIL_TEST_TEXT, EMAIL_TEST_TO,
   assertAllowedRecipient, rateLimitError, validAttemptKey,
 } from "./email-core";
 
@@ -197,12 +197,12 @@ export const installEmailPresets = createServerFn({ method: "POST" })
     return { installed: n };
   });
 
-type Audience = { lifecycle?: string; source?: string; companyId?: string };
+type Audience = { lifecycle?: string; contactIds?: string[]; companyId?: string };
 async function audienceContacts(tenantId: string, a: Audience) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   let q = db.from("contacts").select("id,name,company:companies(name)").eq("tenant_id", tenantId).limit(5000);
   if (a.lifecycle) q = q.eq("lifecycle", a.lifecycle);
-  if (a.source) q = q.ilike("source_last", `%${a.source}%`);
+  if (a.contactIds?.length) q = q.in("id", a.contactIds.slice(0, 200));
   if (a.companyId) q = q.eq("company_id", a.companyId);
   const { data: cs } = await q;
   const ids = (cs ?? []).map((c) => c.id);
@@ -221,7 +221,7 @@ async function audienceContacts(tenantId: string, a: Audience) {
 
 export const createEmailCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), name: str(i.name, 120), templateId: str(i.templateId, 64), audience: { lifecycle: str((i.audience as Audience)?.lifecycle, 40) || undefined, source: str((i.audience as Audience)?.source, 80) || undefined } }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), name: str(i.name, 120), templateId: str(i.templateId, 64), audience: (i.audience as Audience)?.contactIds ? { contactIds: validPickedIds((i.audience as Audience).contactIds) } : { lifecycle: str((i.audience as Audience)?.lifecycle, 40) || undefined } }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await access(sb, data.tenantId, true);
@@ -375,4 +375,25 @@ export const sendEmailDraft = createServerFn({ method: "POST" })
     const r = await processEmailQueue(1, [d.id]);
     const { data: after } = await supabaseAdmin.from("email_recipients").select("status,reason").eq("id", d.id).single();
     return { status: after?.status ?? r[0]?.status, reason: after?.reason ?? null };
+  });
+
+/** Busca leads com e-mail para escolher à mão (envio simples/urgente). */
+export const searchEmailLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; q: string }) => ({ tenantId: str(i?.tenantId, 64), q: str(i?.q, 80) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await access(sb, data.tenantId, true);
+    const term = data.q.replace(/[%,()]/g, " ").trim();
+    let q = sb.from("contact_identities").select("contact_id,normalized_value").eq("tenant_id", data.tenantId).eq("channel", "email").limit(30);
+    if (term) {
+      const { data: byName } = await sb.from("contacts").select("id").eq("tenant_id", data.tenantId).ilike("name", `%${term}%`).limit(30);
+      const ids = (byName ?? []).map((c) => c.id);
+      q = ids.length ? q.or(`normalized_value.ilike.%${term}%,contact_id.in.(${ids.join(",")})`) : q.ilike("normalized_value", `%${term}%`);
+    }
+    const { data: idn } = await q;
+    const ids = [...new Set((idn ?? []).map((x) => x.contact_id))];
+    if (!ids.length) return [];
+    const { data: cs } = await sb.from("contacts").select("id,name,company:companies(name)").eq("tenant_id", data.tenantId).in("id", ids);
+    return (cs ?? []).map((c) => ({ id: c.id, name: c.name ?? "", company: (c.company as { name: string } | null)?.name ?? "", email: (idn ?? []).find((x) => x.contact_id === c.id)?.normalized_value ?? "" }));
   });

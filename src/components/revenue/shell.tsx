@@ -91,7 +91,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
           )}
           <span aria-hidden className="mt-2 flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-border text-xs font-semibold uppercase text-sidebar-foreground">{(email ?? tenant?.name ?? "A").slice(0, 1)}</span>
         </aside>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col bg-sidebar">
           <header className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-sidebar px-4 text-sidebar-foreground">
             <div className="relative max-w-md flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60" />
@@ -146,7 +146,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
               </DropdownMenu>
             </div>
           </header>
-          <main className="min-w-0 flex-1">{children}</main>
+          <main className="min-w-0 flex-1 rounded-tl-2xl bg-background">{children}</main>
         </div>
       </div>
     </TooltipProvider>

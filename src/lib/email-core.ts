@@ -1,5 +1,16 @@
 // Regras puras do e-mail de teste (Resend, modo teste). Sem segredos aqui.
 export const EMAIL_TEST_FROM = "Azify <onboarding@resend.dev>";
+/** Remetente padrão: domínio verificado no Resend. */
+export const EMAIL_DEFAULT_FROM = "Azify <noreply@os.azify.com>";
+export const EMAIL_MAX_PICKED = 200;
+/** Lista escolhida à mão: 1 a 200 ids únicos no formato uuid. */
+export function validPickedIds(v: unknown): string[] {
+  const arr = Array.isArray(v) ? v.map(String) : [];
+  const ids = [...new Set(arr.filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
+  if (!ids.length) throw new Error("Escolha pelo menos um lead");
+  if (ids.length > EMAIL_MAX_PICKED) throw new Error(`Máximo de ${EMAIL_MAX_PICKED} leads por envio`);
+  return ids;
+}
 export const EMAIL_TEST_TO = "azifymarketing@gmail.com";
 export const EMAIL_TEST_SUBJECT = "Azify · teste de conexão Resend";
 export const EMAIL_TEST_TEXT = "Sua conexão de teste de e-mail da Azify foi configurada. Este envio é apenas de validação.";
