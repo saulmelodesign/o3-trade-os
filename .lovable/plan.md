@@ -31,3 +31,8 @@ O fluxo continua: Criar rascunho → Revisar público → Confirmar/Agendar. Que
 - Abrir a página não envia nada; dispensada não reaparece; mensagem nova torna a sugestão desatualizada e bloqueia aprovar a versão antiga; grupo pausado não envia; estado vazio quando faltar histórico.
 - Envio pela fila de saída com chave única por sugestão/versão/grupo (sem duplicar em clique duplo/recarga); registra original, texto revisado, versão de contexto, quem revisou, datas e ID da mensagem.
 - Técnico: reutilizar as funções/tabela de sugestões de Suporte com contexto "comunidade" (sem tabelas novas se a existente servir); aprovar não altera o playbook.
+
+# E-mail real pelo domínio os.azify.com
+- Sai do modo teste: remetente passa a ser `Azify <contato@os.azify.com>` (ajustável), e campanhas/envios urgentes chegam aos leads de verdade.
+- Continua respeitando consentimento, descadastro e limites; o botão "Testar conexão" segue existindo.
+- Técnico: em `email-core.ts`, remetente vindo de constante do domínio verificado; remover o bloqueio de destinatário fixo só para envios da fila (checagem de elegibilidade mantida); checar no Resend que o domínio está verificado antes do primeiro envio; atualizar a regra correspondente no AGENTS.md/memória.
