@@ -21,6 +21,7 @@ const NAV = [
   { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
   { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/crm", label: "CRM e oportunidades", icon: Briefcase },
+  { to: "/email", label: "E-mail", icon: Mail },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/cadencias", label: "Cadências", icon: Repeat },
   { to: "/sdr", label: "SDR / disparos", icon: Send },
@@ -30,7 +31,6 @@ const NAV = [
   { to: "/relacionamento", label: "Relacionamento", icon: HeartHandshake },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
   { to: "/paginas", label: "Landing pages", icon: Globe },
-  { to: "/email", label: "E-mail", icon: Mail },
   { to: "/relatorios", label: "Relatórios e forecast", icon: BarChart3 },
 ] as const;
 

@@ -19,28 +19,44 @@ async function gw(path: string, init: RequestInit = {}) {
   return fetch(`${GATEWAY}${path}`, { ...init, headers: { "Content-Type": "application/json", Authorization: `Bearer ${k.lovable}`, "X-Connection-Api-Key": k.resend, ...(init.headers ?? {}) } });
 }
 
-type EmailSettings = { from?: string };
+type EmailSettings = { from?: string; sendConfirmedFrom?: string };
 export async function tenantEmailSettings(tenantId: string): Promise<EmailSettings> {
   const { data } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
   const e = ((data?.settings as { email?: EmailSettings } | null)?.email ?? {}) as EmailSettings;
   return { ...e, from: e.from || EMAIL_DEFAULT_FROM };
 }
 
-/** Consulta o Resend: o domínio do remetente está verificado? */
-export async function domainStatus(from: string | undefined): Promise<{ verified: boolean; detail: string }> {
-  if (!from) return { verified: false, detail: "Remetente não configurado" };
+export type SenderState = "verified" | "unverified" | "no_permission" | "error";
+/**
+ * Estado do remetente. A conexão Resend com "Sending access" não pode listar domínios (403):
+ * isso vira "no_permission" — nunca "domínio não verificado". Nesse caso o remetente só é
+ * liberado depois de um envio de teste aceito pelo Resend com esse mesmo endereço (confirmedFrom).
+ */
+export async function domainStatus(from: string | undefined, confirmedFrom?: string): Promise<{ verified: boolean; state: SenderState; detail: string }> {
+  if (!from) return { verified: false, state: "unverified", detail: "Remetente não configurado" };
   const domain = from.match(/@([^>\s]+)>?$/)?.[1]?.toLowerCase();
-  if (!domain) return { verified: false, detail: "Remetente inválido" };
-  if (domain === "resend.dev") return { verified: false, detail: "resend.dev só entrega para o dono da conta" };
+  if (!domain) return { verified: false, state: "unverified", detail: "Remetente inválido" };
+  if (domain === "resend.dev") return { verified: false, state: "unverified", detail: "resend.dev só entrega para o dono da conta" };
+  const confirmed = !!confirmedFrom && confirmedFrom.trim().toLowerCase() === from.trim().toLowerCase();
   try {
     const r = await gw("/domains");
-    if (!r.ok) return { verified: false, detail: `Resend respondeu ${r.status}` };
-    const j = (await r.json()) as { data?: { name: string; status: string }[] };
+    if (r.status === 401 || r.status === 403) {
+      return confirmed
+        ? { verified: true, state: "verified", detail: `Envio por ${domain} confirmado por teste aceito pelo Resend (a conexão não tem permissão para consultar domínios)` }
+        : { verified: false, state: "no_permission", detail: "Sem permissão para consultar a verificação: a conexão Resend só envia. Use \"Testar remetente\" para confirmar" };
+    }
+    if (!r.ok) {
+      let msg = ""; try { const j = await r.json() as { message?: string }; msg = j.message ?? ""; } catch { /* sem corpo */ }
+      return { verified: confirmed, state: confirmed ? "verified" : "error", detail: `Consulta de domínios falhou (${r.status})${msg ? `: ${msg}` : ""}` };
+    }
+    const j = (await r.json()) as { data?: { name: string; status: string; capabilities?: { sending?: string } }[] };
     const d = (j.data ?? []).find((x) => x.name.toLowerCase() === domain);
-    if (!d) return { verified: false, detail: `Domínio ${domain} não cadastrado no Resend` };
-    return { verified: d.status === "verified", detail: d.status === "verified" ? `Domínio ${domain} verificado` : `Domínio ${domain}: ${d.status}` };
+    if (!d) return { verified: false, state: "unverified", detail: `Domínio ${domain} não está nesta conta Resend` };
+    // Só o envio importa: recebimento (MX) pendente deixa o status geral "partially_verified".
+    const sendOk = d.status === "verified" || d.status === "partially_verified" || d.capabilities?.sending === "enabled";
+    return { verified: sendOk, state: sendOk ? "verified" : "unverified", detail: sendOk ? `Envio por ${domain} verificado${d.status !== "verified" ? " (recebimento pendente, não afeta envio)" : ""}` : `Domínio ${domain}: ${d.status}` };
   } catch {
-    return { verified: false, detail: "Falha ao consultar o Resend" };
+    return { verified: confirmed, state: confirmed ? "verified" : "error", detail: "Falha ao consultar o Resend" };
   }
 }
 
@@ -116,7 +132,7 @@ export async function processEmailQueue(limit = 20, onlyIds?: string[]) {
     if (!elig.ok) { await finish({ status: "suprimido", reason: elig.reason }); continue; }
     if (!domainCache.has(row.tenant_id)) {
       const s = await tenantEmailSettings(row.tenant_id);
-      const d = await domainStatus(s.from);
+      const d = await domainStatus(s.from, s.sendConfirmedFrom);
       domainCache.set(row.tenant_id, { from: d.verified && s.from ? s.from : EMAIL_TEST_FROM, verified: d.verified });
     }
     const dom = domainCache.get(row.tenant_id)!;

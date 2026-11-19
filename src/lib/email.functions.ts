@@ -127,7 +127,7 @@ export const emailOverview = createServerFn({ method: "POST" })
     for (const r of counts ?? []) { const c = (byCamp[r.campaign_id!] ??= {}); c[r.status] = (c[r.status] ?? 0) + 1; }
     const { tenantEmailSettings, domainStatus } = await import("./email.server");
     const settings = await tenantEmailSettings(data.tenantId);
-    const dom = await domainStatus(settings.from);
+    const dom = await domainStatus(settings.from, settings.sendConfirmedFrom);
     const supCount: Record<string, number> = {};
     for (const s of sup.data ?? []) supCount[s.reason] = (supCount[s.reason] ?? 0) + 1;
     return {
@@ -135,7 +135,7 @@ export const emailOverview = createServerFn({ method: "POST" })
       campaigns: (camps.data ?? []).map((c) => ({ ...c, counts: byCamp[c.id] ?? {} })),
       recipients: recs.data ?? [],
       suppressions: supCount,
-      sender: { from: settings.from ?? null, verified: dom.verified, detail: dom.detail, configured: !!process.env["RESEND_API_KEY"], webhook: !!process.env["RESEND_WEBHOOK_SECRET"] },
+      sender: { from: settings.from ?? null, verified: dom.verified, state: dom.state, detail: dom.detail, configured: !!process.env["RESEND_API_KEY"], webhook: !!process.env["RESEND_WEBHOOK_SECRET"] },
     };
   });
 
@@ -148,10 +148,46 @@ export const saveEmailSender = createServerFn({ method: "POST" })
     if (data.from && !/^[^<>]{1,80}<[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+>$|^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.from)) throw new Error("Use o formato Nome <email@dominio.com>");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: t } = await supabaseAdmin.from("tenants").select("settings").eq("id", data.tenantId).single();
-    const settings = { ...((t?.settings as Record<string, unknown>) ?? {}), email: { from: data.from || undefined } };
-    await supabaseAdmin.from("tenants").update({ settings }).eq("id", data.tenantId);
+    const prev = ((t?.settings as Record<string, unknown>) ?? {}) as { email?: { sendConfirmedFrom?: string } };
+    // Salvar não depende da consulta de domínios (a conexão pode ter só permissão de envio).
+    const settings = { ...prev, email: { from: data.from || undefined, sendConfirmedFrom: prev.email?.sendConfirmedFrom } };
+    const { error } = await supabaseAdmin.from("tenants").update({ settings }).eq("id", data.tenantId);
+    if (error) throw new Error("Não foi possível salvar o remetente");
     const { domainStatus } = await import("./email.server");
-    return domainStatus(data.from);
+    const st = await domainStatus(data.from, prev.email?.sendConfirmedFrom);
+    return { ...st, detail: `Remetente salvo. ${st.detail}` };
+  });
+
+/** Teste explícito do remetente salvo: envia só para o destinatário de teste; aceito → libera o remetente. */
+export const testEmailSender = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string }) => ({ tenantId: str(i?.tenantId, 64) }))
+  .handler(async ({ data, context }) => {
+    const { data: ok } = await context.supabase.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin"] });
+    if (!ok) throw new Error("Somente administradores");
+    const lovableKey = process.env["LOVABLE_API_KEY"]; const resendKey = process.env["RESEND_API_KEY"];
+    if (!lovableKey || !resendKey) throw new Error("Conexão Resend não configurada no servidor");
+    const { tenantEmailSettings } = await import("./email.server");
+    const s = await tenantEmailSettings(data.tenantId);
+    const from = s.from!;
+    const res = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": resendKey },
+      body: JSON.stringify({ from, to: [EMAIL_TEST_TO], subject: "Azify OS · teste do remetente", html: `<p>Teste do remetente <b>${from.replace(/[<>&]/g, "")}</b> enviado pelo Azify OS.</p>`, text: `Teste do remetente ${from} enviado pelo Azify OS.` }),
+    });
+    const body = await res.text();
+    if (!res.ok) {
+      let msg = body.slice(0, 300); try { const j = JSON.parse(body); msg = j.message || j.error || msg; } catch { /* texto */ }
+      console.error(`Resend teste do remetente recusado [${res.status}]`);
+      throw new Error(`Envio de teste recusado pelo Resend (${res.status}): ${msg}`);
+    }
+    const id = (JSON.parse(body) as { id?: string }).id;
+    if (!id) throw new Error("Resend não retornou ID do envio");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: t } = await supabaseAdmin.from("tenants").select("settings").eq("id", data.tenantId).single();
+    const prev = ((t?.settings as Record<string, unknown>) ?? {}) as { email?: Record<string, unknown> };
+    await supabaseAdmin.from("tenants").update({ settings: { ...prev, email: { ...(prev.email ?? {}), from, sendConfirmedFrom: from } } }).eq("id", data.tenantId);
+    return { id, detail: `Aceito pelo Resend para ${EMAIL_TEST_TO} (entrega ainda não confirmada). Remetente liberado.` };
   });
 
 export const saveEmailTemplate = createServerFn({ method: "POST" })

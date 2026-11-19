@@ -8,7 +8,7 @@ import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
   campaignPreview, requestEmailOptin, sendCampaignTest, cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
-  reviewEmailCampaign, saveEmailSender, saveEmailTemplate,
+  reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate,
 } from "@/lib/email.functions";
 import { EMAIL_LOGO_PATH, EMAIL_ORIGIN, EMAIL_VARS, renderSimpleEmail, renderVars, sanitizeEmailHtml, type SimpleEmail } from "@/lib/email-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
@@ -143,18 +143,20 @@ function OpsTemplates({ list, onOpen }: { list: Tpl[]; onOpen: (id: string) => v
   );
 }
 
-function SenderCard({ sender }: { sender: { from: string | null; verified: boolean; detail: string; configured: boolean; webhook: boolean } }) {
+function SenderCard({ sender }: { sender: { from: string | null; verified: boolean; state: string; detail: string; configured: boolean; webhook: boolean } }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailSender);
+  const test = useServerFn(testEmailSender);
   const run = useAction();
   const [from, setFrom] = useState(sender.from ?? "");
   return (
-    <Card title="Remetente" actions={<Pill tone={sender.verified ? "ok" : "danger"}>{sender.verified ? "domínio verificado" : "modo teste"}</Pill>}>
+    <Card title="Remetente" actions={<Pill tone={sender.verified ? "ok" : sender.state === "no_permission" ? "warn" : "danger"}>{sender.verified ? "envio liberado" : sender.state === "no_permission" ? "verificação não consultada" : "modo teste"}</Pill>}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Input className="max-w-sm" placeholder="Azify <contato@azify.com>" value={from} onChange={(e) => setFrom(e.target.value)} disabled={tenant.role !== "admin"} aria-label="Remetente" />
-        {tenant.role === "admin" && <Button size="sm" variant="outline" onClick={() => run(save({ data: { tenantId: tenant.id, from } }), (r) => r.detail)}>Salvar e verificar</Button>}
+        {tenant.role === "admin" && <Button size="sm" variant="outline" onClick={() => run(save({ data: { tenantId: tenant.id, from } }), (r) => r.detail)}>Salvar</Button>}
+        {tenant.role === "admin" && <Button size="sm" variant="ghost" onClick={() => run(test({ data: { tenantId: tenant.id } }), (r) => r.detail)}>Testar remetente</Button>}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{sender.detail}. {sender.verified ? "Envios a clientes liberados." : "Até verificar o domínio no Resend, só o destinatário de teste recebe; os demais ficam “bloqueados” com o motivo."} {sender.configured ? "" : "Conexão Resend ausente. "}{sender.webhook ? "Status de entrega ativo." : "Status de entrega (webhook) ainda não configurado."}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{sender.detail}. {sender.verified ? "Envios a clientes liberados." : "Até confirmar o remetente, só o destinatário de teste recebe; os demais ficam “bloqueados” com o motivo. “Testar remetente” envia um e-mail só para azifymarketing@gmail.com."} {sender.configured ? "" : "Conexão Resend ausente. "}{sender.webhook ? "Status de entrega ativo." : "Status de entrega (webhook) ainda não configurado."}</p>
     </Card>
   );
 }
