@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Send, StickyNote, UserCheck, Hourglass } from "lucide-react";
+import { Bot, Plus, Send, StickyNote, UserCheck, Hourglass } from "lucide-react";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows } from "@/hooks/use-rows";
 import { getLead } from "@/lib/crm.functions";
-import { draftAssistantReply, ensureIntegration, kickConversation, sendConversationMessage, setHandling, setOptOut, simulateInbound } from "@/lib/revenue.functions";
+import { draftAssistantReply, ensureIntegration, kickConversation, sendConversationMessage, setHandling, setOptOut, simulateInbound, startConversation } from "@/lib/revenue.functions";
 import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, fmtDT, uid } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ function Inbox() {
       {integ.data?.paused && integ.data.mode === "real" && <div className="mb-3"><ErrorState message={`Canal desconectado: envios pausados até reconectar. ${integ.data.last_error ?? ""}`} /></div>}
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[300px_1fr_300px]">
         <Card className="flex min-h-0 flex-col p-2">
+          <NewConversation onOpen={(id) => { setSel(id); convs.refetch(); }} />
           <NativeSelect value={queue} onChange={(e) => setQueue(e.target.value)} aria-label="Fila" className="mb-2 w-full">
             <option value="todas">Todas as filas</option><option value="comercial">Comercial</option><option value="suporte">Suporte</option><option value="humano">Pedido de humano</option>
             <option value="ia">Com o assistente</option><option value="espera">Aguardando humano</option>
@@ -64,6 +65,23 @@ function Inbox() {
         {current ? <ContextPanel conv={current} /> : <Card><p className="text-sm text-muted-foreground">Contexto do contato e do negócio aparece aqui.</p></Card>}
       </div>
     </div>
+  );
+}
+
+function NewConversation({ onOpen }: { onOpen: (id: string) => void }) {
+  const tenant = useActiveTenant();
+  const start = useServerFn(startConversation);
+  const run = useAction();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ phone: "", name: "", consent: false });
+  if (!open) return <Button size="sm" variant="outline" className="mb-2 w-full" onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" />Nova conversa</Button>;
+  return (
+    <form className="mb-2 space-y-2 rounded-lg border p-2" onSubmit={async (e) => { e.preventDefault(); const r = await run(start({ data: { tenantId: tenant.id, ...f } }), (x) => x.existing ? "Conversa já existia — aberta" : "Conversa criada"); if (r) { onOpen(r.id); setOpen(false); setF({ phone: "", name: "", consent: false }); } }}>
+      <Input placeholder="DDD + número" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} aria-label="Telefone" required />
+      <Input placeholder="Nome (opcional)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Nome" />
+      <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} className="mt-0.5" />Esta pessoa autorizou receber mensagens</label>
+      <div className="flex gap-2"><Button size="sm" type="submit" disabled={!f.consent || !f.phone}>Abrir conversa</Button><Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button></div>
+    </form>
   );
 }
 

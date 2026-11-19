@@ -524,8 +524,11 @@ export const setCampaignStatus = createServerFn({ method: "POST" })
         await sb.from("campaign_recipients").update({ outbox_key: key }).eq("id", r.id);
       }
       await sb.from("campaigns").update({ status, scheduled_at: runAt }).eq("id", camp.id);
+      // cron só roda no app publicado: "Enviar agora" processa a fila na hora
+      if (data.action === "iniciar") { const { processOutbox } = await import("./revenue.server"); for (let i = 0; i < 5; i++) { const r = await processOutbox(20); if (!r.length) break; } }
     } else {
       await sb.from("campaigns").update({ status }).eq("id", camp.id);
+      if (data.action === "retomar") { const { processOutbox } = await import("./revenue.server"); for (let i = 0; i < 5; i++) { const r = await processOutbox(20); if (!r.length) break; } }
     }
     return { status };
   });
@@ -793,4 +796,42 @@ export const assistantLab = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { labReply } = await import("./revenue.server");
     return labReply(supabaseAdmin, data.tenantId, data.history, data.style);
+  });
+
+// Inicia conversa ativa com um número novo (exige autorização declarada). Assistente desligada: abordagem ativa é humana.
+export const startConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; phone: string; name?: string; consent: boolean }) => {
+    if (!i.consent) throw new Error("Confirme que a pessoa autorizou receber mensagens");
+    let d = String(i.phone ?? "").replace(/\D/g, "");
+    if (d.length === 10 || d.length === 11) d = "55" + d;
+    if (d.length < 12 || d.length > 13) throw new Error("Telefone inválido — use DDD + número");
+    return { tenantId: i.tenantId, phone: d, name: String(i.name ?? "").trim().slice(0, 120) };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase: sb, userId } = context as Ctx;
+    await member(sb, data.tenantId, undefined, { seller: true });
+    const { phoneVariants } = await import("./revenue-core");
+    const { data: me } = await sb.rpc("my_membership", { _tenant: data.tenantId });
+    const seller = await isSeller(sb, data.tenantId);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    let iq = db.from("integrations").select("id").eq("tenant_id", data.tenantId);
+    iq = seller ? iq.eq("owner_membership_id", me) : iq.eq("is_central", true);
+    const { data: integ } = await iq.limit(1).maybeSingle();
+    if (!integ) throw new Error(seller ? "Conecte seu WhatsApp antes" : "WhatsApp da empresa não configurado");
+    const variants = phoneVariants(data.phone);
+    const { data: existing } = await db.from("conversations").select("id").eq("tenant_id", data.tenantId).eq("integration_id", integ.id).in("chat_key", variants).limit(1);
+    if (existing?.[0]) return { id: existing[0].id as string, existing: true };
+    const { data: idn } = await db.from("contact_identities").select("contact_id").eq("tenant_id", data.tenantId).in("channel", ["phone", "whatsapp"]).in("normalized_value", variants).limit(1);
+    let contactId: string | null = idn?.[0]?.contact_id ?? null;
+    if (!contactId) {
+      const { data: c, error } = await db.from("contacts").insert({ tenant_id: data.tenantId, name: data.name || `+${data.phone}`, source_first: "Conversa iniciada", source_last: "Conversa iniciada", owner_id: userId }).select("id").single();
+      if (error) throw new Error(error.message);
+      contactId = c.id;
+      await db.from("contact_identities").insert({ tenant_id: data.tenantId, contact_id: contactId, channel: "whatsapp", provider: "zapi", normalized_value: data.phone });
+    }
+    await db.from("activities").insert({ tenant_id: data.tenantId, contact_id: contactId, kind: "consent", description: "Autorização para WhatsApp declarada ao iniciar conversa", actor_id: userId });
+    const { data: conv, error } = await db.from("conversations").upsert({ tenant_id: data.tenantId, integration_id: integ.id, chat_key: data.phone, is_group: false, title: data.name || `+${data.phone}`, contact_id: contactId, handling: "humano", last_message_at: new Date().toISOString() }, { onConflict: "tenant_id,integration_id,chat_key" }).select("id").single();
+    if (error) throw new Error(error.message);
+    return { id: conv.id as string, existing: false };
   });

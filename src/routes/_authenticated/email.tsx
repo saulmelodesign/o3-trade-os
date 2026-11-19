@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Monitor, Smartphone } from "lucide-react";
+import { ArrowLeft, Mail, Monitor, Plus, Search, Settings, Smartphone, Workflow } from "lucide-react";
+import { Badge, Banner, Page, PageHeading, Section, StatGrid } from "@/components/revenue/page";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
@@ -10,7 +11,7 @@ import {
   reviewEmailCampaign, saveEmailSender, saveEmailTemplate,
 } from "@/lib/email.functions";
 import { EMAIL_VARS, renderSimpleEmail, renderVars, sanitizeEmailHtml, type SimpleEmail } from "@/lib/email-core";
-import { ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
+import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,38 +41,91 @@ function EmailPage() {
   const q = useQuery({ queryKey: ["email", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
   const run = useAction();
   const now = useServerFn(processEmailsNow);
+  const [tab, setTab] = useState("campanhas");
+  const [showSender, setShowSender] = useState(false);
+  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [search, setSearch] = useState("");
+  if (q.isLoading) return <Page><LoadingState /></Page>;
+  if (q.error || !q.data) return <Page><ErrorState message={(q.error as Error)?.message ?? "Erro"} /></Page>;
+  const d = q.data;
+  if (editing) {
+    const t = d.templates.find((x) => x.id === editing) ?? null;
+    return (
+      <Page>
+        <PageHeading title={t ? `Editar e-mail · ${t.name}` : "Criar e-mail"} subtitle="Edite à esquerda; a prévia ao lado mostra exatamente o que o contato recebe." actions={<Button variant="outline" size="sm" onClick={() => setEditing(null)}><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Button>} />
+        <Editor key={`${editing}-${t?.current_version ?? 0}`} tpl={t} onSaved={(id) => setEditing(id)} />
+      </Page>
+    );
+  }
+  const marketing = d.templates.filter((t) => t.kind === "marketing");
+  const ops = d.templates.filter((t) => t.kind !== "marketing");
+  const camps = d.campaigns.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase()));
   return (
-    <div className="space-y-4 p-6 lg:px-8">
-      <PageTitle title="E-mail" subtitle="Modelos, campanhas e envios. Marketing só para quem aceitou; descadastro em todo e-mail." actions={<Button size="sm" variant="outline" onClick={() => run(now({ data: { tenantId: tenant.id } }), (r) => `${r.processed} envios processados`)}>Processar fila agora</Button>} />
-      {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
-        <>
-          <SenderCard sender={q.data.sender} />
-          <Tabs defaultValue="modelos">
-            <TabsList><TabsTrigger value="modelos">Modelos</TabsTrigger><TabsTrigger value="campanhas">Campanhas</TabsTrigger><TabsTrigger value="envios">Envios</TabsTrigger></TabsList>
-            <TabsContent value="modelos" className="pt-4"><Templates templates={q.data.templates} /></TabsContent>
-            <TabsContent value="campanhas" className="pt-4"><Campaigns campaigns={q.data.campaigns} templates={q.data.templates} /></TabsContent>
-            <TabsContent value="envios" className="pt-4">
-              <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Stat label="Descadastrados" value={q.data.suppressions.descadastro ?? 0} />
-                <Stat label="Devolvidos" value={q.data.suppressions.devolucao ?? 0} />
-                <Stat label="Reclamações" value={q.data.suppressions.reclamacao ?? 0} />
-                <Stat label="Últimos envios" value={q.data.recipients.length} />
-              </div>
-              <Card title="Últimos envios">
-                {!q.data.recipients.length ? <p className="text-sm text-muted-foreground">Nenhum envio ainda.</p> : (
-                  <ul className="divide-y text-sm">{q.data.recipients.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <span><span className="font-medium">{(r.contact as { name: string } | null)?.name ?? r.email}</span> <span className="text-xs text-muted-foreground">{r.email} · {r.kind === "marketing" ? "marketing" : "operação"}{r.purpose ? ` · ${r.purpose}` : ""}</span></span>
-                      <span className="flex items-center gap-2 text-xs text-muted-foreground">{fmtDT(r.created_at)} <Pill tone={tone(r.status)}>{STATUS_LABEL[r.status] ?? r.status}</Pill></span>
-                      {r.reason && <p className="w-full text-xs text-muted-foreground">{r.reason}</p>}
-                    </li>))}</ul>
-                )}
-                <p className="mt-2 text-xs text-muted-foreground">“Aceito” = o Resend recebeu; “entregue” só aparece com a confirmação do Resend. Cliques são um sinal, não prova de leitura.</p>
-              </Card>
-            </TabsContent>
-          </Tabs>
-        </>
-      )}
+    <Page>
+      <PageHeading title="E-mail" subtitle="Marketing e transacionais com contexto, no mesmo cadastro do lead."
+        actions={<><Button size="sm" variant="outline" onClick={() => setShowSender(!showSender)}><Settings className="mr-1 h-4 w-4" />Configurar Resend</Button><Button size="sm" onClick={() => setEditing("new")}><Plus className="mr-1 h-4 w-4" />Novo e-mail</Button></>} />
+      <Banner icon={Mail} title={d.sender.verified ? "Envios liberados" : "Modo teste"} text={d.sender.verified ? "Marketing só para quem aceitou; descadastro incluído em todo e-mail." : "Até verificar o domínio no Resend, só o destinatário de teste recebe. Os demais ficam bloqueados com o motivo."} action={<Button size="sm" variant="ghost" onClick={() => run(now({ data: { tenantId: tenant.id } }), (r) => `${r.processed} envios processados`)}>Processar fila</Button>} />
+      {showSender && <SenderCard sender={d.sender} />}
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList><TabsTrigger value="campanhas">Campanhas</TabsTrigger><TabsTrigger value="modelos">Modelos</TabsTrigger><TabsTrigger value="transacionais">Transacionais</TabsTrigger><TabsTrigger value="envios">Envios</TabsTrigger></TabsList>
+        <TabsContent value="campanhas" className="space-y-4 pt-4">
+          <div className="flex items-center gap-3"><div className="relative w-72"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Buscar campanha…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar campanhas" /></div><span className="text-xs text-muted-foreground">{camps.length} comunicações</span></div>
+          <Campaigns campaigns={camps} templates={d.templates} />
+        </TabsContent>
+        <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={setEditing} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
+        <TabsContent value="transacionais" className="pt-4"><OpsTemplates list={ops} onOpen={setEditing} /></TabsContent>
+        <TabsContent value="envios" className="pt-4">
+          <StatGrid items={[{ label: "Descadastrados", value: d.suppressions.descadastro ?? 0, icon: Mail }, { label: "Devolvidos", value: d.suppressions.devolucao ?? 0, icon: Mail }, { label: "Reclamações", value: d.suppressions.reclamacao ?? 0, icon: Mail }, { label: "Últimos envios", value: d.recipients.length, icon: Mail }]} />
+          <Section title="Últimos envios" className="mt-4">
+            {!d.recipients.length ? <p className="text-sm text-muted-foreground">Nenhum envio ainda.</p> : (
+              <ul className="divide-y text-sm">{d.recipients.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span><span className="font-medium">{(r.contact as { name: string } | null)?.name ?? r.email}</span> <span className="text-xs text-muted-foreground">{r.email} · {r.kind === "marketing" ? "marketing" : "operação"}{r.purpose ? ` · ${r.purpose}` : ""}</span></span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">{fmtDT(r.created_at)} <Pill tone={tone(r.status)}>{STATUS_LABEL[r.status] ?? r.status}</Pill></span>
+                  {r.reason && <p className="w-full text-xs text-muted-foreground">{r.reason}</p>}
+                </li>))}</ul>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">“Aceito” = o Resend recebeu; “entregue” só aparece com a confirmação do Resend.</p>
+          </Section>
+        </TabsContent>
+      </Tabs>
+    </Page>
+  );
+}
+
+function TemplateGrid({ list, onOpen, empty }: { list: Tpl[]; onOpen: (id: string) => void; empty: string }) {
+  if (!list.length) return <Section><p className="text-sm text-muted-foreground">{empty}</p></Section>;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.map((t) => {
+      const v = t.versions.find((x) => x.version === t.current_version);
+      return (
+        <article key={t.id} className="rounded-[14px] border bg-card p-5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Mail className="h-4 w-4" /></span>
+          <h3 className="mt-4 font-semibold">{t.name}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{v?.mode === "html" ? "HTML personalizado" : "Modelo simples com imagem de cabeçalho"} · v{t.current_version}</p>
+          {v?.subject && <p className="mt-1 truncate text-xs text-muted-foreground">Assunto: {v.subject}</p>}
+          <Button size="sm" variant="secondary" className="mt-5" onClick={() => onOpen(t.id)}>Usar modelo</Button>
+        </article>);
+    })}</div>
+  );
+}
+
+function OpsTemplates({ list, onOpen }: { list: Tpl[]; onOpen: (id: string) => void }) {
+  const tenant = useActiveTenant();
+  const install = useServerFn(installEmailPresets);
+  const run = useAction();
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => run(install({ data: { tenantId: tenant.id } }), (r) => r.installed ? `${r.installed} modelos instalados` : "Modelos já instalados")}>Instalar modelos de operação</Button></div>
+      <div className="grid gap-4 sm:grid-cols-2">{list.map((t) => (
+        <article key={t.id} className="rounded-[14px] border bg-card p-5">
+          <div className="flex items-center justify-between"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Workflow className="h-4 w-4" /></span><Badge tone="purple">Transacional</Badge></div>
+          <h3 className="mt-4 font-semibold">{t.name}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t.purpose ?? "Disparado por uma ação do contato"}</p>
+          <Button size="sm" variant="secondary" className="mt-5" onClick={() => onOpen(t.id)}>Editar modelo</Button>
+        </article>))}
+        {!list.length && <Section><p className="text-sm text-muted-foreground">Instale os modelos de operação (confirmação de reunião, lembrete, inscrição, atendimento).</p></Section>}
+      </div>
     </div>
   );
 }
@@ -93,25 +147,6 @@ function SenderCard({ sender }: { sender: { from: string | null; verified: boole
 }
 
 type Tpl = { id: string; name: string; kind: string; purpose: string | null; current_version: number; versions: { version: number; mode: string; subject: string; preheader: string | null; blocks: unknown; html: string | null; created_at: string }[] };
-function Templates({ templates }: { templates: Tpl[] }) {
-  const tenant = useActiveTenant();
-  const install = useServerFn(installEmailPresets);
-  const run = useAction();
-  const [sel, setSel] = useState<string | "new" | null>(null);
-  const t = templates.find((x) => x.id === sel);
-  return (
-    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-      <Card title="Modelos" actions={<Button size="sm" onClick={() => setSel("new")}>Novo</Button>}>
-        <ul className="space-y-1">{templates.map((x) => (
-          <li key={x.id}><button onClick={() => setSel(x.id)} className={`w-full rounded-lg p-2 text-left text-sm hover:bg-muted ${sel === x.id ? "bg-muted" : ""}`}>{x.name} <Pill tone={x.kind === "marketing" ? "primary" : "muted"}>{x.kind === "marketing" ? "marketing" : "operação"}</Pill> <span className="text-xs text-muted-foreground">v{x.current_version}</span></button></li>
-        ))}</ul>
-        <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => run(install({ data: { tenantId: tenant.id } }), (r) => r.installed ? `${r.installed} modelos de operação instalados` : "Modelos de operação já instalados")}>Instalar modelos de operação</Button>
-      </Card>
-      {sel ? <Editor key={`${sel}-${t?.current_version ?? 0}`} tpl={t ?? null} onSaved={(id) => setSel(id)} /> : <Card><p className="text-sm text-muted-foreground">Escolha um modelo ou crie um novo.</p></Card>}
-    </div>
-  );
-}
-
 function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => void }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailTemplate);
@@ -129,13 +164,17 @@ function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => vo
   const preview = useMemo(() => renderVars(mode === "html" ? sanitizeEmailHtml(html) : renderSimpleEmail(b, preheader), { nome: "Ana Souza", primeiro_nome: "Ana", empresa: "Empresa Exemplo", link_descadastro: "#" }), [mode, html, b, preheader]);
   const set = (k: keyof SimpleEmail) => (e: { target: { value: string } }) => setB({ ...b, [k]: e.target.value });
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Card title={tpl ? `Editar · v${tpl.current_version}` : "Novo modelo"}>
         <div className="grid gap-2 text-sm">
           <Input placeholder="Nome interno" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome interno" />
           <div className="flex gap-2">
             <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)} disabled={!!tpl?.purpose} aria-label="Tipo"><option value="marketing">Marketing (exige aceite)</option><option value="transacional">Operação (sem promoção)</option></NativeSelect>
-            <NativeSelect value={mode} onChange={(e) => setMode(e.target.value as "simple" | "html")} aria-label="Formato"><option value="simple">Editor simples</option><option value="html">HTML</option></NativeSelect>
+            <div className="flex rounded-lg border p-0.5 text-xs">
+              <button type="button" className={`rounded-md px-3 py-1.5 ${mode === "simple" ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setMode("simple")}>Editor simples</button>
+              <button type="button" className="rounded-md px-3 py-1.5" onClick={() => { setHtml(renderSimpleEmail(b, preheader)); setMode("html"); }}>Gerar HTML</button>
+              <button type="button" className={`rounded-md px-3 py-1.5 ${mode === "html" ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setMode("html")}>Editar HTML</button>
+            </div>
           </div>
           <Input placeholder="Assunto" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Assunto" />
           <Input placeholder="Pré-cabeçalho (texto de prévia)" value={preheader ?? ""} onChange={(e) => setPreheader(e.target.value)} aria-label="Pré-cabeçalho" />
@@ -152,7 +191,7 @@ function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => vo
           <Button size="sm" onClick={async () => { const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name, kind, mode, subject, preheader, blocks: b, html } }), (x) => `Salvo como versão ${x.version}`); if (r) { qc.invalidateQueries({ queryKey: ["email"] }); onSaved(r.id); } }}>Salvar nova versão</Button>
         </div>
       </Card>
-      <Card title="Prévia" actions={<div className="flex gap-1"><Button size="sm" variant={device === "desk" ? "default" : "ghost"} aria-label="Computador" onClick={() => setDevice("desk")}><Monitor className="h-4 w-4" /></Button><Button size="sm" variant={device === "mob" ? "default" : "ghost"} aria-label="Celular" onClick={() => setDevice("mob")}><Smartphone className="h-4 w-4" /></Button></div>}>
+      <Card className="xl:sticky xl:top-4" title="Prévia" actions={<div className="flex gap-1"><Button size="sm" variant={device === "desk" ? "default" : "ghost"} aria-label="Computador" onClick={() => setDevice("desk")}><Monitor className="h-4 w-4" /></Button><Button size="sm" variant={device === "mob" ? "default" : "ghost"} aria-label="Celular" onClick={() => setDevice("mob")}><Smartphone className="h-4 w-4" /></Button></div>}>
         <p className="mb-2 text-xs text-muted-foreground">Assunto: <span className="font-medium text-foreground">{renderVars(subject, { primeiro_nome: "Ana", nome: "Ana Souza", empresa: "Empresa Exemplo" }, false) || "—"}</span></p>
         <div className="flex justify-center rounded-lg bg-muted p-2">
           <iframe title="Prévia do e-mail" sandbox="" srcDoc={preview} className="h-[560px] rounded border bg-card" style={{ width: device === "desk" ? "100%" : 375 }} />

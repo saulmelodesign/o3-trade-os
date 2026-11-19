@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -23,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/sdr")({
   head: () => ({ meta: [{ title: "SDR / disparos — Azify Revenue" }, { name: "description", content: "Campanhas nativas de WhatsApp para contatos ou grupos, com supressão e relatório." }] }),
   component: Campaigns,
 });
+
+const STATUS_PT: Record<string, string> = { rascunho: "Rascunho", agendada: "Agendada", em_execucao: "Enviando", pausada: "Pausada", concluida: "Concluída", cancelada: "Cancelada" };
 
 function Campaigns() {
   const tenant = useActiveTenant();
@@ -59,7 +61,7 @@ function Campaigns() {
         { label: "Suprimidos", value: r.filter((x) => x.status === "suprimido").length, hint: "preferências e condições", icon: ShieldCheck },
       ]} />
       <QuickAdd picked={picked} setPicked={setPicked} onCreate={createWithSelection} />
-      <Banner icon={Send} title="Uma mensagem relevante começa com a lista certa." text="Revise a audiência, o contexto e as preferências antes de iniciar." action={<Badge tone="blue">WhatsApp · elegibilidade checada no envio</Badge>} />
+      <ol className="mb-5 grid gap-3 sm:grid-cols-3">{["Escolha quem recebe (acima ou em Nova campanha)", "Escreva a mensagem na campanha", "Clique em Enviar agora ou agende"].map((t, i) => <li key={t} className="flex items-center gap-3 rounded-[12px] border bg-card p-3 text-[12px]"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold">{i + 1}</span>{t}</li>)}</ol>
       <div className="mb-4 flex gap-6 border-b">
         {(["campanhas", "historico"] as const).map((t) => <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 pb-3 text-[13px] ${tab === t ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}>{t === "campanhas" ? "Suas campanhas" : "Histórico de envios"}</button>)}
       </div>
@@ -74,7 +76,7 @@ function Campaigns() {
                 <tr key={c.id} className="border-b last:border-0">
                   <td className="px-5 py-3"><p className="font-semibold">{c.name}</p><p className="text-muted-foreground">{c.scheduled_at ? fmtDT(c.scheduled_at) : "Sem agendamento"}</p></td>
                   <td className="px-3 py-3">{x.total} {c.target_type === "grupo" ? "grupos" : "contatos"}</td>
-                  <td className="px-3 py-3"><Badge tone={c.status === "concluida" ? "green" : c.status === "em_execucao" ? "blue" : c.status === "cancelada" ? "red" : "muted"}>{c.status}</Badge></td>
+                  <td className="px-3 py-3"><Badge tone={c.status === "concluida" ? "green" : c.status === "em_execucao" ? "blue" : c.status === "cancelada" ? "red" : "muted"}>{STATUS_PT[c.status] ?? c.status}</Badge></td>
                   <td className="px-3 py-3"><div className="flex items-center gap-2"><div className="h-1 w-20 rounded-full bg-muted"><div className="h-1 rounded-full bg-primary" style={{ width: `${elig ? (x.sent / elig) * 100 : 0}%` }} /></div><span className="text-[10px] text-muted-foreground">{x.sent}/{elig}</span></div></td>
                   <td className="px-3 py-3"><span className="text-success">{x.sent}</span> · {x.sup} suprimidos</td>
                   <td className="px-3 py-3 text-right"><Button size="sm" variant="outline" onClick={() => setSel(c.id)}><ChevronRight className="h-4 w-4" />Abrir campanha</Button></td>
@@ -83,19 +85,6 @@ function Campaigns() {
           )}
         </Section>
       )}
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Section title="Antes de cada envio">
-          <ul className="space-y-3">
-            {[[ShieldCheck, "Público elegível", "Respeitar preferência de contato e status do grupo."], [CalendarDays, "Contexto atualizado", "Reavaliar reunião agendada quando essa condição for escolhida."], [Check, "Sem duplicação", "Cada destinatário recebe uma execução por campanha."]].map(([I, t, d]) => { const Icon = I as typeof Check; return (
-              <li key={t as string} className="flex gap-3 rounded-[10px] border p-4"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-primary"><Icon className="h-3.5 w-3.5" /></span><div><p className="text-[12px] font-semibold">{t as string}</p><p className="text-[10px] text-muted-foreground">{d as string}</p></div></li>); })}
-          </ul>
-        </Section>
-        <Section title="Do disparo ao relacionamento">
-          <p className="text-[13px] leading-relaxed text-muted-foreground">Cada envio entra na conversa do contato ou no histórico do grupo. Assim você valida a mensagem e acompanha a continuidade no mesmo lugar.</p>
-          <p className="mt-4 rounded-[10px] border bg-accent/40 p-4 text-[11px] text-muted-foreground">Envios saem pela fila do WhatsApp, mesmo com a página fechada, e cada um é checado de novo na hora de sair.</p>
-          <Button variant="secondary" size="sm" className="mt-4" asChild><Link to="/conversas"><MessageCircle className="h-4 w-4" />Abrir conversas</Link></Button>
-        </Section>
-      </div>
       <Dialog open={tplOpen} onOpenChange={setTplOpen}><DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Modelos de mensagem</DialogTitle></DialogHeader><TemplateLibrary scope="mensagem" title="Modelos de mensagem" /></DialogContent></Dialog>
       <Dialog open={newOpen} onOpenChange={setNewOpen}><DialogContent><DialogHeader><DialogTitle>Nova campanha</DialogTitle></DialogHeader>
         <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (!name) return; const c = await save("campaigns", { name, target_type: type }, "Rascunho criado") as { id?: string }; setName(""); setNewOpen(false); if (c?.id) { setSel(c.id); setTab("campanhas"); } }}>
@@ -195,15 +184,16 @@ function CampaignDetail({ camp }: { camp: Record<string, any> }) {
         {draft && <><Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="w-52" aria-label="Agendar para" />
           <Button size="sm" variant="outline" disabled={!when} onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "agendar", scheduledAt: new Date(when).toISOString() } }), "Agendada")}>Agendar</Button>
           <Button size="sm" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "iniciar" } }), "Campanha em execução")}>Enviar agora</Button></>}
+        {camp.status === "em_execucao" && count("pendente") > 0 && <Button size="sm" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "retomar" } }), "Pendentes processados")}>Enviar pendentes</Button>}
         {["em_execucao", "agendada"].includes(camp.status) && <Button size="sm" variant="outline" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "pausar" } }), "Pausada")}>Pausar</Button>}
         {camp.status === "pausada" && <Button size="sm" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "retomar" } }), "Retomada")}>Retomar</Button>}
         {!["concluida", "cancelada"].includes(camp.status) && <Button size="sm" variant="ghost" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "cancelar" } }), "Cancelada")}>Cancelar</Button>}
       </div>}>
-        <p className="mb-2 text-xs text-muted-foreground">Status: {camp.status} · alvo: {camp.target_type} · versão do conteúdo {camp.content_version} {camp.scheduled_at && `· ${fmtDT(camp.scheduled_at)}`}</p>
+        <p className="mb-2 text-xs text-muted-foreground">Status: {STATUS_PT[camp.status] ?? camp.status} · alvo: {camp.target_type} · versão do conteúdo {camp.content_version} {camp.scheduled_at && `· ${fmtDT(camp.scheduled_at)}`}</p>
         <Textarea rows={4} value={tpl} disabled={!draft} onChange={(e) => setTpl(e.target.value)} placeholder="Mensagem aprovada. Variáveis: {{nome}}, {{grupo}}" />
         {draft && <div className="mt-2 flex items-center gap-3">
           <Button size="sm" variant="outline" onClick={() => save("campaigns", { id: camp.id, template: tpl, content_version: camp.content_version + (tpl !== camp.template ? 1 : 0) }, "Mensagem salva")}>Salvar mensagem</Button>
-          <label className="flex items-center gap-2 text-sm"><Checkbox checked={!!camp.rules?.skipWithMeeting} onCheckedChange={(v) => save("campaigns", { id: camp.id, rules: { ...camp.rules, skipWithMeeting: !!v } })} />Pular quem já tem reunião</label>
+          <details className="text-sm"><summary className="cursor-pointer text-xs text-muted-foreground">Mais opções</summary><label className="mt-2 flex items-center gap-2 text-sm"><Checkbox checked={!!camp.rules?.skipWithMeeting} onCheckedChange={(v) => save("campaigns", { id: camp.id, rules: { ...camp.rules, skipWithMeeting: !!v } })} />Pular quem já tem reunião</label></details>
         </div>}
         {list[0] && <p className="mt-2 rounded-lg bg-muted p-2 text-sm"><span className="text-xs text-muted-foreground">Prévia para {list[0].label}: </span>{renderTemplate(tpl, { nome: (list[0].label ?? "").split(" ")[0], grupo: list[0].label }).text}</p>}
       </Card>

@@ -175,6 +175,11 @@ async function finish(db: DB, it: { id: string; payload: Record<string, unknown>
   if (p.deliveryId) await db.from("appointment_deliveries").update({ status: status === "enviado" ? "aceito" : status, reason: status === "enviado" ? "Aceito pelo WhatsApp (não confirma entrega)" : error, provider_id: providerId, updated_at: new Date().toISOString() }).eq("id", p.deliveryId);
   if (p.messageId) await db.from("messages").update({ status: status === "enviado" ? "enviado" : status, status_rank: status === "enviado" ? 1 : 0, provider_message_id: providerId }).eq("id", p.messageId);
   if (p.recipientId) await db.from("campaign_recipients").update({ status: status === "suprimido" ? "suprimido" : status, reason: error, updated_at: new Date().toISOString() }).eq("id", p.recipientId);
+  const campId = (it.payload as { campaignId?: string }).campaignId;
+  if (campId && p.recipientId) {
+    const { count } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campId).in("status", ["pendente", "enviando"]);
+    if (!count) await db.from("campaigns").update({ status: "concluida" }).eq("id", campId).eq("status", "em_execucao");
+  }
   if (p.postId) await db.from("community_posts").update({ status: status === "enviado" ? "enviado" : "falhou" }).eq("id", p.postId);
 }
 
