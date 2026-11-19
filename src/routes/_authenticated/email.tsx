@@ -7,10 +7,10 @@ import { Badge, Banner, Page, PageHeading, Section, StatGrid } from "@/component
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
-  cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
+  campaignPreview, requestEmailOptin, sendCampaignTest, cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
   reviewEmailCampaign, saveEmailSender, saveEmailTemplate,
 } from "@/lib/email.functions";
-import { EMAIL_VARS, renderSimpleEmail, renderVars, sanitizeEmailHtml, type SimpleEmail } from "@/lib/email-core";
+import { EMAIL_LOGO_PATH, EMAIL_ORIGIN, EMAIL_VARS, renderSimpleEmail, renderVars, sanitizeEmailHtml, type SimpleEmail } from "@/lib/email-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
@@ -44,10 +44,23 @@ function EmailPage() {
   const [tab, setTab] = useState("campanhas");
   const [showSender, setShowSender] = useState(false);
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [flow, setFlow] = useState<{ step: "write" | "review"; tplId: string | null; campaignId?: string } | null>(null);
   const [search, setSearch] = useState("");
   if (q.isLoading) return <Page><LoadingState /></Page>;
   if (q.error || !q.data) return <Page><ErrorState message={(q.error as Error)?.message ?? "Erro"} /></Page>;
   const d = q.data;
+  if (flow) {
+    const t = flow.tplId ? d.templates.find((x) => x.id === flow.tplId) ?? null : null;
+    return (
+      <Page>
+        <PageHeading title={flow.step === "write" ? "Novo e-mail" : "Revisar e enviar"} subtitle="Escreva, revise e escolha enviar agora ou agendar." actions={<Button variant="outline" size="sm" onClick={() => setFlow(null)}><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Button>} />
+        <Steps step={flow.step === "write" ? 1 : 2} />
+        {flow.step === "write"
+          ? <Editor key={`flow-${flow.tplId ?? "new"}`} tpl={t} forceMarketing onSaved={(id) => setFlow({ step: "write", tplId: id })} onContinue={(id) => setFlow({ step: "review", tplId: id })} />
+          : <CampaignFlow templateId={flow.tplId} campaignId={flow.campaignId} templateName={t?.name ?? ""} onEdit={() => setFlow({ step: "write", tplId: flow.tplId })} onDone={() => { setFlow(null); setTab("campanhas"); }} />}
+      </Page>
+    );
+  }
   if (editing) {
     const t = d.templates.find((x) => x.id === editing) ?? null;
     return (
@@ -63,16 +76,16 @@ function EmailPage() {
   return (
     <Page>
       <PageHeading title="E-mail" subtitle="Marketing e transacionais com contexto, no mesmo cadastro do lead."
-        actions={<><Button size="sm" variant="outline" onClick={() => setShowSender(!showSender)}><Settings className="mr-1 h-4 w-4" />Configurar Resend</Button><Button size="sm" onClick={() => setEditing("new")}><Plus className="mr-1 h-4 w-4" />Novo e-mail</Button></>} />
+        actions={<><Button size="sm" variant="outline" onClick={() => setShowSender(!showSender)}><Settings className="mr-1 h-4 w-4" />Configurar Resend</Button><Button size="sm" onClick={() => setFlow({ step: "write", tplId: null })}><Plus className="mr-1 h-4 w-4" />Novo e-mail</Button></>} />
       <Banner icon={Mail} title={d.sender.verified ? "Envios liberados" : "Modo teste"} text={d.sender.verified ? "Marketing só para quem aceitou; descadastro incluído em todo e-mail." : "Até verificar o domínio no Resend, só o destinatário de teste recebe. Os demais ficam bloqueados com o motivo."} action={<Button size="sm" variant="ghost" onClick={() => run(now({ data: { tenantId: tenant.id } }), (r) => `${r.processed} envios processados`)}>Processar fila</Button>} />
       {showSender && <SenderCard sender={d.sender} />}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList><TabsTrigger value="campanhas">Campanhas</TabsTrigger><TabsTrigger value="modelos">Modelos</TabsTrigger><TabsTrigger value="transacionais">Transacionais</TabsTrigger><TabsTrigger value="envios">Envios</TabsTrigger></TabsList>
         <TabsContent value="campanhas" className="space-y-4 pt-4">
           <div className="flex items-center gap-3"><div className="relative w-72"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Buscar campanha…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar campanhas" /></div><span className="text-xs text-muted-foreground">{camps.length} comunicações</span></div>
-          <Campaigns campaigns={camps} templates={d.templates} />
+          <Campaigns campaigns={camps} onContinue={(c) => setFlow({ step: "review", tplId: c.template_id, campaignId: c.id })} onNew={() => setFlow({ step: "write", tplId: null })} />
         </TabsContent>
-        <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={setEditing} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
+        <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={(id) => setFlow({ step: "write", tplId: id })} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
         <TabsContent value="transacionais" className="pt-4"><OpsTemplates list={ops} onOpen={setEditing} /></TabsContent>
         <TabsContent value="envios" className="pt-4">
           <StatGrid items={[{ label: "Descadastrados", value: d.suppressions.descadastro ?? 0, icon: Mail }, { label: "Devolvidos", value: d.suppressions.devolucao ?? 0, icon: Mail }, { label: "Reclamações", value: d.suppressions.reclamacao ?? 0, icon: Mail }, { label: "Últimos envios", value: d.recipients.length, icon: Mail }]} />
@@ -147,7 +160,7 @@ function SenderCard({ sender }: { sender: { from: string | null; verified: boole
 }
 
 type Tpl = { id: string; name: string; kind: string; purpose: string | null; current_version: number; versions: { version: number; mode: string; subject: string; preheader: string | null; blocks: unknown; html: string | null; created_at: string }[] };
-function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => void }) {
+function Editor({ tpl, onSaved, onContinue, forceMarketing }: { tpl: Tpl | null; onSaved: (id: string) => void; onContinue?: (id: string) => void; forceMarketing?: boolean }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailTemplate);
   const qc = useQueryClient();
@@ -158,10 +171,10 @@ function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => vo
   const [mode, setMode] = useState<"simple" | "html">((v?.mode as "simple" | "html") ?? "simple");
   const [subject, setSubject] = useState(v?.subject ?? "");
   const [preheader, setPreheader] = useState(v?.preheader ?? "");
-  const [b, setB] = useState<SimpleEmail>((v?.blocks as SimpleEmail) ?? { title: "", text: "Olá, {{primeiro_nome}}.\n\n", footer: "Azify · Você recebe este e-mail porque aceitou nossas comunicações." });
+  const [b, setB] = useState<SimpleEmail>((v?.blocks as SimpleEmail) ?? { label: "Comunicado Azify", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: "Você recebe este e-mail porque autorizou comunicações da Azify." });
   const [html, setHtml] = useState(v?.html ?? "");
   const [device, setDevice] = useState<"desk" | "mob">("desk");
-  const preview = useMemo(() => renderVars(mode === "html" ? sanitizeEmailHtml(html) : renderSimpleEmail(b, preheader), { nome: "Ana Souza", primeiro_nome: "Ana", empresa: "Empresa Exemplo", link_descadastro: "#" }), [mode, html, b, preheader]);
+  const preview = useMemo(() => renderVars(mode === "html" ? sanitizeEmailHtml(html) : renderSimpleEmail(b, preheader, { logoUrl: EMAIL_LOGO_PATH }), { nome: "Ana Souza", primeiro_nome: "Ana", empresa: "Empresa Exemplo", link_descadastro: "#" }), [mode, html, b, preheader]);
   const set = (k: keyof SimpleEmail) => (e: { target: { value: string } }) => setB({ ...b, [k]: e.target.value });
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -169,7 +182,7 @@ function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => vo
         <div className="grid gap-2 text-sm">
           <Input placeholder="Nome interno" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome interno" />
           <div className="flex gap-2">
-            <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)} disabled={!!tpl?.purpose} aria-label="Tipo"><option value="marketing">Marketing (exige aceite)</option><option value="transacional">Operação (sem promoção)</option></NativeSelect>
+            <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)} disabled={!!tpl?.purpose || forceMarketing} aria-label="Tipo"><option value="marketing">Marketing (exige aceite)</option><option value="transacional">Operação (sem promoção)</option></NativeSelect>
             <div className="flex rounded-lg border p-0.5 text-xs">
               <button type="button" className={`rounded-md px-3 py-1.5 ${mode === "simple" ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setMode("simple")}>Editor simples</button>
               <button type="button" className="rounded-md px-3 py-1.5" onClick={() => { setHtml(renderSimpleEmail(b, preheader)); setMode("html"); }}>Gerar HTML</button>
@@ -181,14 +194,18 @@ function Editor({ tpl, onSaved }: { tpl: Tpl | null; onSaved: (id: string) => vo
           {mode === "simple" ? (
             <>
               <div className="flex gap-2"><Input placeholder="https://… imagem do topo" value={b.headerImage ?? ""} onChange={set("headerImage")} aria-label="Imagem do topo" /><Input placeholder="Descrição da imagem" value={b.headerAlt ?? ""} onChange={set("headerAlt")} aria-label="Descrição da imagem" /></div>
-              <Input placeholder="Título" value={b.title ?? ""} onChange={set("title")} aria-label="Título" />
+              <div className="flex gap-2"><Input className="w-48" placeholder="Etiqueta (ex.: Comunicado Azify)" value={b.label ?? ""} onChange={set("label")} aria-label="Etiqueta" /><Input placeholder="Título" value={b.title ?? ""} onChange={set("title")} aria-label="Título" /></div>
               <Textarea rows={7} placeholder="Texto" value={b.text ?? ""} onChange={set("text")} aria-label="Texto" />
               <div className="flex gap-2"><Input placeholder="Texto do botão" value={b.buttonLabel ?? ""} onChange={set("buttonLabel")} aria-label="Texto do botão" /><Input placeholder="https://… link do botão" value={b.buttonUrl ?? ""} onChange={set("buttonUrl")} aria-label="Link do botão" /></div>
+              <Input placeholder="Texto de “Precisa de ajuda?” (opcional)" value={b.help ?? ""} onChange={set("help")} aria-label="Texto de ajuda" />
               <Input placeholder="Rodapé" value={b.footer ?? ""} onChange={set("footer")} aria-label="Rodapé" />
             </>
           ) : <Textarea rows={14} className="font-mono text-xs" value={html} onChange={(e) => setHtml(e.target.value)} placeholder="<table>…</table>" aria-label="HTML" />}
           <p className="text-xs text-muted-foreground">Variáveis permitidas: {EMAIL_VARS.map((x) => `{{${x}}}`).join(", ")}. Scripts, formulários e iframes são removidos.</p>
-          <Button size="sm" onClick={async () => { const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name, kind, mode, subject, preheader, blocks: b, html } }), (x) => `Salvo como versão ${x.version}`); if (r) { qc.invalidateQueries({ queryKey: ["email"] }); onSaved(r.id); } }}>Salvar nova versão</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={onContinue ? "outline" : "default"} onClick={async () => { const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name: name || subject || "E-mail", kind: forceMarketing ? "marketing" : kind, mode, subject, preheader, blocks: b, html } }), (x) => `Salvo como versão ${x.version}`); if (r) { await qc.invalidateQueries({ queryKey: ["email"] }); onSaved(r.id); } }}>{onContinue ? "Salvar rascunho" : "Salvar nova versão"}</Button>
+            {onContinue && <Button size="sm" disabled={!subject.trim()} onClick={async () => { const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name: name || subject || "E-mail", kind: "marketing", mode, subject, preheader, blocks: b, html } })); if (r) { await qc.invalidateQueries({ queryKey: ["email"] }); onContinue(r.id); } }}>Continuar para revisão →</Button>}
+          </div>
         </div>
       </Card>
       <Card className="xl:sticky xl:top-4" title="Prévia" actions={<div className="flex gap-1"><Button size="sm" variant={device === "desk" ? "default" : "ghost"} aria-label="Computador" onClick={() => setDevice("desk")}><Monitor className="h-4 w-4" /></Button><Button size="sm" variant={device === "mob" ? "default" : "ghost"} aria-label="Celular" onClick={() => setDevice("mob")}><Smartphone className="h-4 w-4" /></Button></div>}>
@@ -223,65 +240,136 @@ function LeadPicker({ picked, setPicked }: { picked: Lead[]; setPicked: (l: Lead
   );
 }
 
-type Camp = { id: string; name: string; status: string; scheduled_at: string | null; created_at: string; template_id: string | null; counts: Record<string, number> };
-function Campaigns({ campaigns, templates }: { campaigns: Camp[]; templates: Tpl[] }) {
+function Steps({ step }: { step: 1 | 2 | 3 }) {
+  const items = ["Escrever", "Revisar", "Enviar agora ou agendar"];
+  return (
+    <ol className="mb-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Etapas">
+      {items.map((l, i) => (
+        <li key={l} className="flex items-center gap-2">
+          <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${i + 1 <= step ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
+          <span className={i + 1 === step ? "font-semibold" : "text-muted-foreground"}>{l}</span>
+          {i < items.length - 1 && <span className="mx-1 text-muted-foreground">→</span>}
+        </li>))}
+    </ol>
+  );
+}
+
+type Review = { total: number; eligible: number; excluded: Record<string, number> };
+function CampaignFlow({ templateId, campaignId, templateName, onEdit, onDone }: { templateId: string | null; campaignId?: string; templateName: string; onEdit: () => void; onDone: () => void }) {
   const tenant = useActiveTenant();
   const create = useServerFn(createEmailCampaign);
   const review = useServerFn(reviewEmailCampaign);
+  const previewFn = useServerFn(campaignPreview);
   const confirm = useServerFn(confirmEmailCampaign);
+  const test = useServerFn(sendCampaignTest);
+  const optin = useServerFn(requestEmailOptin);
+  const now = useServerFn(processEmailsNow);
+  const run = useAction();
+  const qc = useQueryClient();
+  const [id, setId] = useState<string | undefined>(campaignId);
+  const [name, setName] = useState(templateName);
+  const [mode, setMode] = useState<"seg" | "pick">("seg");
+  const [lifecycle, setLifecycle] = useState("");
+  const [picked, setPicked] = useState<Lead[]>([]);
+  const [when, setWhen] = useState<"agora" | "agendar">("agora");
+  const [at, setAt] = useState("");
+  const rq = useQuery({ queryKey: ["email-review", id], enabled: !!id, queryFn: async () => { const [r, p] = await Promise.all([review({ data: { tenantId: tenant.id, id: id! } }), previewFn({ data: { tenantId: tenant.id, id: id! } })]); return { r: r as Review, p }; } });
+  const html = (rq.data?.p.html ?? "").split(EMAIL_ORIGIN + EMAIL_LOGO_PATH).join(EMAIL_LOGO_PATH);
+
+  if (!id) {
+    return (
+      <Card title="Para quem vai este e-mail?">
+        <div className="space-y-3 text-sm">
+          <Input className="max-w-sm" placeholder="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome da campanha" />
+          <div className="inline-flex rounded-lg border p-0.5" role="tablist">
+            {([["seg", "Segmento"], ["pick", "Escolher leads"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`rounded-md px-3 py-1 text-sm ${mode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+          </div>
+          {mode === "seg" ? (
+            <div className="flex flex-wrap gap-1.5">
+              {[["", "Todos"], ["lead", "Leads"], ["mql", "MQL"], ["sql", "SQL"], ["cliente", "Clientes"]].map(([v, l]) => <button key={v} type="button" aria-pressed={lifecycle === v} onClick={() => setLifecycle(v)} className={`rounded-full border px-3 py-1 text-sm ${lifecycle === v ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+            </div>
+          ) : <LeadPicker picked={picked} setPicked={setPicked} />}
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={onEdit}><ArrowLeft className="mr-1 h-4 w-4" />Editar e-mail</Button>
+            <Button size="sm" disabled={!templateId || (mode === "pick" && !picked.length)} onClick={async () => { const audience = mode === "pick" ? { contactIds: picked.map((p) => p.id) } : { lifecycle }; const r = await run(create({ data: { tenantId: tenant.id, name: name || "Campanha", templateId: templateId!, audience } })); if (r) { setId(r.id); qc.invalidateQueries({ queryKey: ["email"] }); } }}>Revisar →</Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+  if (rq.isLoading || !rq.data) return <LoadingState />;
+  const { r, p } = rq.data;
+  const noConsent = r.excluded["sem aceite de marketing"] ?? 0;
+  const done = p.status !== "rascunho";
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="space-y-4">
+        <Card title="Revisão">
+          <dl className="grid gap-1.5 text-sm">
+            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Campanha</dt><dd className="font-medium">{p.name}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Assunto</dt><dd className="text-right font-medium">{p.subject}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Remetente</dt><dd>{p.from}</dd></div>
+          </dl>
+          <div className="mt-3 rounded-lg border p-3 text-sm">
+            <p><span className="text-lg font-semibold">{r.eligible}</span> de {r.total} pessoas vão receber.</p>
+            {Object.entries(r.excluded).map(([k, n]) => <p key={k} className="text-xs text-muted-foreground">{n} fora: {k}</p>)}
+            {noConsent > 0 && !done && <Button size="sm" variant="outline" className="mt-2" onClick={() => run(optin({ data: { tenantId: tenant.id, campaignId: id } }), (x) => `${x.sent} pedidos de aceite enviados${Object.keys(x.skipped).length ? ` · ${Object.values(x.skipped).reduce((a, b) => a + b, 0)} pulados` : ""}`)}>Pedir aceite a essas {noConsent} pessoas</Button>}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={onEdit}>Editar e-mail</Button>
+            <Button size="sm" variant="outline" onClick={() => run(test({ data: { tenantId: tenant.id, id } }), (x) => x.status === "aceito" ? `Teste enviado para ${x.to}` : `Teste: ${x.reason ?? x.status}`)}>Enviar teste para mim</Button>
+          </div>
+        </Card>
+        {!done ? (
+          <Card title="3. Enviar">
+            <div className="space-y-3 text-sm">
+              <div className="grid gap-2 sm:grid-cols-2">
+                {([["agora", "Enviar agora", "Sai assim que você confirmar."], ["agendar", "Agendar", "Escolha dia e hora."]] as const).map(([k, l, h]) => (
+                  <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={`rounded-xl border p-3 text-left ${when === k ? "border-primary bg-primary/5" : ""}`}><span className="block font-semibold">{l}</span><span className="text-xs text-muted-foreground">{h}</span></button>))}
+              </div>
+              {when === "agendar" && <Input type="datetime-local" className="w-60" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Data e hora do envio" />}
+              <Button disabled={!r.eligible || (when === "agendar" && !at)} onClick={async () => {
+                const msg = when === "agora" ? `Enviar agora para ${r.eligible} pessoas?` : `Agendar envio para ${r.eligible} pessoas em ${new Date(at).toLocaleString("pt-BR")}?`;
+                if (!window.confirm(msg)) return;
+                const x = await run(confirm({ data: { tenantId: tenant.id, id, scheduledAt: when === "agendar" ? new Date(at).toISOString() : null } }), (y) => when === "agora" ? `${y.queued} na fila — enviando` : `Agendado · ${y.queued} pessoas`);
+                if (!x) return;
+                if (when === "agora") await now({ data: { tenantId: tenant.id } }).catch(() => null);
+                qc.invalidateQueries({ queryKey: ["email"] });
+                onDone();
+              }}>{when === "agora" ? `Enviar agora para ${r.eligible}` : "Agendar envio"}</Button>
+            </div>
+          </Card>
+        ) : <Banner icon={Mail} title="Campanha já confirmada" text={`Status: ${p.status}.`} />}
+      </div>
+      <Card className="xl:sticky xl:top-4" title="Prévia final">
+        <iframe title="Prévia final do e-mail" sandbox="" srcDoc={html} className="h-[640px] w-full rounded border bg-card" />
+      </Card>
+    </div>
+  );
+}
+
+type Camp = { id: string; name: string; status: string; scheduled_at: string | null; created_at: string; template_id: string | null; counts: Record<string, number> };
+const CAMP_LABEL: Record<string, string> = { rascunho: "rascunho", agendada: "agendada", enviando: "enviando", concluida: "concluída", cancelada: "cancelada" };
+function Campaigns({ campaigns, onContinue, onNew }: { campaigns: Camp[]; onContinue: (c: Camp) => void; onNew: () => void }) {
+  const tenant = useActiveTenant();
   const cancel = useServerFn(cancelEmailCampaign);
   const run = useAction();
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: "", templateId: "", lifecycle: "" });
-  const [mode, setMode] = useState<"seg" | "pick">("seg");
-  const [picked, setPicked] = useState<Lead[]>([]);
-  const [rev, setRev] = useState<Record<string, { total: number; eligible: number; excluded: Record<string, number> }>>({});
-  const [when, setWhen] = useState<Record<string, string>>({});
-  const marketing = templates.filter((t) => t.kind === "marketing" && t.current_version);
+  if (!campaigns.length) return <Section><p className="text-sm text-muted-foreground">Nenhuma campanha ainda.</p><Button size="sm" className="mt-3" onClick={onNew}><Plus className="mr-1 h-4 w-4" />Novo e-mail</Button></Section>;
   return (
-    <div className="space-y-4">
-      <Card title="Nova campanha">
-        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); const audience = mode === "pick" ? { contactIds: picked.map((p) => p.id) } : { lifecycle: f.lifecycle }; const r = await run(create({ data: { tenantId: tenant.id, name: f.name, templateId: f.templateId, audience } }), "Rascunho criado"); if (r) { setF({ name: "", templateId: "", lifecycle: "" }); setPicked([]); qc.invalidateQueries({ queryKey: ["email"] }); } }}>
-          <div className="flex flex-wrap gap-2">
-            <Input className="w-56" placeholder="Nome da campanha" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required aria-label="Nome da campanha" />
-            <NativeSelect value={f.templateId} onChange={(e) => setF({ ...f, templateId: e.target.value })} aria-label="Modelo"><option value="">Modelo de marketing…</option>{marketing.map((t) => <option key={t.id} value={t.id}>{t.name} (v{t.current_version})</option>)}</NativeSelect>
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Destinatários</p>
-            <div className="mb-2 inline-flex rounded-lg border p-0.5" role="tablist">
-              {([["seg", "Segmento"], ["pick", "Escolher leads"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`rounded-md px-3 py-1 text-sm ${mode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+    <div className="space-y-3">
+      {campaigns.map((c) => (
+        <Card key={c.id} title={c.name} actions={<Pill tone={c.status === "concluida" ? "ok" : c.status === "cancelada" ? "danger" : "primary"}>{CAMP_LABEL[c.status] ?? c.status}</Pill>}>
+          {c.status === "rascunho" ? (
+            <div className="flex items-center justify-between gap-2 text-sm"><span className="text-xs text-muted-foreground">Criada em {fmtDT(c.created_at)} · falta revisar e enviar</span><Button size="sm" onClick={() => onContinue(c)}>Continuar revisão</Button></div>
+          ) : (
+            <div className="space-y-2 text-sm">
+              {c.scheduled_at && <p className="text-xs text-muted-foreground">Envio a partir de {fmtDT(c.scheduled_at)}</p>}
+              <div className="flex flex-wrap gap-1">{Object.entries(c.counts).map(([s, n]) => <Pill key={s} tone={tone(s)}>{STATUS_LABEL[s] ?? s}: {n}</Pill>)}</div>
+              {(c.status === "agendada" || c.status === "enviando") && <Button size="sm" variant="ghost" onClick={async () => { await run(cancel({ data: { tenantId: tenant.id, id: c.id } }), "Campanha cancelada"); qc.invalidateQueries({ queryKey: ["email"] }); }}>Cancelar pendentes</Button>}
             </div>
-            {mode === "seg" ? (
-              <div className="flex flex-wrap gap-1.5">
-                {[["", "Todos"], ["lead", "Leads"], ["mql", "MQL"], ["sql", "SQL"], ["cliente", "Clientes"]].map(([v, l]) => <button key={v} type="button" aria-pressed={f.lifecycle === v} onClick={() => setF({ ...f, lifecycle: v })} className={`rounded-full border px-3 py-1 text-sm ${f.lifecycle === v ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
-              </div>
-            ) : <LeadPicker picked={picked} setPicked={setPicked} />}
-            <p className="mt-1.5 text-xs text-muted-foreground">Quem não autorizou ou se descadastrou fica de fora automaticamente.</p>
-          </div>
-          <Button size="sm" type="submit" disabled={!f.templateId || (mode === "pick" && !picked.length)}>Criar rascunho</Button>
-        </form>
-      </Card>
-      {campaigns.map((c) => {
-        const r = rev[c.id];
-        const done = Object.entries(c.counts);
-        return (
-          <Card key={c.id} title={c.name} actions={<Pill tone={c.status === "concluida" ? "ok" : c.status === "cancelada" ? "danger" : "primary"}>{c.status}</Pill>}>
-            {c.status === "rascunho" ? (
-              <div className="space-y-2 text-sm">
-                <Button size="sm" variant="outline" onClick={async () => { const x = await run(review({ data: { tenantId: tenant.id, id: c.id } })); if (x) setRev({ ...rev, [c.id]: x }); }}>Revisar público</Button>
-                {r && <div className="rounded-lg border p-3"><p><span className="font-semibold">{r.eligible}</span> de {r.total} podem receber.</p>{Object.entries(r.excluded).map(([k, n]) => <p key={k} className="text-xs text-muted-foreground">{n} fora: {k}</p>)}
-                  <div className="mt-2 flex flex-wrap items-center gap-2"><Input type="datetime-local" className="w-56" value={when[c.id] ?? ""} onChange={(e) => setWhen({ ...when, [c.id]: e.target.value })} aria-label="Agendar para" /><Button size="sm" disabled={!r.eligible} onClick={async () => { if (!window.confirm(`Confirmar envio para ${r.eligible} pessoas?`)) return; await run(confirm({ data: { tenantId: tenant.id, id: c.id, scheduledAt: when[c.id] || null } }), (x) => `${x.queued} na fila · ${x.suppressed} fora`); qc.invalidateQueries({ queryKey: ["email"] }); }}>{when[c.id] ? "Agendar" : "Confirmar envio"}</Button></div></div>}
-              </div>
-            ) : (
-              <div className="space-y-2 text-sm">
-                <p className="text-xs text-muted-foreground">{c.scheduled_at ? `Envio a partir de ${fmtDT(c.scheduled_at)}` : ""}</p>
-                <div className="flex flex-wrap gap-1">{done.map(([s, n]) => <Pill key={s} tone={tone(s)}>{STATUS_LABEL[s] ?? s}: {n}</Pill>)}</div>
-                {(c.status === "agendada" || c.status === "enviando") && <Button size="sm" variant="ghost" onClick={async () => { await run(cancel({ data: { tenantId: tenant.id, id: c.id } }), "Campanha cancelada"); qc.invalidateQueries({ queryKey: ["email"] }); }}>Cancelar pendentes</Button>}
-              </div>
-            )}
-          </Card>
-        );
-      })}
+          )}
+        </Card>))}
     </div>
   );
 }

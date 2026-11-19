@@ -22,3 +22,4 @@
 - Native e-mail uses its own queue (email_recipients with lease + idempotency key, processed by the revenue worker) instead of the WhatsApp outbox; rules live in src/lib/email-core.ts — the outbox is WhatsApp-shaped and e-mail needs consent/suppression checks at send time.
 - Support replies (src/lib/support.functions.ts) require an explicit destination already linked to the ticket (group, private conversation or contact e-mail); internal notes live in ticket_notes and are never sent.
 - Screens follow the MVP layout via shared blocks in src/components/revenue/page.tsx (PageHeading, StatGrid, Section, Banner, Badge); pure insight rules live in src/lib/mvp-insights.ts with tests — keeps every screen consistent and numbers real.
+- Marketing e-mail double opt-in reuses the request e-mail row (purpose pedido_aceite) and its opaque token at /api/public/email/optin/$token; request limits live in email-core optinRequestBlock — no extra token table needed.
