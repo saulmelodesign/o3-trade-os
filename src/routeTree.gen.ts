@@ -49,6 +49,7 @@ import { Route as ApiPublicHooksRunBroadcastsRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSyncContactNamesRouteImport } from './routes/api/public/hooks/sync-contact-names'
 import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/api/public/hooks/sync-profile-photos'
 import { Route as ApiPublicRevenueTrackDotjsRouteImport } from './routes/api/public/revenue/track[.]js'
+import { Route as ApiPublicEmailOptinTokenRouteImport } from './routes/api/public/email/optin/$token'
 import { Route as ApiPublicEmailUnsubscribeTokenRouteImport } from './routes/api/public/email/unsubscribe/$token'
 import { Route as ApiPublicRevenueFormsKeyRouteImport } from './routes/api/public/revenue/forms/$key'
 import { Route as ApiPublicRevenueWebhookSecretRouteImport } from './routes/api/public/revenue/webhook/$secret'
@@ -266,6 +267,12 @@ const ApiPublicRevenueTrackDotjsRoute =
     path: '/api/public/revenue/track.js',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailOptinTokenRoute =
+  ApiPublicEmailOptinTokenRouteImport.update({
+    id: '/api/public/email/optin/$token',
+    path: '/api/public/email/optin/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEmailUnsubscribeTokenRoute =
   ApiPublicEmailUnsubscribeTokenRouteImport.update({
     id: '/api/public/email/unsubscribe/$token',
@@ -325,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/email/optin/$token': typeof ApiPublicEmailOptinTokenRoute
   '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
@@ -368,6 +376,7 @@ export interface FileRoutesByTo {
   '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/crm/leads': typeof AuthenticatedCrmLeadsIndexRoute
   '/crm/oportunidades': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/email/optin/$token': typeof ApiPublicEmailOptinTokenRoute
   '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
@@ -414,6 +423,7 @@ export interface FileRoutesById {
   '/api/public/revenue/track.js': typeof ApiPublicRevenueTrackDotjsRoute
   '/_authenticated/crm/leads/': typeof AuthenticatedCrmLeadsIndexRoute
   '/_authenticated/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
+  '/api/public/email/optin/$token': typeof ApiPublicEmailOptinTokenRoute
   '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/api/public/revenue/track.js'
     | '/crm/leads/'
     | '/crm/oportunidades/'
+    | '/api/public/email/optin/$token'
     | '/api/public/email/unsubscribe/$token'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
@@ -503,6 +514,7 @@ export interface FileRouteTypes {
     | '/api/public/revenue/track.js'
     | '/crm/leads'
     | '/crm/oportunidades'
+    | '/api/public/email/optin/$token'
     | '/api/public/email/unsubscribe/$token'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
@@ -548,6 +560,7 @@ export interface FileRouteTypes {
     | '/api/public/revenue/track.js'
     | '/_authenticated/crm/leads/'
     | '/_authenticated/crm/oportunidades/'
+    | '/api/public/email/optin/$token'
     | '/api/public/email/unsubscribe/$token'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
@@ -572,6 +585,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSyncContactNamesRoute: typeof ApiPublicHooksSyncContactNamesRoute
   ApiPublicHooksSyncProfilePhotosRoute: typeof ApiPublicHooksSyncProfilePhotosRoute
   ApiPublicRevenueTrackDotjsRoute: typeof ApiPublicRevenueTrackDotjsRoute
+  ApiPublicEmailOptinTokenRoute: typeof ApiPublicEmailOptinTokenRoute
   ApiPublicEmailUnsubscribeTokenRoute: typeof ApiPublicEmailUnsubscribeTokenRoute
   ApiPublicRevenueFormsKeyRoute: typeof ApiPublicRevenueFormsKeyRoute
   ApiPublicRevenueWebhookSecretRoute: typeof ApiPublicRevenueWebhookSecretRoute
@@ -859,6 +873,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRevenueTrackDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/optin/$token': {
+      id: '/api/public/email/optin/$token'
+      path: '/api/public/email/optin/$token'
+      fullPath: '/api/public/email/optin/$token'
+      preLoaderRoute: typeof ApiPublicEmailOptinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/email/unsubscribe/$token': {
       id: '/api/public/email/unsubscribe/$token'
       path: '/api/public/email/unsubscribe/$token'
@@ -965,6 +986,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSyncContactNamesRoute: ApiPublicHooksSyncContactNamesRoute,
   ApiPublicHooksSyncProfilePhotosRoute: ApiPublicHooksSyncProfilePhotosRoute,
   ApiPublicRevenueTrackDotjsRoute: ApiPublicRevenueTrackDotjsRoute,
+  ApiPublicEmailOptinTokenRoute: ApiPublicEmailOptinTokenRoute,
   ApiPublicEmailUnsubscribeTokenRoute: ApiPublicEmailUnsubscribeTokenRoute,
   ApiPublicRevenueFormsKeyRoute: ApiPublicRevenueFormsKeyRoute,
   ApiPublicRevenueWebhookSecretRoute: ApiPublicRevenueWebhookSecretRoute,

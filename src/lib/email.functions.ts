@@ -105,7 +105,7 @@ async function access(sb: DB, tenantId: string, manage = false) {
 function cleanBlocks(b: unknown): SimpleEmail {
   const o = (b ?? {}) as Record<string, unknown>;
   const url = (v: unknown) => { const s = str(v, 500); return /^https:\/\//i.test(s) ? s : ""; };
-  return { headerImage: url(o.headerImage), headerAlt: str(o.headerAlt, 200), title: str(o.title, 200), text: str(o.text, 6000), buttonLabel: str(o.buttonLabel, 60), buttonUrl: url(o.buttonUrl), footer: str(o.footer, 500) };
+  return { headerImage: url(o.headerImage), headerAlt: str(o.headerAlt, 200), title: str(o.title, 200), text: str(o.text, 6000), buttonLabel: str(o.buttonLabel, 60), buttonUrl: url(o.buttonUrl), footer: str(o.footer, 500), label: str(o.label, 60), help: str(o.help, 500) };
 }
 
 export const emailOverview = createServerFn({ method: "POST" })
@@ -396,4 +396,89 @@ export const searchEmailLeads = createServerFn({ method: "POST" })
     if (!ids.length) return [];
     const { data: cs } = await sb.from("contacts").select("id,name,company:companies(name)").eq("tenant_id", data.tenantId).in("id", ids);
     return (cs ?? []).map((c) => ({ id: c.id, name: c.name ?? "", company: (c.company as { name: string } | null)?.name ?? "", email: (idn ?? []).find((x) => x.contact_id === c.id)?.normalized_value ?? "" }));
+  });
+
+/** Dados da campanha para a revisão: prévia renderizada + público. */
+export const campaignPreview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; id: string }) => ({ tenantId: str(i?.tenantId, 64), id: str(i?.id, 64) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await access(sb, data.tenantId, true);
+    const { data: c } = await sb.from("email_campaigns").select("id,name,status,template_id,template_version").eq("tenant_id", data.tenantId).eq("id", data.id).single();
+    if (!c) throw new Error("Campanha não encontrada");
+    const { data: v } = await sb.from("email_template_versions").select("mode,subject,preheader,blocks,html").eq("template_id", c.template_id!).eq("version", c.template_version!).single();
+    const { renderEmail, tenantEmailSettings } = await import("./email.server");
+    const r = renderEmail(v as never, { nome: "Ana Souza", empresa: "Empresa Exemplo" });
+    return { id: c.id, name: c.name, status: c.status, subject: r.subject, html: r.html, from: (await tenantEmailSettings(data.tenantId)).from ?? "" };
+  });
+
+/** Envia a versão da campanha só para o e-mail de quem está logado. */
+export const sendCampaignTest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; id: string }) => ({ tenantId: str(i?.tenantId, 64), id: str(i?.id, 64) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await access(sb, data.tenantId, true);
+    const me = String((context.claims as { email?: string }).email ?? "").toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(me)) throw new Error("Seu usuário não tem e-mail");
+    const { data: c } = await sb.from("email_campaigns").select("id,template_id,template_version").eq("tenant_id", data.tenantId).eq("id", data.id).single();
+    if (!c) throw new Error("Campanha não encontrada");
+    const { data: v } = await sb.from("email_template_versions").select("mode,subject,preheader,blocks,html").eq("template_id", c.template_id!).eq("version", c.template_version!).single();
+    const { renderEmail, processEmailQueue } = await import("./email.server");
+    const r = renderEmail(v as never, { nome: me.split("@")[0], empresa: "" });
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin.from("email_recipients").insert({ tenant_id: data.tenantId, kind: "transacional", purpose: "teste_campanha", email: me, status: "pendente", idempotency_key: `test-${c.id}-${crypto.randomUUID()}`, subject: `[Teste] ${r.subject}`, html: r.html, text_body: htmlToText(r.html), created_by: context.userId }).select("id").single();
+    if (error) throw new Error(error.message);
+    await processEmailQueue(1, [row.id]);
+    const { data: after } = await supabaseAdmin.from("email_recipients").select("status,reason").eq("id", row.id).single();
+    return { to: me, status: after?.status ?? "pendente", reason: after?.reason ?? null };
+  });
+
+/** Pede aceite por e-mail (confirmação dupla) para contatos sem aceite. */
+export const requestEmailOptin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; contactIds?: string[]; campaignId?: string }) => ({ tenantId: str(i?.tenantId, 64), contactIds: Array.isArray(i?.contactIds) ? i.contactIds.filter((x) => UUID.test(String(x))).slice(0, 500) : [], campaignId: i?.campaignId && UUID.test(i.campaignId) ? i.campaignId : null }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await access(sb, data.tenantId);
+    let ids = data.contactIds;
+    if (data.campaignId) {
+      await access(sb, data.tenantId, true);
+      const { data: c } = await sb.from("email_campaigns").select("audience").eq("tenant_id", data.tenantId).eq("id", data.campaignId).single();
+      const list = await audienceContacts(data.tenantId, (c?.audience ?? {}) as Audience);
+      ids = list.filter((x) => !x.elig.ok && x.elig.reason === "sem aceite de marketing").map((x) => x.id).slice(0, 500);
+    }
+    if (!ids.length) return { sent: 0, skipped: {} as Record<string, number> };
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: own } = await db.from("contacts").select("id").eq("tenant_id", data.tenantId).in("id", ids);
+    const okIds = (own ?? []).map((x) => x.id);
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const [{ data: idn }, { data: prefs }, { data: sup }, { data: recent }] = await Promise.all([
+      db.from("contact_identities").select("contact_id,normalized_value").eq("tenant_id", data.tenantId).eq("channel", "email").in("contact_id", okIds),
+      db.from("contact_preferences").select("contact_id,status").eq("tenant_id", data.tenantId).eq("channel", "email").eq("purpose", "marketing").in("contact_id", okIds),
+      db.from("email_suppressions").select("email,reason").eq("tenant_id", data.tenantId),
+      db.from("email_recipients").select("contact_id,created_at").eq("tenant_id", data.tenantId).eq("purpose", "pedido_aceite").gte("created_at", since).in("contact_id", okIds),
+    ]);
+    const { optinRequestBlock } = await import("./email-core");
+    const { enqueueTransactional, appOrigin, processEmailQueue } = await import("./email.server");
+    const skipped: Record<string, number> = {};
+    let sent = 0;
+    for (const id of okIds) {
+      const email = (idn ?? []).find((x) => x.contact_id === id)?.normalized_value ?? null;
+      const block = optinRequestBlock({ email, prefStatus: (prefs ?? []).find((p) => p.contact_id === id)?.status ?? null, suppressed: email ? (sup ?? []).find((s) => s.email === email.toLowerCase())?.reason ?? null : null, lastRequestAt: (recent ?? []).find((r) => r.contact_id === id)?.created_at ?? null });
+      if (block) { skipped[block] = (skipped[block] ?? 0) + 1; continue; }
+      const key = `optin-${id}-${new Date().toISOString().slice(0, 10)}`;
+      // o botão usa o token próprio do envio; substituído após inserir
+      await enqueueTransactional({ tenantId: data.tenantId, contactId: id, purpose: "pedido_aceite", idempotencyKey: key, related: { by: context.userId }, button: { label: "Quero receber novidades", url: "https://optin.placeholder/TOKEN" } });
+      const { data: row } = await db.from("email_recipients").select("id,html,unsubscribe_token").eq("tenant_id", data.tenantId).eq("idempotency_key", key).maybeSingle();
+      if (row) {
+        const link = `${appOrigin()}/api/public/email/optin/${row.unsubscribe_token}`;
+        const html = (row.html ?? "").replace("https://optin.placeholder/TOKEN", link);
+        await db.from("email_recipients").update({ html, text_body: htmlToText(html) }).eq("id", row.id);
+        if (sent < 20) await processEmailQueue(1, [row.id]);
+      }
+      sent++;
+    }
+    return { sent, skipped };
   });

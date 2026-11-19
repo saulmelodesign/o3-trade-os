@@ -8,3 +8,17 @@ _d("leads escolhidos à mão", () => {
   _it("200 passa e remove repetidos", () => _e(_vp([...Array.from({ length: 200 }, (_, i) => id(i)), id(1)])).toHaveLength(200));
   _it("remetente padrão é noreply@os.azify.com", () => _e(_df).toBe("Azify <noreply@os.azify.com>"));
 });
+
+import { optinRequestBlock as _ob, renderSimpleEmail as _rs, SOCIAL_LINKS as _sl } from "./email-core";
+_d("pedido de aceite", () => {
+  const base = { email: "a@b.com", prefStatus: null, suppressed: null, lastRequestAt: null };
+  _it("sem aceite pode pedir", () => _e(_ob(base)).toBeNull());
+  _it("descadastrado nunca recebe", () => _e(_ob({ ...base, suppressed: "descadastro" })).not.toBeNull());
+  _it("quem recusou não recebe", () => _e(_ob({ ...base, prefStatus: "opt_out" })).not.toBeNull());
+  _it("pedido há 10 dias bloqueia", () => _e(_ob({ ...base, lastRequestAt: new Date(Date.now() - 10 * 86400000).toISOString() })).toBe("pedido enviado há menos de 30 dias"));
+  _it("pedido há 31 dias libera", () => _e(_ob({ ...base, lastRequestAt: new Date(Date.now() - 31 * 86400000).toISOString() })).toBeNull());
+});
+_d("visual Azify", () => {
+  _it("rodapé traz as redes da Azify", () => { const h = _rs({ title: "Oi", text: "x" }); for (const l of _sl) _e(h).toContain(l.url); });
+  _it("logo usa endereço absoluto", () => _e(_rs({})).toContain('src="https://os.azify.com/__l5e/'));
+});

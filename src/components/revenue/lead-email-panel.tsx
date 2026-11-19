@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
-import { createEmailDraft, leadEmailPanel, sendEmailDraft, setContactPreference } from "@/lib/email.functions";
+import { createEmailDraft, leadEmailPanel, requestEmailOptin, sendEmailDraft, setContactPreference } from "@/lib/email.functions";
 import { Pill, fmtDT } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ export function LeadEmailPanel({ contactId }: { contactId: string }) {
   const draft = useServerFn(createEmailDraft);
   const send = useServerFn(sendEmailDraft);
   const pref = useServerFn(setContactPreference);
+  const optin = useServerFn(requestEmailOptin);
   const run = useAction();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lead-email", tenant.id, contactId], queryFn: () => fn({ data: { tenantId: tenant.id, contactId } }) });
@@ -36,7 +37,8 @@ export function LeadEmailPanel({ contactId }: { contactId: string }) {
             <li key={label} className="flex flex-wrap items-center justify-between gap-2">
               <span>{label} {cur ? <Pill tone={cur.status === "opt_in" ? "ok" : "danger"}>{cur.status === "opt_in" ? "aceitou" : "recusou"}</Pill> : <Pill>sem registro</Pill>}{cur && <span className="ml-1 text-xs text-muted-foreground">{cur.source} · {fmtDT(cur.evidence_at)}</span>}</span>
               <span className="flex gap-1">
-                <Button size="sm" variant="ghost" onClick={async () => { const ev = window.prompt("Evidência do aceite (como e quando a pessoa pediu):"); if (!ev) return; await run(pref({ data: { tenantId: tenant.id, contactId, channel, purpose, status: "opt_in", source: ev } }), "Aceite registrado"); reload(); }}>Registrar aceite</Button>
+                {channel === "email" && purpose === "marketing" && cur?.status !== "opt_in" && <Button size="sm" variant="outline" onClick={async () => { await run(optin({ data: { tenantId: tenant.id, contactIds: [contactId] } }), (r) => r.sent ? "Pedido de aceite enviado por e-mail" : `Não enviado: ${Object.keys(r.skipped)[0] ?? "sem motivo"}`); reload(); }}>Pedir aceite por e-mail</Button>}
+                <Button size="sm" variant="ghost" onClick={async () => { const ev = window.prompt("Como a pessoa autorizou? (ex.: formulário, reunião, WhatsApp, evento) e quando:", `pediu em ${new Date().toLocaleDateString("pt-BR")} via `); if (!ev) return; await run(pref({ data: { tenantId: tenant.id, contactId, channel, purpose, status: "opt_in", source: ev } }), "Aceite registrado"); reload(); }}>Registrar aceite</Button>
                 <Button size="sm" variant="ghost" onClick={async () => { await run(pref({ data: { tenantId: tenant.id, contactId, channel, purpose, status: "opt_out", source: "manual" } }), "Recusa registrada"); reload(); }}>Recusa</Button>
               </span>
             </li>

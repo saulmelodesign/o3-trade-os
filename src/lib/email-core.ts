@@ -86,13 +86,44 @@ export function sanitizeEmailHtml(html: string): string {
     .slice(0, 200_000);
 }
 
-export type SimpleEmail = { headerImage?: string; headerAlt?: string; title?: string; text?: string; buttonLabel?: string; buttonUrl?: string; footer?: string };
-/** Layout fixo: trocar a imagem não refaz o resto. */
-export function renderSimpleEmail(b: SimpleEmail, preheader = ""): string {
-  const img = b.headerImage && /^https:\/\//i.test(b.headerImage) ? `<img src="${escapeHtml(b.headerImage)}" alt="${escapeHtml(b.headerAlt ?? "")}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0">` : "";
-  const btn = b.buttonLabel && b.buttonUrl && /^https:\/\//i.test(b.buttonUrl) ? `<p style="margin:24px 0"><a href="${escapeHtml(b.buttonUrl)}" style="background:#2859ef;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;display:inline-block">${escapeHtml(b.buttonLabel)}</a></p>` : "";
-  const paras = (b.text ?? "").split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px;line-height:1.6">${escapeHtml(p).replace(/\n/g, "<br>").replace(/\{\{\s*([a-z_]+)\s*\}\}/g, "{{$1}}")}</p>`).join("");
-  return `<!doctype html><html><body style="margin:0;background:#f7f9fc"><span style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</span><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f9fc"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e7ecf4;border-radius:14px;overflow:hidden;font-family:Arial,sans-serif;color:#18253d;font-size:15px"><tr><td>${img}</td></tr><tr><td style="padding:28px">${b.title ? `<h1 style="margin:0 0 16px;font-size:22px">${escapeHtml(b.title)}</h1>` : ""}${paras}${btn}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid #e7ecf4;font-size:12px;color:#7a88a0">${escapeHtml(b.footer ?? "")}</td></tr></table></td></tr></table></body></html>`;
+export type SimpleEmail = { headerImage?: string; headerAlt?: string; label?: string; title?: string; text?: string; buttonLabel?: string; buttonUrl?: string; help?: string; footer?: string };
+export const EMAIL_ORIGIN = "https://os.azify.com";
+export const EMAIL_LOGO_PATH = "/__l5e/assets-v1/7e0f6808-1c5d-46a4-a591-0e80f3ab10f6/azify_logo_white.png";
+export const SOCIAL_LINKS = [
+  { label: "Instagram", url: "https://www.instagram.com/azifyglobal" },
+  { label: "LinkedIn", url: "https://www.linkedin.com/company/azifyglobal" },
+  { label: "YouTube", url: "https://www.youtube.com/@azifyglobal" },
+  { label: "X", url: "https://x.com/azifyglobal" },
+  { label: "Site", url: "https://azify.com/" },
+] as const;
+const F = "Arial,Helvetica,sans-serif";
+const GAP = '<tr><td style="height:12px;font-size:1px;line-height:12px">&nbsp;</td></tr>';
+/** Layout "Comunicado Azify": cabeçalho azul com logo, card de texto, ajuda, assinatura e rodapé com redes. */
+export function renderSimpleEmail(b: SimpleEmail, preheader = "", opts: { logoUrl?: string } = {}): string {
+  const logo = opts.logoUrl ?? EMAIL_ORIGIN + EMAIL_LOGO_PATH;
+  const img = b.headerImage && /^https:\/\//i.test(b.headerImage) ? `<tr><td style="padding:0 0 12px"><img src="${escapeHtml(b.headerImage)}" alt="${escapeHtml(b.headerAlt ?? "")}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:20px"></td></tr>` : "";
+  const btn = b.buttonLabel && b.buttonUrl && /^https:\/\//i.test(b.buttonUrl) ? `<p style="margin:24px 0 4px"><a href="${escapeHtml(b.buttonUrl)}" style="background:#2859eb;color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:12px;font:700 14px/1 ${F};display:inline-block">${escapeHtml(b.buttonLabel)}</a></p>` : "";
+  const paras = (b.text ?? "").split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p style="margin:0 0 18px;font:14px/1.85 ${F};color:#263958">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+  const help = b.help ?? "Responda a este e-mail para falar com a nossa equipe. Estamos por aqui para ajudar com os próximos passos.";
+  const social = SOCIAL_LINKS.map((l) => `<a href="${l.url}" style="font:12px/1.5 ${F};color:#d7e5ff;text-decoration:underline;margin:0 7px">${l.label}</a>`).join("");
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;width:100%;background:#f4f6fc"><div style="display:none;font-size:1px;color:#f4f6fc;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">${escapeHtml(preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6fc"><tr><td align="center" style="padding:20px 12px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">`
+    + `<tr><td bgcolor="#2859eb" style="padding:30px 32px 28px;border-radius:22px"><div style="margin:0 0 24px"><img src="${escapeHtml(logo)}" alt="Azify" width="111" height="33" style="display:block;border:0;width:111px;height:auto"></div><div style="font:700 10px/1.5 ${F};letter-spacing:1.6px;color:#d5e2ff;margin-bottom:10px">${escapeHtml((b.label || "Comunicado Azify").toUpperCase())}</div>${b.title ? `<h1 style="margin:0;font:700 25px/1.4 ${F};letter-spacing:-.6px;color:#ffffff">${escapeHtml(b.title)}</h1>` : ""}</td></tr>${GAP}${img}`
+    + `<tr><td bgcolor="#ffffff" style="padding:32px;border-radius:20px">${paras}${btn}</td></tr>${GAP}`
+    + `<tr><td bgcolor="#eaf0ff" style="padding:28px 32px;border-radius:20px"><h2 style="margin:0 0 12px;font:700 16px/1.5 ${F};color:#183c8e">Precisa de ajuda?</h2><p style="margin:0;font:14px/1.85 ${F};color:#263958">${escapeHtml(help)}</p></td></tr>${GAP}`
+    + `<tr><td bgcolor="#ffffff" style="padding:26px 32px;border-radius:20px"><p style="margin:0;font:14px/1.9 ${F};color:#263958">Abraços,<br><strong>Equipe Azify</strong></p></td></tr>${GAP}`
+    + `<tr><td align="center" bgcolor="#10214a" style="padding:30px 22px;border-radius:22px"><img src="${escapeHtml(logo)}" alt="Azify" width="96" style="display:inline-block;border:0;width:96px;height:auto"><p style="font:12px/1.8 ${F};color:#c4d4f2;margin:14px 0 16px">Assistentes inteligentes, relações humanas.</p><div>${social}</div>${b.footer ? `<p style="font:11px/1.7 ${F};color:#8fa3c9;margin:16px 0 0">${escapeHtml(b.footer)}</p>` : ""}</td></tr>`
+    + `</table></td></tr></table></body></html>`;
+}
+
+/** Pedido de aceite: no máximo um a cada 30 dias; nunca para quem descadastrou ou já aceitou. */
+export const OPTIN_COOLDOWN_DAYS = 30;
+export function optinRequestBlock(o: { email: string | null; prefStatus: string | null; suppressed: string | null; lastRequestAt: string | null; now?: number }): string | null {
+  if (!o.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) return "sem e-mail válido";
+  if (o.suppressed) return "descadastrado ou bloqueado";
+  if (o.prefStatus === "opt_out") return "recusou marketing";
+  if (o.prefStatus === "opt_in") return "já aceitou";
+  if (o.lastRequestAt && (o.now ?? Date.now()) - new Date(o.lastRequestAt).getTime() < OPTIN_COOLDOWN_DAYS * 86400000) return "pedido enviado há menos de 30 dias";
+  return null;
 }
 export function htmlToText(html: string) {
   return html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n").replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\n{3,}/g, "\n\n").trim();
@@ -150,6 +181,7 @@ export function suggestEmails(signals: LeadSignal[], now = Date.now()) {
 }
 
 export const TRANSACTIONAL_PRESETS: { purpose: string; name: string; subject: string; title: string; text: string }[] = [
+  { purpose: "pedido_aceite", name: "Pedido de aceite de e-mails", subject: "Podemos te mandar novidades da Azify?", title: "Quer receber nossas novidades?", text: "Olá, {{primeiro_nome}}.\n\nQueremos te enviar conteúdos, convites e novidades da Azify por e-mail. Só mandamos se você autorizar, e dá para sair quando quiser.\n\nSe topar, é só clicar no botão abaixo. Se não, ignore este e-mail: não enviaremos marketing." },
   { purpose: "inscricao_recebida", name: "Inscrição recebida", subject: "Recebemos sua inscrição", title: "Inscrição recebida", text: "Olá, {{primeiro_nome}}.\n\nRecebemos sua inscrição. Avisaremos assim que ela for confirmada." },
   { purpose: "inscricao_aprovada", name: "Inscrição aprovada", subject: "Sua inscrição foi confirmada", title: "Inscrição confirmada", text: "Olá, {{primeiro_nome}}.\n\nSua inscrição está confirmada. Até lá!" },
   { purpose: "material_solicitado", name: "Material solicitado", subject: "Seu material", title: "Aqui está o material que você pediu", text: "Olá, {{primeiro_nome}}.\n\nObrigado pelo interesse. Use o botão abaixo para acessar o material." },
