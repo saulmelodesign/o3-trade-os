@@ -120,6 +120,13 @@
       "when": 1795022762654,
       "tag": "0016_email_support_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795110464381,
+      "tag": "0017_restrict_legacy_open_read_policies",
+      "breakpoints": true
     }
   ]
 }
