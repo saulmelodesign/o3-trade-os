@@ -19,3 +19,15 @@ O fluxo continua: Criar rascunho → Revisar público → Confirmar/Agendar. Que
 - `email.tsx` (Campaigns): componente `RecipientPicker` com abas Segmento/Escolher leads, contagem via `reviewEmailCampaign`-like preview.
 - Campanhas antigas com `source` continuam lendo (campo ignorado).
 - Teste em `email-core` para validação da lista (vazia bloqueia, >200 bloqueia).
+
+---
+
+# Ajuste visual: canto curvo
+- O canto superior esquerdo da área de conteúdo (onde o menu lateral escuro encontra a página clara, ao lado do logo) passa a ser arredondado, no mesmo raio dos cartões (14px), em todas as telas.
+- Técnico: aplicar `rounded-tl-[--radius]` + `overflow-hidden` no container principal do shell em `_authenticated` (layout), sem mudar cores.
+
+# Comunidade: Sugestão de mensagem (documento enviado)
+- Na terceira coluna (Insights do grupo), após os indicadores: cartão "Sugestão de mensagem" igual ao de Suporte — texto editável, "Aprovar envio" e "Dispensar sugestão", status real de envio.
+- Abrir a página não envia nada; dispensada não reaparece; mensagem nova torna a sugestão desatualizada e bloqueia aprovar a versão antiga; grupo pausado não envia; estado vazio quando faltar histórico.
+- Envio pela fila de saída com chave única por sugestão/versão/grupo (sem duplicar em clique duplo/recarga); registra original, texto revisado, versão de contexto, quem revisou, datas e ID da mensagem.
+- Técnico: reutilizar as funções/tabela de sugestões de Suporte com contexto "comunidade" (sem tabelas novas se a existente servir); aprovar não altera o playbook.
