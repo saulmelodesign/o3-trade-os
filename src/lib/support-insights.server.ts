@@ -1,5 +1,6 @@
 // Análise de humor/suporte de um grupo via IA (server-only).
 import { generateCached } from "./ai.server";
+import { supportThreadStats, type PendingQuestion } from "./mvp-insights";
 
 export type SupportInsights = {
   analyzed: number;
@@ -10,6 +11,10 @@ export type SupportInsights = {
   summary: string[];
   actions: string[];
   unanswered: number;
+  questions: number;
+  answered: number;
+  resolved: number;
+  pending: PendingQuestion[];
   error?: string;
 };
 
@@ -22,6 +27,10 @@ const EMPTY: SupportInsights = {
   summary: [],
   actions: [],
   unanswered: 0,
+  questions: 0,
+  answered: 0,
+  resolved: 0,
+  pending: [],
 };
 
 const CACHE_MS = 6 * 3_600_000;
@@ -40,13 +49,9 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
   const msgs = (rows ?? []).filter((r) => r.body && r.body.trim().length > 1).reverse();
   if (msgs.length === 0) return EMPTY;
 
-  // Perguntas de membros sem resposta do número da empresa depois delas.
-  let unanswered = 0;
-  for (let i = 0; i < msgs.length; i++) {
-    const m = msgs[i]!;
-    if (m.from_me || !m.body!.includes("?")) continue;
-    if (!msgs.slice(i + 1).some((n) => n.from_me)) unanswered++;
-  }
+  const st = supportThreadStats(msgs);
+  const unanswered = st.pending.length;
+  const stats = { unanswered, questions: st.questions, answered: st.answered, resolved: st.resolved, pending: st.pending.slice(-5) };
 
   const transcript = msgs
     .map((m) => `[${m.sent_at.slice(0, 16)}] ${m.from_me ? "EMPRESA" : `${m.sender_name ?? "?"} (${m.sender_phone ?? "-"})`}: ${m.body!.slice(0, 300)}`)
@@ -93,11 +98,11 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
       frictionTopics: Array.isArray(json.frictionTopics) ? json.frictionTopics.slice(0, 5) : [],
       summary: Array.isArray(json.summary) ? json.summary.slice(0, 5) : [],
       actions: Array.isArray(json.actions) ? json.actions.slice(0, 5) : [],
-      unanswered,
+      ...stats,
     };
   } catch (e) {
     console.error("support insights", e);
-    return { ...EMPTY, analyzed: msgs.length, unanswered, error: "Não foi possível analisar o humor agora." };
+    return { ...EMPTY, analyzed: msgs.length, ...stats, error: "Não foi possível analisar o humor agora." };
   }
 }
 
@@ -164,6 +169,10 @@ export async function getCommunitySupportImpl(days: number, force = false): Prom
     summary: ok.slice(0, 3).flatMap((x) => x.r.summary.slice(0, 1).map((t) => `${names.get(x.gid)}: ${t}`)),
     actions: [...new Set(ok.flatMap((x) => x.r.actions))].slice(0, 5),
     unanswered: ok.reduce((a, x) => a + x.r.unanswered, 0),
+    questions: ok.reduce((a, x) => a + x.r.questions, 0),
+    answered: ok.reduce((a, x) => a + x.r.answered, 0),
+    resolved: ok.reduce((a, x) => a + x.r.resolved, 0),
+    pending: ok.flatMap((x) => x.r.pending).slice(0, 10),
     criticalGroups,
     groupsAnalyzed: ok.length,
     error: top.length > 0 && ok.length === 0 && results.some((x) => x.r.error) ? "Não foi possível analisar o humor agora." : undefined,

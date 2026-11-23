@@ -144,3 +144,86 @@ export const createTicketFromGroup = createServerFn({ method: "POST" })
     if (data.quote) await sb.from("ticket_notes").insert({ tenant_id: data.tenantId, ticket_id: t.id, body: `Mensagem de origem no grupo “${g.name}”:\n${data.quote}`, author_id: context.userId });
     return { id: t.id };
   });
+
+// ---------- Indicadores consolidados dos grupos de suporte (Suporte + Visão geral usam a mesma função) ----------
+export type SupportOverview = {
+  groups: number;
+  pending: { text: string; sender: string | null; at: string; group: string }[];
+  sentiment: { positive: number; neutral: number; negative: number } | null;
+  alertGroups: { id: string; name: string; reason: string }[];
+  resolutionRate: number | null;
+  responseRate: number | null;
+  problems: { text: string; groups: number; count: number }[];
+  solutions: { text: string; groups: number; detail: string | null }[];
+  updatedAt: string;
+};
+
+async function supportGroupsOf(sb: DB, tenantId: string) {
+  const { data } = await sb.from("community_groups").select("chat_key,name").eq("tenant_id", tenantId).eq("category", "suporte").limit(60);
+  return (data ?? []).filter((g) => g.chat_key) as { chat_key: string; name: string | null }[];
+}
+
+export const getSupportOverview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { tenantId: string; refresh?: boolean }) => ({ tenantId: s(d.tenantId, 40), refresh: !!d.refresh }))
+  .handler(async ({ data, context }): Promise<SupportOverview> => {
+    const sb = context.supabase as DB;
+    await access(sb, data.tenantId);
+    const groups = await supportGroupsOf(sb, data.tenantId);
+    const { getSupportInsightsImpl } = await import("./support-insights.server");
+    const { pct, supportGroupAlert, mergeCommon } = await import("./mvp-insights");
+    const res: { g: (typeof groups)[number]; r: Awaited<ReturnType<typeof getSupportInsightsImpl>> }[] = [];
+    // Atualizar força nova leitura da IA só nos 8 primeiros; os demais usam a análise guardada (até 6h).
+    for (let i = 0; i < groups.length; i += 4) {
+      res.push(...(await Promise.all(groups.slice(i, i + 4).map(async (g, j) => ({ g, r: await getSupportInsightsImpl(g.chat_key, 7, data.refresh && i + j < 8) })))));
+    }
+    const ok = res.filter((x) => x.r.analyzed > 0);
+    const withMood = ok.filter((x) => !x.r.error && x.r.sentiment.positive + x.r.sentiment.neutral + x.r.sentiment.negative > 0);
+    const total = withMood.reduce((a, x) => a + x.r.analyzed, 0);
+    const w = (k: "positive" | "neutral" | "negative") => Math.round(withMood.reduce((a, x) => a + x.r.sentiment[k] * x.r.analyzed, 0) / total);
+    const now = new Date();
+    const alertGroups = ok.flatMap((x) => {
+      const oldest = x.r.pending[0]?.at ?? null;
+      if (!supportGroupAlert({ negative: x.r.sentiment.negative, critical: x.r.criticalUsers.length, oldestPendingAt: oldest }, now)) return [];
+      const why = x.r.sentiment.negative >= 30 ? `humor negativo ${x.r.sentiment.negative}%` : x.r.criticalUsers.length ? `${x.r.criticalUsers.length} usuário(s) crítico(s)` : "pergunta sem resposta há mais de 4h";
+      return [{ id: x.g.chat_key, name: x.g.name ?? "Grupo", reason: why }];
+    });
+    const sum = (k: "questions" | "answered" | "resolved") => ok.reduce((a, x) => a + x.r[k], 0);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const ids = groups.map((g) => g.chat_key);
+    const { data: pb } = ids.length
+      ? await supabaseAdmin.from("group_playbook_items").select("group_id,kind,title,content").in("group_id", ids).neq("status", "descartado").in("kind", ["problema", "faq"]).limit(1000)
+      : { data: [] as { group_id: string; kind: string; title: string; content: string }[] };
+    const problems = mergeCommon([
+      ...ok.flatMap((x) => x.r.frictionTopics.map((t) => ({ text: t.topic, group: x.g.chat_key }))),
+      ...(pb ?? []).filter((p) => p.kind === "problema").map((p) => ({ text: p.title, group: p.group_id })),
+    ]);
+    const solutions = mergeCommon((pb ?? []).map((p) => ({ text: p.title, group: p.group_id, detail: p.content })));
+    return {
+      groups: groups.length,
+      pending: ok.flatMap((x) => x.r.pending.map((p) => ({ ...p, group: x.g.name ?? "Grupo" }))).sort((a, b) => a.at.localeCompare(b.at)).slice(0, 12),
+      sentiment: total ? { positive: w("positive"), neutral: w("neutral"), negative: w("negative") } : null,
+      alertGroups,
+      resolutionRate: pct(sum("resolved"), sum("answered")),
+      responseRate: pct(sum("answered"), sum("questions")),
+      problems: problems.map(({ text, groups, count }) => ({ text, groups, count })),
+      solutions: solutions.map(({ text, groups, detail }) => ({ text, groups, detail })),
+      updatedAt: now.toISOString(),
+    };
+  });
+
+/** Playbook "Geral": cruza os playbooks de todos os grupos de suporte e junta problemas iguais. */
+export const getGeneralPlaybook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { tenantId: string }) => ({ tenantId: s(d.tenantId, 40) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase as DB;
+    await access(sb, data.tenantId);
+    const groups = await supportGroupsOf(sb, data.tenantId);
+    if (!groups.length) return { items: [] as { text: string; groups: number; count: number; detail: string | null }[], groups: 0 };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { mergeCommon } = await import("./mvp-insights");
+    const { data: pb } = await supabaseAdmin.from("group_playbook_items").select("group_id,kind,title,content").in("group_id", groups.map((g) => g.chat_key)).neq("status", "descartado").in("kind", ["problema", "faq", "escalar"]).limit(2000);
+    return { items: mergeCommon((pb ?? []).map((p) => ({ text: p.title, group: p.group_id, detail: p.content })), 40), groups: groups.length };
+  });

@@ -9,6 +9,7 @@ import { useActiveTenant } from "@/hooks/use-tenant";
 import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { useRows } from "@/hooks/use-rows";
+import { SupportStatRow, useSupportOverview } from "@/components/revenue/support-overview";
 
 type Search = { period: Period };
 export const Route = createFileRoute("/_authenticated/visao-geral")({
@@ -61,6 +62,7 @@ function Overview() {
             { label: "Reuniões agendadas", value: q.data.meetings, hint: "agendadas ou confirmadas", icon: CalendarDays, to: "/agenda", search: { period } },
             { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, hint: "score dos leads", icon: Target },
           ]} />
+          <SupportDashRow />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"
               actions={<div className="flex gap-3 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary" />Conversas</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary/25" />Qualificadas</span></div>}
@@ -183,4 +185,10 @@ function Rank({ title, items }: { title: string; items: [string, number][] }) {
       <ul className="space-y-1 text-sm">{items.map(([k, n]) => <li key={k} className="flex justify-between gap-2"><span className="truncate">{k}</span><span className="text-muted-foreground">{n}</span></li>)}</ul>
     </div>
   );
+}
+
+function SupportDashRow() {
+  const { q } = useSupportOverview();
+  if (!q.data?.groups) return null;
+  return <><p className="mb-2 font-display text-[13px] font-extrabold text-muted-foreground">Suporte</p><SupportStatRow data={q.data} link /></>;
 }

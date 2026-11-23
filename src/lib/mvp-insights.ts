@@ -48,3 +48,59 @@ export function workWeek(day: string) {
   const monday = new Date(d.getTime() - ((wd + 6) % 7) * 86400000);
   return Array.from({ length: 5 }, (_, i) => new Date(monday.getTime() + i * 86400000).toISOString().slice(0, 10));
 }
+
+// ---------- Suporte: indicadores consolidados ----------
+export type SupportMsg = { from_me: boolean | null; body: string | null; sender_phone?: string | null; sender_name?: string | null; sent_at: string };
+export type PendingQuestion = { text: string; sender: string | null; at: string };
+
+/**
+ * Perguntas de membros (mensagem com "?") em ordem cronológica.
+ * Respondida = a empresa escreveu depois dela. Resolvida = respondida e o mesmo membro
+ * não voltou a perguntar depois da resposta. Pendente = sem resposta da empresa.
+ */
+export function supportThreadStats(msgs: SupportMsg[]) {
+  let questions = 0, answered = 0, resolved = 0;
+  const pending: PendingQuestion[] = [];
+  for (let i = 0; i < msgs.length; i++) {
+    const m = msgs[i]!;
+    if (m.from_me || !m.body || !m.body.includes("?")) continue;
+    questions++;
+    const replyIdx = msgs.findIndex((n, j) => j > i && n.from_me);
+    if (replyIdx < 0) { pending.push({ text: m.body.slice(0, 200), sender: m.sender_name ?? m.sender_phone ?? null, at: m.sent_at }); continue; }
+    answered++;
+    const who = m.sender_phone ?? m.sender_name;
+    const askedAgain = msgs.some((n, j) => j > replyIdx && !n.from_me && !!n.body?.includes("?") && (n.sender_phone ?? n.sender_name) === who);
+    if (!askedAgain) resolved++;
+  }
+  return { questions, answered, resolved, pending };
+}
+
+/** Porcentagem inteira; null quando não há base (mostrar "—", nunca 0%). */
+export function pct(part: number, total: number): number | null {
+  return total > 0 ? Math.round((part / total) * 100) : null;
+}
+
+/** Grupo em alerta: humor negativo ≥ 30%, algum usuário crítico, ou pergunta sem resposta há mais de 4h. */
+export function supportGroupAlert(g: { negative: number; critical: number; oldestPendingAt: string | null }, now: Date) {
+  const old = g.oldestPendingAt ? now.getTime() - new Date(g.oldestPendingAt).getTime() > 4 * 3_600_000 : false;
+  return g.negative >= 30 || g.critical > 0 || old;
+}
+
+const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
+/** Junta itens com o mesmo texto normalizado, contando em quantos grupos aparecem. */
+export function mergeCommon(items: { text: string; group: string; detail?: string }[], limit = 8) {
+  const m = new Map<string, { text: string; groups: Set<string>; count: number; details: Map<string, number> }>();
+  for (const it of items) {
+    const k = norm(it.text);
+    if (!k) continue;
+    const e = m.get(k) ?? { text: it.text.trim(), groups: new Set(), count: 0, details: new Map() };
+    e.groups.add(it.group); e.count++;
+    if (it.detail) e.details.set(it.detail, (e.details.get(it.detail) ?? 0) + 1);
+    m.set(k, e);
+  }
+  return [...m.values()]
+    .map((e) => ({ text: e.text, groups: e.groups.size, count: e.count, detail: [...e.details.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null }))
+    .sort((a, b) => b.groups - a.groups || b.count - a.count)
+    .slice(0, limit);
+}
