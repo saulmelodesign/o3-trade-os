@@ -184,19 +184,19 @@ function NotifyField({ initial }: { initial: string[] }) {
   const run = useAction();
   const [list, setList] = useState<string[]>(initial.length ? initial : [""]);
   return (
-    <form className="mt-3 space-y-2 border-t pt-3" onSubmit={async (e) => { e.preventDefault(); await run(fn({ data: { tenantId: tenant.id, phones: list } }), (r) => r.phones.length ? `Avisos ativados para ${r.phones.length} número(s)` : "Avisos desativados"); }}>
+    <form className="mt-3 space-y-2 border-t pt-3" onSubmit={async (e) => { e.preventDefault(); await run(fn({ data: { tenantId: tenant.id, phones: list } }), (r) => r.phones.length ? `Avisos ativados para ${r.phones.length} destino(s)` : "Avisos desativados"); }}>
       <p className="text-sm font-medium">Avisar no WhatsApp a cada nova conversão</p>
       {list.map((v, i) => (
         <div key={i} className="flex gap-2">
-          <Input aria-label={`Número ${i + 1}`} placeholder="Ex.: 11 99999-9999" value={v} onChange={(e) => setList(list.map((x, j) => j === i ? e.target.value : x))} />
+          <Input aria-label={`Número ${i + 1}`} placeholder="Ex.: 11 99999-9999 ou 1203...-group" value={v} onChange={(e) => setList(list.map((x, j) => j === i ? e.target.value : x))} />
           <Button size="sm" type="button" variant="ghost" aria-label="Remover número" onClick={() => setList(list.length > 1 ? list.filter((_, j) => j !== i) : [""])}>Remover</Button>
         </div>
       ))}
       <div className="flex gap-2">
-        {list.length < 5 && <Button size="sm" type="button" variant="outline" onClick={() => setList([...list, ""])}>Adicionar número</Button>}
+        {list.length < 5 && <Button size="sm" type="button" variant="outline" onClick={() => setList([...list, ""])}>Adicionar número ou grupo</Button>}
         <Button size="sm" type="submit">Salvar</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Até 5 números. Cada um recebe nome, formulário, página, origem e os campos preenchidos. Deixe vazio para desligar.</p>
+      <p className="text-xs text-muted-foreground">Até 5 destinos: números ou grupos (ID do grupo, ex.: 120363419034872636-group). Cada um recebe nome, formulário, página, origem e os campos preenchidos. Deixe vazio para desligar.</p>
     </form>
   );
 }

@@ -135,3 +135,12 @@ describe("landing pages", () => {
     expect(sb2([{ type: "image", url: "http://x/a.png", alt: "" }])).toEqual([]);
   });
 });
+
+describe("aviso de conversão para grupo", () => {
+  it("aceita ID de grupo junto com número", () => {
+    expect(normalizeNotifyPhones(["5511999227272", "120363419034872636-group"])).toEqual(["5511999227272", "120363419034872636-group"]);
+  });
+  it("converte @g.us para -group", () => {
+    expect(normalizeNotifyPhones(["120363419034872636@g.us"])).toEqual(["120363419034872636-group"]);
+  });
+});

@@ -269,12 +269,15 @@ export function conversionNotice(args: { name?: string | null; form?: string | n
   return lines.join("\n").slice(0, 3000);
 }
 
-/** Números que recebem aviso de conversão: só dígitos, DDI 55 quando faltar, válidos, sem repetir, até 5. */
+/** Destinos do aviso de conversão (grupos `<id>-group` ou números): só dígitos, DDI 55 quando faltar, válidos, sem repetir, até 5. */
 export function normalizeNotifyPhones(list: unknown): string[] {
   const arr = Array.isArray(list) ? list : typeof list === "string" ? [list] : [];
   const out: string[] = [];
   for (const raw of arr) {
-    let p = String(raw ?? "").replace(/\D/g, "").slice(0, 15);
+    const str = String(raw ?? "").trim().toLowerCase();
+    const g = str.match(/^(\d{10,25})(?:-group|@g\.us)$/);
+    if (g) { const id = `${g[1]}-group`; if (!out.includes(id)) out.push(id); if (out.length >= 5) break; continue; }
+    let p = str.replace(/\D/g, "").slice(0, 15);
     if (!p) continue;
     if (p.length <= 11) p = "55" + p;
     if (p.length < 12) continue;

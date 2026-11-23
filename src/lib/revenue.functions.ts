@@ -783,7 +783,7 @@ export const saveConversionNotify = createServerFn({ method: "POST" })
     const { normalizeNotifyPhones } = await import("@/lib/revenue-core");
     const filled = data.phones.filter((p) => p.replace(/\D/g, ""));
     const phones = normalizeNotifyPhones(filled);
-    if (filled.some((p) => normalizeNotifyPhones([p]).length === 0)) throw new Error("Algum número é inválido. Use DDD + número.");
+    if (filled.some((p) => normalizeNotifyPhones([p]).length === 0)) throw new Error("Algum número ou ID de grupo é inválido. Use DDD + número ou o ID terminado em -group.");
     const { data: t } = await sb.from("tenants").select("settings").eq("id", data.tenantId).single();
     const { error } = await sb.from("tenants").update({ settings: { ...((t?.settings as object) ?? {}), conversion_notify_phones: phones, conversion_notify_phone: phones[0] ?? null } }).eq("id", data.tenantId);
     if (error) throw new Error(error.message);
