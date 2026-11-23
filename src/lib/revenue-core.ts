@@ -369,3 +369,10 @@ export const WARMUP_SUGGESTIONS: { key: string; label: string; text: string; but
   { key: "cenario", label: "Entender o cenário", text: "Olá {nome}! Recebi sua aplicação e estou entrando em contato porque preciso entender melhor seu cenário antes de reservar um horário com o especialista.", buttons: false },
   { key: "confirmar", label: "Confirmar informações (botões)", text: "Olá {nome}!\n\nRecebi sua aplicação e gostaria de confirmar algumas informações, tudo bem?", buttons: true },
 ];
+
+/** Assinatura da Gabi: respostas da assistente levam 💙 (uma vez só). */
+export function withGabiHeart(reply: string): string {
+  const t = reply.trim();
+  if (!t || t.includes("💙")) return t;
+  return `${t} 💙`;
+}

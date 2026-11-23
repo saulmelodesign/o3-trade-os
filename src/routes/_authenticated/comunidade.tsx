@@ -39,7 +39,7 @@ function Community() {
   return (
     <Page>
       <PageHeading title="Comunidade" subtitle="Conversas e contexto no mesmo lugar. Acompanhe o que merece atenção."
-        actions={<><Button variant="outline" onClick={() => act(imp({ data: { tenantId: tenant.id } }), (r) => `${r.found} grupos encontrados (ative o monitoramento dos que quiser)`)}><RefreshCw className="h-4 w-4" />Sincronizar grupos</Button>
+        actions={<><Button variant="outline" onClick={() => act(imp({ data: { tenantId: tenant.id } }), (r) => `${r.found} grupos sincronizados · ${r.insights} com insights atualizados`)}><RefreshCw className="h-4 w-4" />Sincronizar grupos</Button>
           <Button onClick={() => { setView("grupos"); setTab("posts"); }}><CalendarDays className="h-4 w-4" />Agendar post</Button></>} />
       <div className="mb-4 flex gap-6 border-b">
         {(["grupos", "membros"] as const).map((t) => <button key={t} onClick={() => setView(t)} className={`-mb-px border-b-2 pb-3 text-[13px] ${view === t ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}>{t === "grupos" ? "Grupos" : "Membros"}</button>)}
@@ -101,7 +101,7 @@ function GroupView({ g, tab, setTab }: { g: Record<string, any>; tab: string; se
         {cfg && (
           <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-5 py-3">
             <label className="flex items-center gap-2 text-[11px]"><Switch checked={g.monitored} onCheckedChange={(v) => save("community_groups", { id: g.id, monitored: v }, v ? "Monitorando" : "Pausado (dados preservados)")} aria-label="Monitorar" />Monitorar</label>
-            <NativeSelect value={category ?? ""} onChange={async (e) => { await setCat({ data: { groupId: g.chat_key, category: (e.target.value || null) as never } }); qc.invalidateQueries({ queryKey: ["gcat", g.chat_key] }); qc.invalidateQueries({ queryKey: ["gcats"] }); toast.success(e.target.value === "suporte" ? "Grupo movido para Suporte" : "Categoria salva"); }}>
+            <NativeSelect value={category ?? ""} onChange={async (e) => { const r = await setCat({ data: { groupId: g.chat_key, category: (e.target.value || null) as never } }); if (!r.ok) return void toast.error(r.error); qc.invalidateQueries({ queryKey: ["gcat", g.chat_key] }); qc.invalidateQueries({ queryKey: ["gcats"] }); toast.success(e.target.value === "suporte" ? "Grupo movido para Suporte" : "Categoria salva"); }}>
               <option value="">Sem categoria</option>{GROUP_CATEGORIES.map((c) => <option key={c} value={c}>{CAT_LABEL[c]}</option>)}
             </NativeSelect>
             <Input className="h-8 w-40" defaultValue={(g.tags ?? []).join(", ")} placeholder="tags" onBlur={(e) => save("community_groups", { id: g.id, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
@@ -180,9 +180,9 @@ function Members() {
         <span className="ml-auto self-center text-sm text-muted-foreground">{rows.length} membros</span>
       </div>
       {!rows.length ? <EmptyState title="Nenhum membro">Sincronize os grupos para listar participantes.</EmptyState> : (
-        <Card className="p-0"><table className="w-full text-sm"><thead className="border-b text-left text-xs text-muted-foreground"><tr><th className="p-2">Membro</th><th className="p-2">Grupos</th><th className="p-2">Aniversário</th></tr></thead>
+        <Card className="max-h-[calc(100vh-260px)] overflow-y-auto p-0"><table className="w-full text-sm"><thead className="border-b text-left text-xs text-muted-foreground"><tr><th className="p-2">Membro</th><th className="p-2">Grupos</th><th className="p-2">Aniversário</th></tr></thead>
           <tbody>{rows.map((m) => (
-            <tr key={m.phone} className="border-b last:border-0">
+            <tr key={m.phone} className="border-b last:border-0 [content-visibility:auto] [contain-intrinsic-size:auto_64px]">
               <td className="p-2"><div className="flex items-center gap-2"><Avatar className="h-8 w-8">{m.avatar_url && <AvatarImage src={m.avatar_url} />}<AvatarFallback>{m.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
                 <div><p className="font-medium">{m.name} {m.is_birthday_today && "🎂"} {!m.strong && <span className="text-[10px] text-muted-foreground">(sem nome do WhatsApp)</span>}</p><p className="text-xs text-muted-foreground">+{m.phone}</p></div></div></td>
               <td className="p-2"><div className="flex flex-wrap gap-1">{m.groups.map((g) => <Pill key={g.chat_key} tone={g.is_admin ? "ok" : "muted"}>{g.name}</Pill>)}</div></td>

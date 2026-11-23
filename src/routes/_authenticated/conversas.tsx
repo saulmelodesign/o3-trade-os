@@ -10,6 +10,7 @@ import { draftAssistantReply, ensureIntegration, kickConversation, sendConversat
 import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, fmtDT, uid } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
+import { VirtualList } from "@/components/revenue/virtual";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -48,8 +49,7 @@ function Inbox() {
             <option value="todas">Todas as filas</option><option value="comercial">Comercial</option><option value="suporte">Suporte</option><option value="humano">Pedido de humano</option>
             <option value="ia">Com o assistente</option><option value="espera">Aguardando humano</option>
           </NativeSelect>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {convs.isLoading ? <LoadingState /> : convs.error ? <ErrorState message={(convs.error as Error).message} /> : !rows.length ? <EmptyState title="Nenhuma conversa">As mensagens recebidas aparecem aqui.</EmptyState> : rows.map((c) => {
+          {convs.isLoading ? <LoadingState /> : convs.error ? <ErrorState message={(convs.error as Error).message} /> : !rows.length ? <EmptyState title="Nenhuma conversa">As mensagens recebidas aparecem aqui.</EmptyState> : <VirtualList className="min-h-0 flex-1 overflow-y-auto" items={rows} estimate={84} getKey={(c) => c.id} render={(c) => {
               const h = HANDLING[c.handling as keyof typeof HANDLING];
               return (
                 <button key={c.id} onClick={() => setSel(c.id)} className={cn("mb-1 w-full rounded-lg p-2 text-left text-sm hover:bg-muted", sel === c.id && "bg-muted")}>
@@ -58,8 +58,7 @@ function Inbox() {
                   <div className="mt-1 flex gap-1"><Pill tone={h.tone}>{h.label}</Pill>{c.is_group && <Pill>grupo</Pill>}</div>
                 </button>
               );
-            })}
-          </div>
+            }} />}
         </Card>
         {current ? <Thread conv={current} /> : <Card className="flex items-center justify-center text-sm text-muted-foreground">Selecione uma conversa</Card>}
         {current ? <ContextPanel conv={current} /> : <Card><p className="text-sm text-muted-foreground">Contexto do contato e do negócio aparece aqui.</p></Card>}

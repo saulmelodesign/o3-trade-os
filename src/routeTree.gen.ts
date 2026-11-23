@@ -42,6 +42,7 @@ import { Route as AuthenticatedCrmOportunidadesIdRouteImport } from './routes/_a
 import { Route as ApiPublicConviteTokenRouteImport } from './routes/api/public/convite/$token'
 import { Route as ApiPublicEmailWebhookRouteImport } from './routes/api/public/email/webhook'
 import { Route as ApiPublicHooksBackfillButtonsRouteImport } from './routes/api/public/hooks/backfill-buttons'
+import { Route as ApiPublicHooksGroupInsightsRouteImport } from './routes/api/public/hooks/group-insights'
 import { Route as ApiPublicHooksLearnPlaybooksRouteImport } from './routes/api/public/hooks/learn-playbooks'
 import { Route as ApiPublicHooksReconcileGroupsRouteImport } from './routes/api/public/hooks/reconcile-groups'
 import { Route as ApiPublicHooksRevenueWorkerRouteImport } from './routes/api/public/hooks/revenue-worker'
@@ -225,6 +226,12 @@ const ApiPublicHooksBackfillButtonsRoute =
     path: '/api/public/hooks/backfill-buttons',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksGroupInsightsRoute =
+  ApiPublicHooksGroupInsightsRouteImport.update({
+    id: '/api/public/hooks/group-insights',
+    path: '/api/public/hooks/group-insights',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLearnPlaybooksRoute =
   ApiPublicHooksLearnPlaybooksRouteImport.update({
     id: '/api/public/hooks/learn-playbooks',
@@ -323,6 +330,7 @@ export interface FileRoutesByFullPath {
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
   '/api/public/email/webhook': typeof ApiPublicEmailWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
+  '/api/public/hooks/group-insights': typeof ApiPublicHooksGroupInsightsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/revenue-worker': typeof ApiPublicHooksRevenueWorkerRoute
@@ -367,6 +375,7 @@ export interface FileRoutesByTo {
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
   '/api/public/email/webhook': typeof ApiPublicEmailWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
+  '/api/public/hooks/group-insights': typeof ApiPublicHooksGroupInsightsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/revenue-worker': typeof ApiPublicHooksRevenueWorkerRoute
@@ -414,6 +423,7 @@ export interface FileRoutesById {
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
   '/api/public/email/webhook': typeof ApiPublicEmailWebhookRoute
   '/api/public/hooks/backfill-buttons': typeof ApiPublicHooksBackfillButtonsRoute
+  '/api/public/hooks/group-insights': typeof ApiPublicHooksGroupInsightsRoute
   '/api/public/hooks/learn-playbooks': typeof ApiPublicHooksLearnPlaybooksRoute
   '/api/public/hooks/reconcile-groups': typeof ApiPublicHooksReconcileGroupsRoute
   '/api/public/hooks/revenue-worker': typeof ApiPublicHooksRevenueWorkerRoute
@@ -461,6 +471,7 @@ export interface FileRouteTypes {
     | '/api/public/convite/$token'
     | '/api/public/email/webhook'
     | '/api/public/hooks/backfill-buttons'
+    | '/api/public/hooks/group-insights'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/revenue-worker'
@@ -505,6 +516,7 @@ export interface FileRouteTypes {
     | '/api/public/convite/$token'
     | '/api/public/email/webhook'
     | '/api/public/hooks/backfill-buttons'
+    | '/api/public/hooks/group-insights'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/revenue-worker'
@@ -551,6 +563,7 @@ export interface FileRouteTypes {
     | '/api/public/convite/$token'
     | '/api/public/email/webhook'
     | '/api/public/hooks/backfill-buttons'
+    | '/api/public/hooks/group-insights'
     | '/api/public/hooks/learn-playbooks'
     | '/api/public/hooks/reconcile-groups'
     | '/api/public/hooks/revenue-worker'
@@ -578,6 +591,7 @@ export interface RootRouteChildren {
   ApiPublicConviteTokenRoute: typeof ApiPublicConviteTokenRoute
   ApiPublicEmailWebhookRoute: typeof ApiPublicEmailWebhookRoute
   ApiPublicHooksBackfillButtonsRoute: typeof ApiPublicHooksBackfillButtonsRoute
+  ApiPublicHooksGroupInsightsRoute: typeof ApiPublicHooksGroupInsightsRoute
   ApiPublicHooksLearnPlaybooksRoute: typeof ApiPublicHooksLearnPlaybooksRoute
   ApiPublicHooksReconcileGroupsRoute: typeof ApiPublicHooksReconcileGroupsRoute
   ApiPublicHooksRevenueWorkerRoute: typeof ApiPublicHooksRevenueWorkerRoute
@@ -824,6 +838,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBackfillButtonsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/group-insights': {
+      id: '/api/public/hooks/group-insights'
+      path: '/api/public/hooks/group-insights'
+      fullPath: '/api/public/hooks/group-insights'
+      preLoaderRoute: typeof ApiPublicHooksGroupInsightsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/learn-playbooks': {
       id: '/api/public/hooks/learn-playbooks'
       path: '/api/public/hooks/learn-playbooks'
@@ -979,6 +1000,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicConviteTokenRoute: ApiPublicConviteTokenRoute,
   ApiPublicEmailWebhookRoute: ApiPublicEmailWebhookRoute,
   ApiPublicHooksBackfillButtonsRoute: ApiPublicHooksBackfillButtonsRoute,
+  ApiPublicHooksGroupInsightsRoute: ApiPublicHooksGroupInsightsRoute,
   ApiPublicHooksLearnPlaybooksRoute: ApiPublicHooksLearnPlaybooksRoute,
   ApiPublicHooksReconcileGroupsRoute: ApiPublicHooksReconcileGroupsRoute,
   ApiPublicHooksRevenueWorkerRoute: ApiPublicHooksRevenueWorkerRoute,

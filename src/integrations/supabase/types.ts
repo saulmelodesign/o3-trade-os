@@ -1030,6 +1030,7 @@ export type Database = {
       }
       community_groups: {
         Row: {
+          category: string | null
           chat_key: string
           created_at: string
           id: string
@@ -1043,6 +1044,7 @@ export type Database = {
           tenant_id: string
         }
         Insert: {
+          category?: string | null
           chat_key: string
           created_at?: string
           id?: string
@@ -1056,6 +1058,7 @@ export type Database = {
           tenant_id: string
         }
         Update: {
+          category?: string | null
           chat_key?: string
           created_at?: string
           id?: string

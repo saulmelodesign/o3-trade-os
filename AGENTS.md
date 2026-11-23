@@ -25,3 +25,4 @@
 - Marketing e-mail double opt-in reuses the request e-mail row (purpose pedido_aceite) and its opaque token at /api/public/email/optin/$token; request limits live in email-core optinRequestBlock — no extra token table needed.
 - Conversation handling "ia" changes only by a manual switch; automatic events go through revenue-core autoHandling and just flag the queue — the user wants the assistant kept on until a human switches back.
 - Support groups (category suporte) are shown only in /suporte; group conversation/insights panels live in src/components/revenue/group-panels.tsx shared with Comunidade.
+- Group category lives in community_groups.category (tenant-scoped, RLS); whatsapp_groups.category is only a legacy mirror for playbook learning.
