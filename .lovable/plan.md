@@ -28,3 +28,14 @@ Causa encontrada: a categoria é gravada numa tabela antiga de grupos do WhatsAp
 - Índices: gerar a lista exata das FKs sem índice pelo catálogo (`pg_constraint`) e criar `CREATE INDEX IF NOT EXISTS` para cada uma.
 - Virtualização com `@tanstack/react-virtual`.
 - Emoji: regra no prompt (`gabi-prompt.ts` e prompt do assistente) + teste em revenue-core se houver pós-processamento.
+
+## 6. Revisão de todas as tabelas
+Verificação automática atual do banco mostrou:
+- 83 chaves sem índice, 12 tabelas com regras de acesso duplicadas e 1 índice duplicado (desempenho).
+- 2 funções internas acessíveis sem login (`handle_new_user`, `has_role`) — revogar acesso público.
+- `integration_credentials` sem regras: correto (só o servidor lê); documentar como intencional.
+- Funções de checagem de acesso usadas nas regras de segurança continuam liberadas para usuários logados (necessário para funcionar).
+Ações:
+- Consolidar regras de acesso duplicadas em uma por ação/perfil, sem mudar quem vê o quê.
+- Listar tabelas legadas sem uso (podcast, carrosséis, gcom_*, sdr_leads etc.) apenas marcando como "descontinuadas" — nada é apagado.
+- Rodar a verificação de novo no final e reportar o resultado.
