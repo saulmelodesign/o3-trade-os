@@ -17,6 +17,7 @@ import {
   processLookup,
   uploadProcessDocument,
   openProcessDocument,
+  complianceIntake,
   type Definition,
 } from "@/lib/process.functions";
 import {
@@ -36,6 +37,12 @@ export const Route = createFileRoute("/_authenticated/operacoes")({
   component: Operations,
 });
 const selectClass = "h-9 w-full rounded-lg border bg-background px-2 text-sm";
+
+function ComplianceInbox({definitionId,edit,onStart}:{definitionId:string;edit:boolean;onStart:(d:{id:string;title:string})=>void}){
+ const tenant=useActiveTenant(),load=useServerFn(complianceIntake);const[page,setPage]=useState(0);
+ const q=useQuery({queryKey:['process-intake',tenant.id,definitionId,page],queryFn:()=>load({data:{tenantId:tenant.id,definitionId,page}}),refetchOnWindowFocus:true,refetchInterval:60000});
+ return <Section title="Entradas do CRM · Compliance"><p className="mb-4 text-xs text-muted-foreground">Negócios na etapa Compliance aparecem aqui automaticamente. Inicie a análise preenchendo os campos obrigatórios; empresa, contato e oportunidade são compartilhados com o CRM.</p>{q.isLoading?<LoadingState/>:q.error?<ErrorState message={(q.error as Error).message}/>:q.data?.rows.length?<div className="space-y-3">{q.data.rows.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><Link to="/crm/oportunidades/$id" params={{id:d.id}} className="font-semibold text-primary">{d.title}</Link><p className="text-sm text-muted-foreground">{d.company?.name??'Empresa não informada'} · {d.contact?.name??'Contato não informado'}</p><p className="text-xs text-muted-foreground">{d.owner_name??'Responsável não informado'} · Aguardando início da análise</p></div>{edit&&<Button onClick={()=>onStart({id:d.id,title:d.title})}>Iniciar análise</Button>}</div>)}</div>:<p className="text-sm text-muted-foreground">Nenhuma nova entrada nesta página.</p>}{(page>0||q.data?.hasMore)&&<div className="mt-3 flex items-center gap-3"><Button variant="outline" disabled={!page} onClick={()=>setPage(p=>p-1)}>Anterior</Button><span className="text-xs">Página {page+1}</span><Button variant="outline" disabled={!q.data?.hasMore} onClick={()=>setPage(p=>p+1)}>Próxima</Button></div>}</Section>;
+}
 type Config = Awaited<ReturnType<typeof getProcesses>>;
 type Values = Record<string, import("@/integrations/supabase/types").Json>;
 const priorityLabels: Record<string, string> = {
@@ -58,6 +65,7 @@ function useActions(definitionId: string) {
         await Promise.all([
           qc.invalidateQueries({ queryKey: ["processes"] }),
           qc.invalidateQueries({ queryKey: ["process-cases"] }),
+          qc.invalidateQueries({ queryKey: ["process-intake"] }),
           qc.invalidateQueries({ queryKey: ["process-case"] }),
           qc.invalidateQueries({ queryKey: ["deal"] }),
         ]);
@@ -84,6 +92,7 @@ function Operations() {
   const [kind, setKind] = useState("compliance");
   const [config, setConfig] = useState(false);
   const [create, setCreate] = useState(false);
+  const [intake, setIntake] = useState<{id:string;title:string}|null>(null);
   const [f, setF] = useState({ q: "", stage: "", owner: "", status: "open", page: 0 });
   const list = useServerFn(listProcessCases);
   const def = q.data?.definitions.find((d) => d.kind === kind) ?? q.data?.definitions[0];
@@ -132,6 +141,7 @@ function Operations() {
               <Button
                 onClick={() => {
                   setCreate(true);
+                  setIntake(null);
                   setConfig(false);
                 }}
               >
@@ -172,12 +182,14 @@ function Operations() {
           def={def}
           fields={fields}
           cfg={cfg}
-          dealId={search.deal}
+          dealId={intake?.id??search.deal}
+          initialTitle={intake?.title}
           onCancel={() => setCreate(false)}
           onCreated={(id) => navigate({ search: { case: id, deal: search.deal } })}
         />
       ) : (
         <>
+          {def.kind==='compliance'&&<ComplianceInbox definitionId={def.id} edit={edit} onStart={d=>{setIntake(d);setCreate(true);}}/>}
           <div className="mb-4 grid gap-2 md:grid-cols-4">
             <Input
               aria-label="Buscar caso"
@@ -467,6 +479,7 @@ function CreateCase({
   onCancel,
   onCreated,
   dealId,
+  initialTitle,
 }: {
   def: Definition;
   fields: ProcessField[];
@@ -474,6 +487,7 @@ function CreateCase({
   onCancel: () => void;
   onCreated: (id: string) => void;
   dealId?: string;
+  initialTitle?:string;
 }) {
   const tenant = useActiveTenant();
   const { busy, run } = useActions(def.id);
@@ -526,7 +540,7 @@ function CreateCase({
       >
         <div className="grid gap-4 md:grid-cols-2">
           <label className="grid gap-1 text-sm">
-            Título *<Input name="title" required maxLength={200} />
+            Título *<Input name="title" required maxLength={200} defaultValue={initialTitle??''}/>
           </label>
           <label className="grid gap-1 text-sm">
             Responsável

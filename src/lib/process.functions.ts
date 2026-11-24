@@ -201,6 +201,22 @@ export const listProcessCases = createServerFn({ method: "POST" })
     check(r.error);
     return { rows: r.data ?? [], total: r.count ?? 0, page: f.page, pageSize: 25 };
   });
+
+// CRM remains the source of truth. Entries become cases only after required intake fields are filled.
+export const complianceIntake=createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+ .inputValidator((i:{tenantId:string;definitionId:string;page?:number})=>({tenantId:id(i.tenantId),definitionId:id(i.definitionId),page:Math.max(0,Math.trunc(i.page??0))}))
+ .handler(async({data,context})=>{
+  const sb=context.supabase;await access(sb,data.tenantId,data.definitionId);
+  const def=await pdb(sb).from('process_definitions').select('kind').eq('tenant_id',data.tenantId).eq('id',data.definitionId).single();check(def.error);
+  if(def.data?.kind!=='compliance')return {rows:[],hasMore:false};
+  const stages=await sb.from('stages').select('id').eq('tenant_id',data.tenantId).ilike('name','compliance');check(stages.error);
+  const ids=(stages.data??[]).map(s=>s.id);if(!ids.length)return {rows:[],hasMore:false};
+  const r=await sb.from('deals').select('id,title,company_id,primary_contact_id,owner_name,company:companies(name),contact:contacts!deals_tenant_id_primary_contact_id_fkey(name)').eq('tenant_id',data.tenantId).eq('status','aberto').in('stage_id',ids).order('updated_at',{ascending:false}).order('id').range(data.page*25,data.page*25+25);check(r.error);
+  const deals=(r.data??[]).slice(0,25);
+  const cases=deals.length?await pdb(sb).from('process_cases').select('deal_id').eq('tenant_id',data.tenantId).eq('definition_id',data.definitionId).in('deal_id',deals.map(d=>d.id)):{data:[],error:null};check(cases.error);
+  const linked=new Set((cases.data??[]).map(c=>c.deal_id));
+  return {rows:deals.filter(d=>!linked.has(d.id)),hasMore:(r.data?.length??0)>25};
+ });
 export const getProcessCase = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: { tenantId: string; id: string; historyPage?: number }) => ({

@@ -34,11 +34,12 @@ const EMPTY: SupportInsights = {
 };
 
 const CACHE_MS = 6 * 3_600_000;
+type NativeScope = {messages:{body:string|null;sender_name:string|null;sender_phone:string|null;sent_at:string;from_me:boolean}[];userId:string;sourceId:string;playbook?:string};
 
-export async function getSupportInsightsImpl(groupId: string, days: number, force = false): Promise<SupportInsights> {
+export async function getSupportInsightsImpl(groupId: string, days: number, force = false, native?:NativeScope): Promise<SupportInsights> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
-  const { data: rows } = await supabaseAdmin
+  const { data: rows } = native ? {data: [...native.messages].reverse()} : await supabaseAdmin
     .from("whatsapp_messages")
     .select("body, sender_name, sender_phone, sent_at, from_me")
     .eq("group_id", groupId)
@@ -69,7 +70,7 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
       .from("ai_generations")
       .select("generated_content, prompt")
       .eq("generation_type", "support_insights")
-      .eq("source_id", `${groupId}:${days}`)
+      .eq("source_id", `${native?.sourceId??groupId}:${days}`)
       .gte("created_at", new Date(Date.now() - CACHE_MS).toISOString())
       .order("created_at", { ascending: false })
       .limit(1)
@@ -79,12 +80,13 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
 
   try {
     const { text } = cachedText ? { text: cachedText } : await generateCached({
-      userId: "00000000-0000-0000-0000-000000000000",
+      userId: native?.userId??"00000000-0000-0000-0000-000000000000",
       system,
       prompt: transcript,
       generationType: "support_insights",
       sourceType: "group",
-      sourceId: `${groupId}:${days}`,
+      sourceId: `${native?.sourceId??groupId}:${days}`,
+      skipCache: force,
     });
     const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     const s = json.sentiment ?? {};
@@ -180,9 +182,9 @@ export async function getCommunitySupportImpl(days: number, force = false): Prom
 }
 
 // Sugestão de resposta para a última pergunta/reclamação pendente do grupo.
-export async function suggestSupportReplyImpl(groupId: string): Promise<{ reply: string; target: string | null }> {
+export async function suggestSupportReplyImpl(groupId: string, native?:NativeScope): Promise<{ reply: string; target: string | null }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
+  const { data } = native ? {data:[...native.messages].reverse()} : await supabaseAdmin
     .from("whatsapp_messages")
     .select("body, sender_name, from_me, sent_at")
     .eq("group_id", groupId)
@@ -197,16 +199,16 @@ export async function suggestSupportReplyImpl(groupId: string): Promise<{ reply:
     .map((m) => `${m.from_me ? "EMPRESA" : m.sender_name ?? "Membro"}: ${m.body!.slice(0, 300)}`)
     .join("\n");
   const { approvedPlaybookText } = await import("./group-playbook.server");
-  const playbook = await approvedPlaybookText(groupId);
+  const playbook = native ? native.playbook??'' : await approvedPlaybookText(groupId);
   const { text } = await generateCached({
-    userId: "00000000-0000-0000-0000-000000000000",
+    userId: native?.userId??"00000000-0000-0000-0000-000000000000",
     system:
       "Você é atendente de suporte ao cliente da Azify num grupo de WhatsApp. Escreva UMA resposta curta (até 4 linhas), cordial e objetiva, em português, para a última pergunta ou reclamação de membro ainda sem resposta. Se houver nome, cumprimente pelo primeiro nome. Não invente prazos nem dados. Responda apenas com o texto da mensagem." +
       (playbook ? `\n\nPlaybook aprovado deste grupo (use como fonte prioritária):\n${playbook}` : ""),
     prompt: transcript,
     generationType: "support_reply",
     sourceType: "group",
-    sourceId: groupId,
+    sourceId: native?.sourceId??groupId,
   });
   return { reply: text.trim(), target };
 }

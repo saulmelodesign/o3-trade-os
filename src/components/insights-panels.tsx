@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import {nativeGroupSupport} from '@/lib/native-group-support.functions';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -165,12 +166,14 @@ export const SEV_CLASS: Record<string, string> = {
 };
 export const SEV_BAR: Record<string, string> = { alta: "bg-destructive", media: "bg-amber-500", baixa: "bg-primary" };
 
-export function SupportMoodPanel({ groupId }: { groupId: string }) {
+export function SupportMoodPanel({ groupId,tenantId }: { groupId: string;tenantId?:string }) {
   const [days, setDays] = useState(7);
   const fetchSupport = useServerFn(getSupportInsights);
+  const nativeSupport = useServerFn(nativeGroupSupport);
+  const load = async(force=false) => tenantId ? (await nativeSupport({data:{tenantId,groupId,days,force}})).insights! : fetchSupport({data:{groupId,days,force}});
   const q = useQuery({
-    queryKey: ["support-insights", groupId, days],
-    queryFn: () => fetchSupport({ data: { groupId, days } }),
+    queryKey: ["support-insights", tenantId,groupId, days],
+    queryFn: () => load(),
     staleTime: 10 * 60_000,
   });
   const qc = useQueryClient();
@@ -178,8 +181,8 @@ export function SupportMoodPanel({ groupId }: { groupId: string }) {
   async function refresh() {
     setRefreshing(true);
     try {
-      const r = await fetchSupport({ data: { groupId, days, force: true } });
-      qc.setQueryData(["support-insights", groupId, days], r);
+      const r = await load(true);
+      qc.setQueryData(["support-insights", tenantId,groupId, days], r);
     } finally {
       setRefreshing(false);
     }

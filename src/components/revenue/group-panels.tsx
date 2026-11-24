@@ -90,7 +90,7 @@ export function InsightsRail({ g, onSchedule, support }: { g: Record<string, any
           {!support && <Button variant="outline" size="sm" className="mt-2" asChild><Link to="/suporte"><Ticket className="h-4 w-4" />Criar ticket</Link></Button>}
           <p className="mt-2 text-[10px] text-muted-foreground">Contexto para agir melhor</p></div>
       </div>
-      {support && <div className="border-b p-4"><SupportMoodPanel groupId={g.chat_key}/></div>}
+      {support && <div className="border-b p-4"><SupportMoodPanel groupId={g.id} tenantId={tenant.id}/></div>}
       {support && <GroupReplyCard key={g.id} groupId={g.id} chatKey={g.chat_key} tenantId={tenant.id}/>}
       <div className="grid grid-cols-2 gap-2.5 border-b p-5">
         <div className="rounded-[10px] border bg-muted/30 p-3"><p className="font-display text-[22px] font-extrabold">{d?.total ?? "—"}</p><p className="text-[9px] text-muted-foreground">Mensagens · 30d</p></div>
