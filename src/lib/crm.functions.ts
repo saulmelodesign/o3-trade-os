@@ -255,7 +255,7 @@ export const createLead = createServerFn({ method: "POST" })
 
 export const updateLead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 200), role: str(i.role, 200), companyName: str(i.companyName, 200), email: str(i.email, 200), phone: str(i.phone, 40) }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 200), role: str(i.role, 200), companyName: str(i.companyName, 200), email: str(i.email, 200), phone: str(i.phone, 40),ownerId:i.ownerId===undefined?undefined:str(i.ownerId,64) }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await assertMember(sb, data.tenantId);
@@ -264,8 +264,9 @@ export const updateLead = createServerFn({ method: "POST" })
     if (data.email && !email) throw new Error("E-mail inválido");
     const phone = data.phone ? normalizePhone(data.phone) : null;
     if (data.phone && !phone) throw new Error("Telefone inválido");
+    if(data.ownerId!==undefined){const m=await sb.from("memberships").select("id").eq("tenant_id",data.tenantId).eq("user_id",data.ownerId).eq("status","active").maybeSingle();if(m.error||!m.data)throw new Error("Escolha um usuário ativo desta empresa como responsável");}
     const companyId = await findOrCreateCompany(sb, data.tenantId, data.companyName);
-    const { error } = await sb.from("contacts").update({ name: data.name, role: data.role || null, company_id: companyId, updated_at: new Date().toISOString() }).eq("tenant_id", data.tenantId).eq("id", data.id);
+    const { error } = await sb.from("contacts").update({ name: data.name, role: data.role || null, company_id: companyId,...(data.ownerId!==undefined?{owner_id:data.ownerId}:{}), updated_at: new Date().toISOString() }).eq("tenant_id", data.tenantId).eq("id", data.id);
     if (error) throw new Error(error.message);
     for (const [channel, value] of [["email", email], ["phone", phone]] as const) {
       if (!value) continue;

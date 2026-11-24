@@ -44,15 +44,15 @@ import { isSellerRole, sellerCanOpen } from "@/lib/seller-access";
 
 const NAV = [
   { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
-  { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/crm", label: "CRM e oportunidades", icon: Briefcase },
+  { to: "/operacoes", label: "Compliance, Jurídico e Onboarding", icon: ClipboardCheck },
+  { to: "/sdr", label: "SDR / disparos", icon: Send },
+  { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/email", label: "E-mail", icon: Mail },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
-  { to: "/sdr", label: "SDR / disparos", icon: Send },
   { to: "/assistente", label: "Assistente inteligente", icon: Bot },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/abm", label: "ABM", icon: Target },
-  { to: "/operacoes", label: "Compliance, Jurídico e Onboarding", icon: ClipboardCheck },
   { to: "/relacionamento", label: "Relacionamento", icon: HeartHandshake },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
   { to: "/relatorios", label: "Relatórios e forecast", icon: BarChart3 },

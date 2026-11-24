@@ -61,7 +61,7 @@ function Groups({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
   const g = (groups.data?.rows ?? []).find((x) => x.id === sel) ?? (groups.data?.rows ?? []).find((x) => x.monitored);
   const monitored = (groups.data?.rows ?? []).filter((x) => x.monitored).length;
   return (
-    <div className="grid min-h-[640px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(100vh-230px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+    <div className="grid min-h-[768px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(120vh-276px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
       <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-[14px] font-extrabold">Seus grupos</h2><Badge tone="blue">{groups.data?.rows.length ?? 0}</Badge></div>
@@ -92,7 +92,7 @@ function GroupView({ g, tab, setTab }: { g: Record<string, any>; tab: string; se
   const [cfg, setCfg] = useState(false);
   return (
     <>
-      <section className="flex min-h-[560px] min-w-0 flex-col border-b lg:min-h-0 lg:border-b-0 lg:border-r">
+      <section className="flex min-h-[672px] min-w-0 flex-col border-b lg:min-h-0 lg:border-b-0 lg:border-r">
         <div className="flex items-center gap-3 border-b px-5 py-4">
           <Initials name={g.name} className="h-9 w-9" />
           <div className="min-w-0 flex-1"><p className="truncate font-display text-[14px] font-extrabold">{g.name}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{g.chat_key}{category ? ` · ${CAT_LABEL[category]}` : ""}</p></div>

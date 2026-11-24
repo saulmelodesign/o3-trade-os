@@ -27,7 +27,7 @@ function Companies() {
             <tbody>
               {q.data.map((c) => (
                 <tr key={c.id} className="border-t">
-                  <td className="px-4 py-2 font-medium">{c.name}</td>
+                  <td className="px-4 py-2 font-medium"><Link to="/crm/empresa/$id" params={{id:c.id}} className="text-primary hover:underline">{c.name}</Link></td>
                   <td className="px-4 py-2">{c.segment ?? "—"}</td>
                   <td className="px-4 py-2">
                     {c.contacts.map((p, i) => <span key={p.id}>{i > 0 && ", "}<Link to="/crm/leads/$id" params={{ id: p.id }} className="text-primary hover:underline">{p.name}</Link></span>)}

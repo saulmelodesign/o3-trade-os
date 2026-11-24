@@ -52,7 +52,7 @@ function DealPage() {
         <aside className="space-y-4">
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
             {primary ? (
-              <Link to="/crm/leads/$id" params={{ id: primary.id }} className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+              <Link to={company?"/crm/empresa/$id":"/crm/leads/$id"} params={{ id: company?.id??primary.id }} className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
                 <Building2 className="h-4 w-4" /> {company?.name ?? "Sem empresa"}
               </Link>
             ) : <p className="text-sm">{company?.name ?? "Sem empresa"}</p>}

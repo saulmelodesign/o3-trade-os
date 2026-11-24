@@ -90,7 +90,7 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
         <span className="flex items-center gap-2"><Badge tone="blue">Suporte</Badge>{groups.length} grupos</span>
         <span>Automação: Gabi aprende e sugere respostas para revisão</span>
       </div>
-      <div className="grid min-h-[640px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(100vh-290px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+      <div className="grid min-h-[768px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(120vh-348px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
           <div className="p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-[14px] font-extrabold">Grupos de suporte</h2><Badge tone="blue">{groups.length}</Badge></div>
@@ -106,19 +106,19 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
         </aside>
         {g ? (
           <>
-            <section className="flex min-h-[560px] min-w-0 flex-col border-b lg:min-h-0 lg:border-b-0 lg:border-r">
+            <section className="flex min-h-[672px] min-w-0 flex-col border-b lg:min-h-0 lg:border-b-0 lg:border-r">
               <div className="flex items-center gap-3 border-b px-5 py-4">
                 <Initials name={g.name} className="h-9 w-9" />
                 <div className="min-w-0 flex-1"><p className="truncate font-display text-[14px] font-extrabold">{g.name}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{g.chat_key} · Suporte</p></div>
                 <Button variant="ghost" size="sm" onClick={async () => { await setCat({ data: { groupId: g.chat_key, category: null } }); qc.invalidateQueries({ queryKey: ["gcats"] }); toast.success("Grupo voltou para a Comunidade"); }}>Devolver à Comunidade</Button>
               </div>
-              <GroupConversation key={g.id} g={g} tenantId={g.tenant_id} />
+              <GroupConversation key={g.id} g={g} tenantId={g.tenant_id} support />
             </section>
             <InsightsRail key={`r-${g.id}`} g={g} support />
           </>
         ) : <div className="col-span-2 flex items-center justify-center p-10 text-sm text-muted-foreground">Selecione um grupo</div>}
       </div>
-      {g && <div className="mt-4"><SupportMoodPanel groupId={g.chat_key} /></div>}
+
     </>
   );
 }

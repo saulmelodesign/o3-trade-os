@@ -13,10 +13,12 @@ import { LoadingState } from "@/components/revenue/states";
 import { fmtDT } from "@/components/revenue/kit";
 import { MessageComposer, type ComposerPayload } from "@/components/message-composer";
 import { GroupMoodStrip } from "@/components/group-mood-strip";
+import { SupportMoodPanel } from "@/components/insights-panels";
+import { GroupReplyCard } from "./group-reply-card";
 import { Button } from "@/components/ui/button";
 
 // Conversa e insights de um grupo — compartilhados por Comunidade e Suporte.
-export function GroupConversation({ g, tenantId }: { g: Record<string, any>; tenantId: string }) {
+export function GroupConversation({ g, tenantId, support=false }: { g: Record<string, any>; tenantId: string; support?:boolean }) {
   const fn = useServerFn(groupInsights);
   const sched = useServerFn(scheduleGroupPost);
   const rich = useServerFn(sendHubRich);
@@ -53,7 +55,7 @@ export function GroupConversation({ g, tenantId }: { g: Record<string, any>; ten
 
   return (
     <>
-      <div className="px-3 pt-2"><GroupMoodStrip groupId={g.chat_key} onUseReply={setText} /></div>
+      {!support && <div className="px-3 pt-2"><GroupMoodStrip groupId={g.chat_key} onUseReply={setText} /></div>}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto p-3">
         <div className="space-y-2">
           {q.isLoading ? <LoadingState /> : !msgs.length ? <p className="text-sm text-muted-foreground">Sem mensagens nos últimos 7 dias (histórico anterior à conexão não é garantido).</p> : msgs.map((m) => (
@@ -88,6 +90,8 @@ export function InsightsRail({ g, onSchedule, support }: { g: Record<string, any
           {!support && <Button variant="outline" size="sm" className="mt-2" asChild><Link to="/suporte"><Ticket className="h-4 w-4" />Criar ticket</Link></Button>}
           <p className="mt-2 text-[10px] text-muted-foreground">Contexto para agir melhor</p></div>
       </div>
+      {support && <div className="border-b p-4"><SupportMoodPanel groupId={g.chat_key}/></div>}
+      {support && <GroupReplyCard key={g.id} groupId={g.id} chatKey={g.chat_key} tenantId={tenant.id}/>}
       <div className="grid grid-cols-2 gap-2.5 border-b p-5">
         <div className="rounded-[10px] border bg-muted/30 p-3"><p className="font-display text-[22px] font-extrabold">{d?.total ?? "—"}</p><p className="text-[9px] text-muted-foreground">Mensagens · 30d</p></div>
         <div className="rounded-[10px] border bg-muted/30 p-3"><p className="font-display text-[22px] font-extrabold text-warning">{open.length}</p><p className="text-[9px] text-muted-foreground">Para revisar</p></div>
@@ -109,7 +113,7 @@ export function InsightsRail({ g, onSchedule, support }: { g: Record<string, any
         )}
         <p className="mt-3 text-[10px] text-muted-foreground">Revise os relatos, atribua uma resposta e confirme a resolução.</p>
       </div>
-      <div className="p-5">
+      {!support && <div className="p-5">
         <p className="mb-3 text-[12px] font-semibold">Próximos passos</p>
         <ul className="space-y-2.5 text-[11px] text-muted-foreground">
           <li className="flex gap-2"><UsersRound className="h-4 w-4 shrink-0" />{g.owner_name ? `Responsável: ${g.owner_name}.` : "Defina um responsável pelo acompanhamento."}</li>
@@ -117,7 +121,7 @@ export function InsightsRail({ g, onSchedule, support }: { g: Record<string, any
         </ul>
         {onSchedule && <Button variant="outline" className="mt-4 w-full" onClick={onSchedule}><Plus className="h-4 w-4" />Agendar um post</Button>}
         <p className="mt-4 text-[9px] text-muted-foreground">Sentimento é um sinal incerto. Insights não substituem a revisão da equipe.</p>
-      </div>
+      </div>}
     </aside>
   );
 }

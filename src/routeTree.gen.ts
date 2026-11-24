@@ -36,6 +36,7 @@ import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm.index'
 import { Route as AuthenticatedCrmEmpresasRouteImport } from './routes/_authenticated/crm.empresas'
 import { Route as ApiPublicZapiWebhookRouteImport } from './routes/api/public/zapi-webhook'
+import { Route as AuthenticatedCrmEmpresaIdRouteImport } from './routes/_authenticated/crm.empresa.$id'
 import { Route as AuthenticatedCrmLeadsIndexRouteImport } from './routes/_authenticated/crm.leads.index'
 import { Route as AuthenticatedCrmLeadsIdRouteImport } from './routes/_authenticated/crm.leads.$id'
 import { Route as AuthenticatedCrmOportunidadesIndexRouteImport } from './routes/_authenticated/crm.oportunidades.index'
@@ -193,6 +194,12 @@ const ApiPublicZapiWebhookRoute = ApiPublicZapiWebhookRouteImport.update({
   path: '/api/public/zapi-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCrmEmpresaIdRoute =
+  AuthenticatedCrmEmpresaIdRouteImport.update({
+    id: '/empresa/$id',
+    path: '/empresa/$id',
+    getParentRoute: () => AuthenticatedCrmRoute,
+  } as any)
 const AuthenticatedCrmLeadsIndexRoute =
   AuthenticatedCrmLeadsIndexRouteImport.update({
     id: '/leads/',
@@ -332,6 +339,7 @@ export interface FileRoutesByFullPath {
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/crm/': typeof AuthenticatedCrmIndexRoute
+  '/crm/empresa/$id': typeof AuthenticatedCrmEmpresaIdRoute
   '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
@@ -378,6 +386,7 @@ export interface FileRoutesByTo {
   '/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/crm': typeof AuthenticatedCrmIndexRoute
+  '/crm/empresa/$id': typeof AuthenticatedCrmEmpresaIdRoute
   '/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
@@ -427,6 +436,7 @@ export interface FileRoutesById {
   '/_authenticated/crm/empresas': typeof AuthenticatedCrmEmpresasRoute
   '/api/public/zapi-webhook': typeof ApiPublicZapiWebhookRoute
   '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
+  '/_authenticated/crm/empresa/$id': typeof AuthenticatedCrmEmpresaIdRoute
   '/_authenticated/crm/leads/$id': typeof AuthenticatedCrmLeadsIdRoute
   '/_authenticated/crm/oportunidades/$id': typeof AuthenticatedCrmOportunidadesIdRoute
   '/api/public/convite/$token': typeof ApiPublicConviteTokenRoute
@@ -476,6 +486,7 @@ export interface FileRouteTypes {
     | '/crm/empresas'
     | '/api/public/zapi-webhook'
     | '/crm/'
+    | '/crm/empresa/$id'
     | '/crm/leads/$id'
     | '/crm/oportunidades/$id'
     | '/api/public/convite/$token'
@@ -522,6 +533,7 @@ export interface FileRouteTypes {
     | '/crm/empresas'
     | '/api/public/zapi-webhook'
     | '/crm'
+    | '/crm/empresa/$id'
     | '/crm/leads/$id'
     | '/crm/oportunidades/$id'
     | '/api/public/convite/$token'
@@ -570,6 +582,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm/empresas'
     | '/api/public/zapi-webhook'
     | '/_authenticated/crm/'
+    | '/_authenticated/crm/empresa/$id'
     | '/_authenticated/crm/leads/$id'
     | '/_authenticated/crm/oportunidades/$id'
     | '/api/public/convite/$token'
@@ -808,6 +821,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicZapiWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/crm/empresa/$id': {
+      id: '/_authenticated/crm/empresa/$id'
+      path: '/empresa/$id'
+      fullPath: '/crm/empresa/$id'
+      preLoaderRoute: typeof AuthenticatedCrmEmpresaIdRouteImport
+      parentRoute: typeof AuthenticatedCrmRoute
+    }
     '/_authenticated/crm/leads/': {
       id: '/_authenticated/crm/leads/'
       path: '/leads'
@@ -947,6 +967,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedCrmRouteChildren {
   AuthenticatedCrmEmpresasRoute: typeof AuthenticatedCrmEmpresasRoute
   AuthenticatedCrmIndexRoute: typeof AuthenticatedCrmIndexRoute
+  AuthenticatedCrmEmpresaIdRoute: typeof AuthenticatedCrmEmpresaIdRoute
   AuthenticatedCrmLeadsIdRoute: typeof AuthenticatedCrmLeadsIdRoute
   AuthenticatedCrmOportunidadesIdRoute: typeof AuthenticatedCrmOportunidadesIdRoute
   AuthenticatedCrmLeadsIndexRoute: typeof AuthenticatedCrmLeadsIndexRoute
@@ -956,6 +977,7 @@ interface AuthenticatedCrmRouteChildren {
 const AuthenticatedCrmRouteChildren: AuthenticatedCrmRouteChildren = {
   AuthenticatedCrmEmpresasRoute: AuthenticatedCrmEmpresasRoute,
   AuthenticatedCrmIndexRoute: AuthenticatedCrmIndexRoute,
+  AuthenticatedCrmEmpresaIdRoute: AuthenticatedCrmEmpresaIdRoute,
   AuthenticatedCrmLeadsIdRoute: AuthenticatedCrmLeadsIdRoute,
   AuthenticatedCrmOportunidadesIdRoute: AuthenticatedCrmOportunidadesIdRoute,
   AuthenticatedCrmLeadsIndexRoute: AuthenticatedCrmLeadsIndexRoute,

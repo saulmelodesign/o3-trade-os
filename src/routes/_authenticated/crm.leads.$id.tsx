@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowLeft, Building2, Mail, Phone, Plus } from "lucide-react";
 import { createDeal, findMergeCandidates, getLead, mergeLeads, updateLead } from "@/lib/crm.functions";
+import { crmOwners } from "@/lib/company.functions";
 import { visibleFormFields } from "@/lib/revenue-core";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { formatBRL } from "@/lib/crm-core";
@@ -39,7 +40,7 @@ function LeadPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <div className="space-y-4">
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" /> {company?.name ?? "Sem empresa"}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" /> {company?<Link to="/crm/empresa/$id" params={{id:company.id}} className="text-primary hover:underline">{company.name}</Link>:"Sem empresa"}</p>
             <h1 className="mt-1 text-xl font-semibold">{c.name}</h1>
             <p className="text-sm text-muted-foreground">{c.role ?? "Cargo não informado"} · Score {c.score}</p>
             <ul className="mt-4 space-y-1 text-sm">
@@ -52,7 +53,7 @@ function LeadPage() {
             {c.last_conversion_at && <p className="text-xs text-muted-foreground">Última conversão: {new Date(c.last_conversion_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>}
           </section>
           <div className="flex flex-wrap gap-2">
-            <EditLead id={c.id} name={c.name} role={c.role ?? ""} companyName={company?.name ?? ""} email={ids.find((i) => i.channel === "email")?.normalized_value ?? ""} phone={ids.find((i) => i.channel !== "email")?.normalized_value ?? ""} />
+            <EditLead ownerId={c.owner_id} id={c.id} name={c.name} role={c.role ?? ""} companyName={company?.name ?? ""} email={ids.find((i) => i.channel === "email")?.normalized_value ?? ""} phone={ids.find((i) => i.channel !== "email")?.normalized_value ?? ""} />
             <MergeLead id={c.id} name={c.name} />
           </div>
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
@@ -121,8 +122,10 @@ function LeadPage() {
   );
 }
 
-function EditLead(props: { id: string; name: string; role: string; companyName: string; email: string; phone: string }) {
+function EditLead(props: { id: string; name: string; role: string; companyName: string; email: string; phone: string;ownerId:string|null }) {
   const tenant = useActiveTenant();
+  const ownersFn=useServerFn(crmOwners);
+  const owners=useQuery({queryKey:["crm-owners",tenant.id],queryFn:()=>ownersFn({data:{tenantId:tenant.id}})});
   const fn = useServerFn(updateLead);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -141,6 +144,7 @@ function EditLead(props: { id: string; name: string; role: string; companyName: 
       <div className="grid gap-1"><Label htmlFor="e-role">Cargo</Label><Input id="e-role" name="role" defaultValue={props.role} /></div>
       <div className="grid gap-1"><Label htmlFor="e-co">Empresa</Label><Input id="e-co" name="companyName" defaultValue={props.companyName} /></div>
       <div className="grid gap-1"><Label htmlFor="e-mail">E-mail</Label><Input id="e-mail" name="email" type="email" defaultValue={props.email} placeholder="nome@empresa.com" /></div>
+      <label className="grid gap-1 text-sm">Responsável *<select name="ownerId" required defaultValue={props.ownerId??""} className="h-9 rounded-lg border bg-background px-2"><option value="">Selecione um usuário</option>{owners.data?.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select>{owners.error&&<span className="text-xs text-destructive">Não foi possível carregar os usuários.</span>}</label>
       <div className="grid gap-1"><Label htmlFor="e-phone">Telefone / WhatsApp</Label><Input id="e-phone" name="phone" defaultValue={props.phone} placeholder="11 99999-9999" /></div>
       <div className="flex gap-2"><Button size="sm" type="submit">Salvar</Button><Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button></div>
     </form>
