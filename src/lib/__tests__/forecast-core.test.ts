@@ -23,7 +23,7 @@ describe("somas", () => {
   it("ponderado só de abertos no período", () => {
     const r = { start: "2026-10-01", end: "2027-01-01" };
     const res = weightedForecast([d({ amount: 1000, probability: 30 }), d({ status: "ganho", closed: "2026-11-01" }), d({ expected: "2027-02-01" }), d({ probability: null })], r);
-    expect(res).toEqual({ sum: 300, missingProb: 1 });
+    expect(res).toEqual({ sum: 300, missingProb: 1, missingAmount:0, filled:1 });
   });
 });
 

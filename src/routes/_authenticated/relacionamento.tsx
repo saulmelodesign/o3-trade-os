@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/relacionamento")({
 });
 
 function Relationship() {
-  const won = useRows({ table: "deals", select: "id,title,amount,renewal_at,next_step,contact_id,stage:stages!inner(name,is_won),contact:contacts(name,opted_out_at)", eq: { "stage.is_won": true }, limit: 200 });
+  const won = useRows({ table: "deals", select: "id,title,amount,renewal_at,next_step,primary_contact_id,stage:stages!inner(name,is_won),contact:contacts!deals_tenant_id_primary_contact_id_fkey(name,opted_out_at)", eq: { "stage.is_won": true }, limit: 200 });
   const { save } = useSave();
   const rows = won.data?.rows ?? [];
   const days = (d?: string | null) => (d ? Math.ceil((new Date(d + "T00:00:00").getTime() - Date.now()) / 86400000) : null);
@@ -26,7 +26,7 @@ function Relationship() {
               <tr key={d.id} className="border-t"><td className="py-2"><Link to="/crm/oportunidades/$id" params={{ id: d.id }} className="text-primary hover:underline">{d.title}</Link></td><td>{d.contact?.name}{d.contact?.opted_out_at && <Pill tone="danger">descadastrado</Pill>}</td><td>{formatBRL(d.amount)}</td>
                 <td><Input type="date" className="h-8 w-40" defaultValue={d.renewal_at ?? ""} onBlur={(e) => save("deals", { id: d.id, renewal_at: e.target.value || null }, "Renovação salva")} />{left != null && left <= 60 && <Pill tone="warn">{left} dias</Pill>}</td>
                 <td className="max-w-48 truncate">{d.next_step ?? "—"}</td><td className="text-xs text-muted-foreground">não disponível</td>
-                <td><Button size="sm" variant="ghost" onClick={() => save("tasks", { title: `Onboarding: ${d.title}`, deal_id: d.id, contact_id: d.contact_id, due_at: new Date(Date.now() + 2 * 86400000).toISOString() }, "Tarefa de onboarding criada")}>Onboarding</Button></td></tr>
+                <td><Button size="sm" variant="ghost" onClick={() => save("tasks", { title: `Onboarding: ${d.title}`, deal_id: d.id, contact_id: d.primary_contact_id, due_at: new Date(Date.now() + 2 * 86400000).toISOString() }, "Tarefa de onboarding criada")}>Onboarding</Button></td></tr>
             ); })}</tbody></table>
         )}
       </Card>

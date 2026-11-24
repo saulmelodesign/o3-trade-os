@@ -22,6 +22,7 @@ import { Route as AuthenticatedConversasRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
 import { Route as AuthenticatedMensagensRouteImport } from './routes/_authenticated/mensagens'
+import { Route as AuthenticatedOperacoesRouteImport } from './routes/_authenticated/operacoes'
 import { Route as AuthenticatedPaginasRouteImport } from './routes/_authenticated/paginas'
 import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authenticated/relacionamento'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
@@ -118,6 +119,11 @@ const AuthenticatedEmailRoute = AuthenticatedEmailRouteImport.update({
 const AuthenticatedMensagensRoute = AuthenticatedMensagensRouteImport.update({
   id: '/mensagens',
   path: '/mensagens',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOperacoesRoute = AuthenticatedOperacoesRouteImport.update({
+  id: '/operacoes',
+  path: '/operacoes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPaginasRoute = AuthenticatedPaginasRouteImport.update({
@@ -312,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/crm': typeof AuthenticatedCrmRouteWithChildren
   '/email': typeof AuthenticatedEmailRoute
   '/mensagens': typeof AuthenticatedMensagensRoute
+  '/operacoes': typeof AuthenticatedOperacoesRoute
   '/paginas': typeof AuthenticatedPaginasRoute
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
@@ -357,6 +364,7 @@ export interface FileRoutesByTo {
   '/conversas': typeof AuthenticatedConversasRoute
   '/email': typeof AuthenticatedEmailRoute
   '/mensagens': typeof AuthenticatedMensagensRoute
+  '/operacoes': typeof AuthenticatedOperacoesRoute
   '/paginas': typeof AuthenticatedPaginasRoute
   '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
@@ -405,6 +413,7 @@ export interface FileRoutesById {
   '/_authenticated/crm': typeof AuthenticatedCrmRouteWithChildren
   '/_authenticated/email': typeof AuthenticatedEmailRoute
   '/_authenticated/mensagens': typeof AuthenticatedMensagensRoute
+  '/_authenticated/operacoes': typeof AuthenticatedOperacoesRoute
   '/_authenticated/paginas': typeof AuthenticatedPaginasRoute
   '/_authenticated/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
@@ -453,6 +462,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/email'
     | '/mensagens'
+    | '/operacoes'
     | '/paginas'
     | '/relacionamento'
     | '/relatorios'
@@ -498,6 +508,7 @@ export interface FileRouteTypes {
     | '/conversas'
     | '/email'
     | '/mensagens'
+    | '/operacoes'
     | '/paginas'
     | '/relacionamento'
     | '/relatorios'
@@ -545,6 +556,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm'
     | '/_authenticated/email'
     | '/_authenticated/mensagens'
+    | '/_authenticated/operacoes'
     | '/_authenticated/paginas'
     | '/_authenticated/relacionamento'
     | '/_authenticated/relatorios'
@@ -696,6 +708,13 @@ declare module '@tanstack/react-router' {
       path: '/mensagens'
       fullPath: '/mensagens'
       preLoaderRoute: typeof AuthenticatedMensagensRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/operacoes': {
+      id: '/_authenticated/operacoes'
+      path: '/operacoes'
+      fullPath: '/operacoes'
+      preLoaderRoute: typeof AuthenticatedOperacoesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/paginas': {
@@ -958,6 +977,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRouteWithChildren
   AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
   AuthenticatedMensagensRoute: typeof AuthenticatedMensagensRoute
+  AuthenticatedOperacoesRoute: typeof AuthenticatedOperacoesRoute
   AuthenticatedPaginasRoute: typeof AuthenticatedPaginasRoute
   AuthenticatedRelacionamentoRoute: typeof AuthenticatedRelacionamentoRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
@@ -977,6 +997,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCrmRoute: AuthenticatedCrmRouteWithChildren,
   AuthenticatedEmailRoute: AuthenticatedEmailRoute,
   AuthenticatedMensagensRoute: AuthenticatedMensagensRoute,
+  AuthenticatedOperacoesRoute: AuthenticatedOperacoesRoute,
   AuthenticatedPaginasRoute: AuthenticatedPaginasRoute,
   AuthenticatedRelacionamentoRoute: AuthenticatedRelacionamentoRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,

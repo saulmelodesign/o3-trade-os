@@ -161,7 +161,7 @@ function NewDealDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
           const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
           setBusy(true);
           try {
-            const r = await create({ data: { tenantId: tenant.id, contactId: f.contactId, title: f.title, amount: Number(f.amount) || 0, expectedCloseAt: f.close || null } });
+            const r = await create({ data: { tenantId: tenant.id, contactId: f.contactId, title: f.title, amount: f.amount, expectedCloseAt: f.close || null } });
             toast.success("Oportunidade criada"); qc.invalidateQueries(); onOpenChange(false);
             navigate({ to: "/crm/oportunidades/$id", params: { id: r.id } });
           } catch (err) { toast.error((err as Error).message); } finally { setBusy(false); }

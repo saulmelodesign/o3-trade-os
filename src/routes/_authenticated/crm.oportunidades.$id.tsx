@@ -8,6 +8,7 @@ import { getDeal, updateDeal } from "@/lib/crm.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { formatBRL } from "@/lib/crm-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
+import { ProcessLinks } from "@/components/revenue/process-links";
 import { NotesBox, TasksBox } from "@/components/revenue/notes-tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,9 +98,9 @@ function DealPage() {
             </dl>
             <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => setEditing((v) => !v)}>{editing ? "Fechar edição" : "Editar"}</Button>
             {editing && (
-              <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; patch({ title: f.title, amount: Number(f.amount), nextStep: f.nextStep, expectedCloseAt: f.expectedCloseAt, setup: f.setup, mrr: f.mrr, source: f.source, priority: f.priority, actionPlan: f.actionPlan, ...(d.status !== "aberto" ? { closedAt: f.closedAt, lossReason: f.lossReason } : {}) }); setEditing(false); }}>
+              <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; patch({ title: f.title, amount: f.amount, nextStep: f.nextStep, expectedCloseAt: f.expectedCloseAt, setup: f.setup, mrr: f.mrr, source: f.source, priority: f.priority, actionPlan: f.actionPlan, ...(d.status !== "aberto" ? { closedAt: f.closedAt, lossReason: f.lossReason } : {}) }); setEditing(false); }}>
                 <Input name="title" defaultValue={d.title} aria-label="Título" required />
-                <Input name="amount" type="number" min={0} defaultValue={Number(d.amount)} aria-label="Valor" />
+                <Input name="amount" type="number" min={0} defaultValue={d.amount ?? ""} aria-label="Valor" />
                 <Input name="expectedCloseAt" type="date" defaultValue={d.expected_close_at ?? ""} aria-label="Previsão de fechamento" />
                 <Input name="nextStep" defaultValue={d.next_step ?? ""} placeholder="Próximo passo" aria-label="Próximo passo" />
                 <div className="grid grid-cols-2 gap-2">
@@ -148,7 +149,7 @@ function DealPage() {
         </section>
 
         {/* Direita: pessoas envolvidas */}
-        <aside className="rounded-2xl border bg-card p-5 shadow-sm">
+        <aside className="space-y-4"><section className="rounded-2xl border bg-card p-5 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold">Pessoas na negociação</h2>
           <ul className="space-y-2">
             {d.contacts.map((dc) => {
@@ -163,7 +164,7 @@ function DealPage() {
                 </li>
               );
             })}
-          </ul>
+          </ul></section><ProcessLinks dealId={id} />
         </aside>
       </div>
     </div>

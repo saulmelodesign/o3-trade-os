@@ -60,13 +60,15 @@ export const closedWithoutDate = (d: FDeal) => d.status !== "aberto" && !d.close
 
 /** Forecast ponderado: soma(valor × probabilidade) dos abertos com fechamento previsto no período. */
 export function weightedForecast(deals: FDeal[], r: { start: string; end: string }) {
-  let sum = 0, missingProb = 0;
+  let sum = 0, missingProb = 0, missingAmount = 0, filled = 0;
   for (const d of deals) {
     if (d.status !== "aberto" || !inRange(d.expected, r)) continue;
     if (d.probability === null || d.probability === undefined) { missingProb++; continue; }
-    sum += (Number(d.amount) || 0) * (d.probability / 100);
+    if (d.amount === null || d.amount === undefined || !Number.isFinite(d.amount)) { missingAmount++; continue; }
+    filled++;
+    sum += d.amount * (d.probability / 100);
   }
-  return { sum, missingProb };
+  return { sum, missingProb, missingAmount, filled };
 }
 
 /** Lacuna = max(meta − ganho, 0); cobertura só quando lacuna > 0; sem meta, tudo nulo. */

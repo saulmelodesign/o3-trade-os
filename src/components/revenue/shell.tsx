@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import {
+  ClipboardCheck,
   LayoutDashboard,
   BarChart3,
   Mail,
@@ -51,6 +52,7 @@ const NAV = [
   { to: "/assistente", label: "Assistente inteligente", icon: Bot },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/abm", label: "ABM", icon: Target },
+  { to: "/operacoes", label: "Compliance, Jurídico e Onboarding", icon: ClipboardCheck },
   { to: "/relacionamento", label: "Relacionamento", icon: HeartHandshake },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
   { to: "/relatorios", label: "Relatórios e forecast", icon: BarChart3 },
@@ -92,7 +94,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
           >
             <AzifyMark className="h-5 w-5" title="Azify Revenue" />
           </Link>
-          <nav className="flex flex-1 flex-col items-center gap-1" aria-label="Navegação principal">
+          <nav className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto" aria-label="Navegação principal">
             {NAV.filter((n) => !isSellerRole(tenant?.role) || sellerCanOpen(n.to)).map((n) => {
               const linkProps = (
                 n.to === "/visao-geral" ? { to: n.to, search: { period: "all" as const } } : { to: n.to }

@@ -1762,7 +1762,7 @@ export type Database = {
       deals: {
         Row: {
           action_plan: string | null
-          amount: number
+          amount: number | null
           closed_at: string | null
           company_id: string | null
           created_at: string
@@ -1791,7 +1791,7 @@ export type Database = {
         }
         Insert: {
           action_plan?: string | null
-          amount?: number
+          amount?: number | null
           closed_at?: string | null
           company_id?: string | null
           created_at?: string
@@ -1820,7 +1820,7 @@ export type Database = {
         }
         Update: {
           action_plan?: string | null
-          amount?: number
+          amount?: number | null
           closed_at?: string | null
           company_id?: string | null
           created_at?: string

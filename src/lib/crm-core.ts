@@ -55,7 +55,8 @@ export function isAddressComplete(a: AddressFields): boolean {
 export const ACTIVE_MEETING_STATUSES = ["agendada", "confirmada"] as const;
 
 export function formatBRL(v: number | string | null | undefined): string {
-  return Number(v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  if (v === null || v === undefined || v === "" || !Number.isFinite(Number(v))) return "—";
+  return Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 }
 
 export const ROLE_LABELS: Record<string, string> = {

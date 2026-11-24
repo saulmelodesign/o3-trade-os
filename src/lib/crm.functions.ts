@@ -14,6 +14,8 @@ import {
 } from "./crm-core";
 import { contactFunnel, dailySeries, GOOD_FIT_SCORE, sdrQuickAddError } from "./mvp-insights";
 
+import { numberOrNull } from "./process-core";
+
 type DB = SupabaseClient<Database>;
 const PAGE = 20;
 
@@ -28,7 +30,7 @@ function optMoney(v: unknown): number | null | undefined {
   if (v === undefined) return undefined;
   if (v === null || v === "") return null;
   const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  return numberOrNull(n);
 }
 
 function str(v: unknown, max = 500): string {
@@ -441,7 +443,7 @@ export const getDeal = createServerFn({ method: "POST" })
 
 export const createDeal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64), title: str(i.title, 200), amount: Math.max(0, Number(i.amount) || 0), expectedCloseAt: str(i.expectedCloseAt, 20) || null }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64), title: str(i.title, 200), amount: numberOrNull(i.amount), expectedCloseAt: str(i.expectedCloseAt, 20) || null }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await assertMember(sb, data.tenantId);
@@ -469,7 +471,7 @@ export const updateDeal = createServerFn({ method: "POST" })
     id: str(i.id, 64),
     stageId: str(i.stageId, 64) || undefined,
     title: typeof i.title === "string" ? str(i.title, 200) : undefined,
-    amount: i.amount === undefined ? undefined : Math.max(0, Number(i.amount) || 0),
+    amount: i.amount === undefined ? undefined : numberOrNull(i.amount),
     nextStep: typeof i.nextStep === "string" ? str(i.nextStep, 300) : undefined,
     expectedCloseAt: typeof i.expectedCloseAt === "string" ? str(i.expectedCloseAt, 20) || null : undefined,
     setup: optMoney(i.setup), mrr: optMoney(i.mrr),
