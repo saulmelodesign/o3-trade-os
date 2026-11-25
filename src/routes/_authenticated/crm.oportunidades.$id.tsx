@@ -1,3 +1,5 @@
+import {OwnerSelect} from '@/components/revenue/owner-select';
+import {initialRevenue} from '@/lib/crm-display';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +49,7 @@ function DealPage() {
   return (
     <div className="p-6">
       <Link to="/crm/oportunidades" search={{ period: "all", status: "all", view: "kanban" }} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Oportunidades</Link>
-      <div className="grid gap-4 xl:grid-cols-[300px_1fr_280px]">
+      <section className="mb-5 rounded-2xl border bg-card p-5"><h2 className="mb-4 font-semibold">Valores da oportunidade</h2><div className="grid gap-4 sm:grid-cols-3">{[["Setup · pagamento único",d.setup_amount],["MRR · receita mensal",d.mrr_amount],["Receita inicial · setup + 1 mês",initialRevenue(d)]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-muted/40 p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold text-primary">{formatBRL(value)}</p></div>)}</div><p className="mt-3 text-xs text-muted-foreground">A receita inicial não representa o valor total do contrato.</p></section><div className="grid gap-4 xl:grid-cols-[300px_1fr_280px]">
         {/* Esquerda: dados e ações */}
         <aside className="space-y-4">
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
@@ -70,7 +72,7 @@ function DealPage() {
               </div>
             )}
             <h1 className="mt-4 text-lg font-semibold">{d.title}</h1>
-            <p className="text-2xl font-semibold text-primary">{formatBRL(d.amount)}</p>
+            <p className="text-sm text-muted-foreground">{stage?.name}</p><div className="mt-3"><OwnerSelect key={d.owner_id??"unassigned"} value={d.owner_id} onChange={ownerId=>void patch({ownerId})}/></div>
             <div className="mt-3 grid gap-1">
               <Label htmlFor="stage" className="text-xs">Etapa</Label>
               <select id="stage" value={stage?.id} onChange={(e) => {
@@ -98,9 +100,9 @@ function DealPage() {
             </dl>
             <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => setEditing((v) => !v)}>{editing ? "Fechar edição" : "Editar"}</Button>
             {editing && (
-              <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; patch({ title: f.title, amount: f.amount, nextStep: f.nextStep, expectedCloseAt: f.expectedCloseAt, setup: f.setup, mrr: f.mrr, source: f.source, priority: f.priority, actionPlan: f.actionPlan, ...(d.status !== "aberto" ? { closedAt: f.closedAt, lossReason: f.lossReason } : {}) }); setEditing(false); }}>
+              <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; patch({ title: f.title, nextStep: f.nextStep, expectedCloseAt: f.expectedCloseAt, setup: f.setup, mrr: f.mrr, source: f.source, priority: f.priority, actionPlan: f.actionPlan,ownerId:f.ownerId, ...(d.status !== "aberto" ? { closedAt: f.closedAt, lossReason: f.lossReason } : {}) }); setEditing(false); }}>
                 <Input name="title" defaultValue={d.title} aria-label="Título" required />
-                <Input name="amount" type="number" min={0} defaultValue={d.amount ?? ""} aria-label="Valor" />
+                <OwnerSelect value={d.owner_id}/>
                 <Input name="expectedCloseAt" type="date" defaultValue={d.expected_close_at ?? ""} aria-label="Previsão de fechamento" />
                 <Input name="nextStep" defaultValue={d.next_step ?? ""} placeholder="Próximo passo" aria-label="Próximo passo" />
                 <div className="grid grid-cols-2 gap-2">

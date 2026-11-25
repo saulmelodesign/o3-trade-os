@@ -90,10 +90,7 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
   if (!loading && !groups.length) return <EmptyState title="Nenhum grupo de suporte"><p className="text-sm text-muted-foreground">Use “Classificar grupo” para trazer um grupo da Comunidade para cá.</p><Button size="sm" onClick={onClassify}>Classificar grupo</Button></EmptyState>;
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[14px] border bg-card px-5 py-3 text-[12px] text-muted-foreground">
-        <span className="flex items-center gap-2"><Badge tone="blue">Suporte</Badge>{groups.length} grupos</span>
-        <span>Automação: Gabi aprende e sugere respostas para revisão</span>
-      </div>
+      {g&&<div className="mb-5"><h2 className="mb-3 text-lg font-semibold">Visão do atendimento · {g.name}</h2><SupportMoodPanel groupId={g.id} tenantId={g.tenant_id}/></div>}
       <div className="grid min-h-[768px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(120vh-348px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
           <div className="p-4">

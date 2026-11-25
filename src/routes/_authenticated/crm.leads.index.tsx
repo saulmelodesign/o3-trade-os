@@ -1,3 +1,5 @@
+import {SortSelect} from '@/components/revenue/sort-select';
+import {archiveLead} from '@/lib/lead-archive.functions';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,8 +40,8 @@ function Leads() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const fn = useServerFn(listLeads);
-  const [open, setOpen] = useState(false);
-  const q = useQuery({ queryKey: ["leads", tenant.id, search], queryFn: () => fn({ data: { tenantId: tenant.id, ...search } }) });
+  const [open, setOpen] = useState(false);const [sort,setSort]=useState("newest");const [archived,setArchived]=useState(false);const archive=useServerFn(archiveLead);const listQc=useQueryClient();
+  const q = useQuery({ queryKey: ["leads", tenant.id, search,sort,archived], queryFn: () => fn({ data: { tenantId: tenant.id, ...search,sort,archived } }) });
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
 
   return (
@@ -53,14 +55,14 @@ function Leads() {
         <select aria-label="Período" value={search.period} onChange={(e) => navigate({ search: { ...search, period: e.target.value as Period, page: 0 } })} className="h-9 rounded-lg border bg-card px-3 text-sm">
           {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select>
-        {search.q && <FilterChip label={`Nome: ${search.q}`} onRemove={() => navigate({ search: { ...search, q: "", page: 0 } })} />}
+        <SortSelect value={sort} onChange={v=>{setSort(v);navigate({search:{...search,page:0}});}}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={archived} onChange={e=>{setArchived(e.target.checked);navigate({search:{...search,page:0}});}}/>Excluídos</label>{search.q && <FilterChip label={`Nome: ${search.q}`} onRemove={() => navigate({ search: { ...search, q: "", page: 0 } })} />}
         {search.period !== "all" && <FilterChip label={PERIODS.find((p) => p.value === search.period)!.label} onRemove={() => navigate({ search: { ...search, period: "all", page: 0 } })} />}
       </div>
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : !q.data?.rows.length ? <EmptyState title="Nenhum lead encontrado" /> : (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           <p className="border-b px-4 py-2 text-xs text-muted-foreground" data-testid="list-total">{q.data.total} leads</p>
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2">Nome</th><th className="px-4 py-2">Empresa</th><th className="px-4 py-2">Cargo</th><th className="px-4 py-2">Origem</th><th className="px-4 py-2 text-right">Score</th></tr></thead>
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2">Nome</th><th className="px-4 py-2">Empresa</th><th className="px-4 py-2">Cargo</th><th className="px-4 py-2">Origem</th><th className="px-4 py-2 text-right">Score</th><th className="px-4 py-2">Ações</th></tr></thead>
             <tbody>
               {q.data.rows.map((c) => {
                 const co = c.company as { name: string } | null;
@@ -70,7 +72,7 @@ function Leads() {
                     <td className="px-4 py-2">{co?.name ?? "—"}</td>
                     <td className="px-4 py-2">{c.role ?? "—"}</td>
                     <td className="px-4 py-2">{c.source_last ?? "—"}</td>
-                    <td className="px-4 py-2 text-right">{c.score}</td>
+                    <td className="px-4 py-2 text-right">{c.score}</td><td className="px-4 py-2"><Button size="sm" variant="ghost" onClick={async()=>{if(!window.confirm(archived?"Restaurar este lead?":"Excluir este lead da base ativa? O histórico será preservado e você poderá restaurá-lo em Excluídos."))return;try{await archive({data:{tenantId:tenant.id,id:c.id,restore:archived}});await listQc.invalidateQueries();toast.success(archived?"Lead restaurado":"Lead excluído da base ativa");}catch(e){toast.error((e as Error).message);}}}>{archived?"Restaurar":"Excluir lead"}</Button></td>
                   </tr>
                 );
               })}

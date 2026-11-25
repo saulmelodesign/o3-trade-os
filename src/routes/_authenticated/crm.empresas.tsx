@@ -1,3 +1,5 @@
+import {useState} from 'react';
+import {SortSelect} from '@/components/revenue/sort-select';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,13 +15,13 @@ export const Route = createFileRoute("/_authenticated/crm/empresas")({
 });
 
 function Companies() {
-  const tenant = useActiveTenant();
+  const tenant = useActiveTenant();const [sort,setSort]=useState("name_asc");
   const fn = useServerFn(listCompanies);
-  const q = useQuery({ queryKey: ["companies", tenant.id], queryFn: () => fn({ data: { tenantId: tenant.id } }) });
+  const q = useQuery({ queryKey: ["companies", tenant.id,sort], queryFn: () => fn({ data: { tenantId: tenant.id,sort } }) });
   return (
     <div className="px-4 py-6 md:px-8 md:py-8">
       <PageHeading title="CRM e oportunidades" subtitle="Cada conversa tem contexto. Cada oportunidade, um próximo passo." />
-      <CrmTabs />
+      <CrmTabs /><div className="mb-4"><SortSelect value={sort} onChange={setSort}/></div>
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : !q.data?.length ? <EmptyState title="Nenhuma empresa" /> : (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           <table className="w-full text-sm">

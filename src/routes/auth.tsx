@@ -1,6 +1,9 @@
+import { AccountSettings } from "@/components/revenue/account-settings";
+import { requestAccessEmail } from "@/lib/access-email.functions";
+import { useServerFn } from "@tanstack/react-start";
 import { previewAutoLogin } from "@/lib/preview-login.functions";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,20 +26,29 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const requestLink=useServerFn(requestAccessEmail);
+  const [changePassword,setChangePassword]=useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
 
+  const loginStarted=useRef(false);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) return navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
-      previewAutoLogin()
-        .then(({ tokenHash }) => supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" }))
-        .then(({ error }) => {
-          if (!error) navigate({ to: "/visao-geral", search: { period: "all" }, replace: true });
-        })
-        .catch(() => {});
-    });
+    if(loginStarted.current)return;loginStarted.current=true;
+    (async()=>{
+      const params=new URLSearchParams(window.location.search);
+      const token=params.get('token_hash'),type=params.get('type');
+      if(token&&(type==='magiclink'||type==='recovery')){
+        window.history.replaceState(null,'','/auth');
+        const {error}=await supabase.auth.verifyOtp({token_hash:token,type});
+        if(error){toast.error('Link inválido ou expirado. Solicite outro e-mail.');return;}
+        if(type==='recovery'){setChangePassword(true);return;}
+      }
+      const {data}=await supabase.auth.getSession();
+      if(data.session){if(params.get('mode')==='password'){setChangePassword(true);return;}return navigate({to:'/visao-geral',search:{period:'all'},replace:true});}
+      try{const {tokenHash}=await previewAutoLogin();const {error}=await supabase.auth.verifyOtp({token_hash:tokenHash,type:'magiclink'});if(!error)navigate({to:'/visao-geral',search:{period:'all'},replace:true});}catch{/* normal public login */}
+    })();
+
   }, [navigate]);
 
   async function handleGoogle() {
@@ -76,6 +88,7 @@ function AuthPage() {
     }
   }
 
+  if(changePassword)return <div className="min-h-screen bg-background p-8"><AccountSettings onDone={()=>navigate({to:'/visao-geral',search:{period:'all'}})}/></div>;
   return (
     <div className="flex min-h-screen items-center justify-center bg-[image:var(--gradient-subtle)] p-4">
       <Card className="w-full max-w-md shadow-xl">
@@ -125,6 +138,7 @@ function AuthPage() {
               Entrar
             </Button>
           </form>
+          <Button className="w-full" variant="ghost" disabled={busy!==null} onClick={async()=>{if(!email){toast.error('Informe seu e-mail acima');return;}setBusy('email');try{await requestLink({data:{email}});toast.success('Se houver acesso ativo para este e-mail, você receberá um link para entrar. Confira também o spam.');}catch(err){toast.error((err as Error).message);}finally{setBusy(null);}}}>Entrar por verificação de e-mail</Button>
         </CardContent>
       </Card>
     </div>

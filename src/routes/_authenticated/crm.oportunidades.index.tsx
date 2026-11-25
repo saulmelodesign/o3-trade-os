@@ -1,3 +1,6 @@
+import {initialRevenue,moneyTotals} from '@/lib/crm-display';
+import {SortSelect} from '@/components/revenue/sort-select';
+import {OwnerSelect} from '@/components/revenue/owner-select';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,18 +47,19 @@ function Deals() {
   const qc = useQueryClient();
   const [term, setTerm] = useState("");
   const [stage, setStage] = useState("all");
+  const [pipelineId,setPipelineId]=useState(""); const [sort,setSort]=useState("newest");const [owner,setOwner]=useState("");
   const [newOpen, setNewOpen] = useState(false);
-  const q = useQuery({ queryKey: ["deals", tenant.id, search.period, search.status], queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status } }) });
+  const q = useQuery({ queryKey: ["deals", tenant.id, search.period, search.status,pipelineId,search.view,sort], queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status,pipelineId:pipelineId||(search.view==='table'?'all':null),sort } }) });
 
   async function onDrop(dealId: string, stageId: string) {
     try { await move({ data: { tenantId: tenant.id, id: dealId, stageId } }); qc.invalidateQueries(); }
     catch (e) { toast.error((e as Error).message); }
   }
   const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const rows = (q.data?.rows ?? []).filter((d) => (stage === "all" || d.stage_id === stage) && (!term || norm(`${d.title} ${(d.company as { name?: string } | null)?.name ?? ""} ${(d.contact as { name?: string } | null)?.name ?? ""}`).includes(norm(term))));
+  const rows = (q.data?.rows ?? []).filter((d) => (!owner||d.owner_id===owner) && (stage === "all" || d.stage_id === stage) && (!term || norm(`${d.title} ${(d.company as { name?: string } | null)?.name ?? ""} ${(d.contact as { name?: string } | null)?.name ?? ""}`).includes(norm(term))));
   const stages = (q.data?.stages ?? []).filter((s) => (search.status === "all" || !s.is_closed) && (stage === "all" || s.id === stage));
   function exportCsv() {
-    const csv = ["oportunidade,empresa,contato,etapa,responsavel,valor", ...rows.map((d) => [d.title, (d.company as { name?: string } | null)?.name ?? "", (d.contact as { name?: string } | null)?.name ?? "", (d.stage as { name?: string } | null)?.name ?? "", d.owner_name ?? "", String(d.amount)].map(csvSafe).join(","))].join("\n");
+    const csv = ["oportunidade,empresa,contato,etapa,responsavel,setup,mrr,receita_inicial", ...rows.map((d) => [d.title, (d.company as { name?: string } | null)?.name ?? "", (d.contact as { name?: string } | null)?.name ?? "", (d.stage as { name?: string } | null)?.name ?? "", d.owner_name ?? "", String(d.setup_amount??""),String(d.mrr_amount??""),String(initialRevenue(d)??"")].map(csvSafe).join(","))].join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "oportunidades.csv"; a.click();
   }
 
@@ -69,7 +73,7 @@ function Deals() {
           <SearchIcon className="h-4 w-4 text-muted-foreground" />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar contato ou empresa..." aria-label="Buscar oportunidade" className="min-w-0 flex-1 bg-transparent text-[12px] outline-none" />
         </label>
-        <select aria-label="Etapa" value={stage} onChange={(e) => setStage(e.target.value)} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
+        <select aria-label="Pipeline" value={q.data?.pipelineId??'all'} onChange={e=>{setPipelineId(e.target.value);setStage("all");}} className="h-10 rounded-lg border bg-card px-3 text-sm">{search.view==='table'&&<option value="all">Todos os pipelines</option>}{q.data?.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><SortSelect value={sort} onChange={setSort} amount/><OwnerSelect required={false} onChange={setOwner}/><select aria-label="Etapa" value={stage} onChange={(e) => setStage(e.target.value)} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
           <option value="all">Todas as etapas</option>
           {(q.data?.stages ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
@@ -77,9 +81,9 @@ function Deals() {
           <option value="all">Todos os negócios</option><option value="open">Somente abertos</option>
         </select>
         <div className="ml-auto flex items-center gap-3">
-          <span className="text-[12px] text-muted-foreground" data-testid="list-total">{rows.length} negócios · {formatBRL(rows.reduce((a, d) => a + Number(d.amount), 0))}</span>
+          <span className="text-[12px] text-muted-foreground" data-testid="list-total">{rows.length} negócios · Setup {formatBRL(moneyTotals(rows).setup)} · MRR {formatBRL(moneyTotals(rows).mrr)} · Receita inicial {formatBRL(moneyTotals(rows).initial)}{moneyTotals(rows).incomplete>0?` · ${moneyTotals(rows).incomplete} com valores incompletos`:""}</span>
           <div className="inline-flex rounded-lg border bg-muted/50 p-0.5">
-            <button aria-label="Quadro" aria-pressed={search.view === "kanban"} onClick={() => navigate({ search: { ...search, view: "kanban" } })} className={cn("rounded-md p-2", search.view === "kanban" && "bg-card shadow-sm")}><LayoutGrid className="h-4 w-4" /></button>
+            <button aria-label="Quadro" aria-pressed={search.view === "kanban"} onClick={() => {if(pipelineId==='all')setPipelineId('');navigate({ search: { ...search, view: "kanban" } });}} className={cn("rounded-md p-2", search.view === "kanban" && "bg-card shadow-sm")}><LayoutGrid className="h-4 w-4" /></button>
             <button aria-label="Lista" aria-pressed={search.view === "table"} onClick={() => navigate({ search: { ...search, view: "table" } })} className={cn("rounded-md p-2", search.view === "table" && "bg-card shadow-sm")}><List className="h-4 w-4" /></button>
           </div>
         </div>
@@ -93,7 +97,7 @@ function Deals() {
                 <div key={s.id} className="w-[245px] shrink-0 rounded-[11px] border bg-muted/50 p-3" onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e.dataTransfer.getData("text/plain"), s.id)}>
                   <div className="mb-4 px-1">
                     <div className="flex items-center justify-between text-[11px] font-semibold"><span className="flex items-center gap-2"><i className={cn("h-1.5 w-1.5 rounded-full", DOT[si % DOT.length])} />{s.name}</span><span className="font-normal text-muted-foreground">{items.length}</span></div>
-                    <p className="mt-1.5 text-[10px] text-muted-foreground">{formatBRL(items.reduce((a, d) => a + Number(d.amount), 0))}</p>
+                    <p className="mt-1.5 text-[10px] text-muted-foreground">Setup {formatBRL(moneyTotals(items).setup)} · MRR {formatBRL(moneyTotals(items).mrr)}</p>
                   </div>
                   <div className="space-y-2.5">
                     {items.map((d) => {
@@ -104,7 +108,7 @@ function Deals() {
                           <div className="flex items-center justify-between"><Badge tone={sourceTone(d.source)}>{d.source || "Cadastro manual"}</Badge><MoreHorizontal className="h-4 w-4 text-muted-foreground" /></div>
                           <p className="mt-3 text-[12px] font-semibold">{co?.name ?? d.title}</p>
                           <p className="text-[10px] text-muted-foreground">{co?.name ? d.title : "—"}</p>
-                          <p className="mt-3 font-display text-[15px] font-extrabold">{formatBRL(d.amount)}</p>
+                          <div className="mt-3 space-y-1 text-xs"><p>Setup <strong>{formatBRL(d.setup_amount)}</strong></p><p>MRR <strong>{formatBRL(d.mrr_amount)}/mês</strong></p><p className="font-semibold text-primary">Receita inicial {formatBRL(initialRevenue(d))}</p></div>
                           <div className="mt-3 flex items-center gap-2 text-[11px]"><Initials name={c?.name ?? "?"} className="h-7 w-7 text-[10px]" />{c?.name ?? "—"}</div>
                           <div className="mt-3 flex items-center justify-between border-t pt-3 text-[9px] text-muted-foreground">
                             <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{relDays(d.updated_at ?? d.created_at)}</span>
@@ -119,12 +123,12 @@ function Deals() {
               );
             })}
           </div>
-          <p className="mt-3 text-[12px] text-muted-foreground">Arraste os cartões entre etapas ou abra uma oportunidade para alterar seu estágio.</p>
+          <p className="mt-3 text-[12px] text-muted-foreground">Receita inicial = setup + um mês de MRR. Arraste os cartões ou abra uma oportunidade para alterar sua etapa.</p>
         </>
       ) : !rows.length ? <EmptyState title="Nenhuma oportunidade">Use “Nova oportunidade”.</EmptyState> : (
         <div className="overflow-x-auto rounded-[14px] border bg-card">
           <table className="w-full text-[12px]">
-            <thead className="border-b bg-muted/40 text-left text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-5 py-3">Oportunidade</th><th className="px-4 py-3">Empresa</th><th className="px-4 py-3">Contato</th><th className="px-4 py-3">Etapa</th><th className="px-4 py-3">Responsável</th><th className="px-4 py-3 text-right">Valor</th></tr></thead>
+            <thead className="border-b bg-muted/40 text-left text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-5 py-3">Oportunidade</th><th className="px-4 py-3">Empresa</th><th className="px-4 py-3">Contato</th><th className="px-4 py-3">Etapa</th><th className="px-4 py-3">Responsável</th><th className="px-4 py-3 text-right">Setup</th><th className="px-4 py-3 text-right">MRR / mês</th><th className="px-4 py-3 text-right">Receita inicial</th></tr></thead>
             <tbody>
               {rows.map((d) => (
                 <tr key={d.id} className="border-b last:border-0 hover:bg-muted/30">
@@ -133,19 +137,19 @@ function Deals() {
                   <td className="px-4 py-3">{(d.contact as { name: string } | null)?.name ?? "—"}</td>
                   <td className="px-4 py-3"><Badge tone="blue">{(d.stage as { name: string } | null)?.name}</Badge></td>
                   <td className="px-4 py-3">{d.owner_name ?? "—"}</td>
-                  <td className="px-4 py-3 text-right font-semibold">{formatBRL(d.amount)}</td>
+                  <td className="px-4 py-3 text-right">{formatBRL(d.setup_amount)}</td><td className="px-4 py-3 text-right">{formatBRL(d.mrr_amount)}</td><td className="px-4 py-3 text-right font-semibold">{formatBRL(initialRevenue(d))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <NewDealDialog open={newOpen} onOpenChange={setNewOpen} />
+      <NewDealDialog pipelineId={q.data?.pipelineId??undefined} open={newOpen} onOpenChange={setNewOpen} />
     </Page>
   );
 }
 
-function NewDealDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+function NewDealDialog({ open, onOpenChange,pipelineId }: {pipelineId?:string; open: boolean; onOpenChange: (v: boolean) => void }) {
   const tenant = useActiveTenant();
   const create = useServerFn(createDeal);
   const qc = useQueryClient();
@@ -161,7 +165,7 @@ function NewDealDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
           const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
           setBusy(true);
           try {
-            const r = await create({ data: { tenantId: tenant.id, contactId: f.contactId, title: f.title, amount: f.amount, expectedCloseAt: f.close || null } });
+            const r = await create({ data: { tenantId: tenant.id, contactId: f.contactId, title: f.title, setup:f.setup,mrr:f.mrr,ownerId:f.ownerId,pipelineId, expectedCloseAt: f.close || null } });
             toast.success("Oportunidade criada"); qc.invalidateQueries(); onOpenChange(false);
             navigate({ to: "/crm/oportunidades/$id", params: { id: r.id } });
           } catch (err) { toast.error((err as Error).message); } finally { setBusy(false); }
@@ -172,7 +176,7 @@ function NewDealDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
             </select></div>
           <div><Label htmlFor="d-title">Título</Label><Input id="d-title" name="title" required placeholder="Ex.: Assistente inteligente de vendas" /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><Label htmlFor="d-amount">Valor (R$)</Label><Input id="d-amount" name="amount" type="number" min="0" step="0.01" /></div>
+            <div><Label htmlFor="d-setup">Setup (R$)</Label><Input id="d-setup" name="setup" type="number" min="0" step="0.01" /></div><div><Label htmlFor="d-mrr">MRR mensal (R$)</Label><Input id="d-mrr" name="mrr" type="number" min="0" step="0.01" /></div><OwnerSelect/>
             <div><Label htmlFor="d-close">Previsão de fechamento</Label><Input id="d-close" name="close" type="date" /></div>
           </div>
         </form>

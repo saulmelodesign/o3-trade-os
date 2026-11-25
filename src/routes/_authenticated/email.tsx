@@ -143,6 +143,11 @@ function OpsTemplates({ list, onOpen }: { list: Tpl[]; onOpen: (id: string) => v
   );
 }
 
+export function SenderSettings(){
+ const t=useActiveTenant(),fn=useServerFn(emailOverview);
+ const q=useQuery({queryKey:['email-overview',t.id],queryFn:()=>fn({data:{tenantId:t.id}})});
+ return q.data?<SenderCard sender={q.data.sender}/>:q.error?<p role="alert">Não foi possível consultar o remetente.</p>:<LoadingState/>;
+}
 function SenderCard({ sender }: { sender: { from: string | null; verified: boolean; state: string; detail: string; configured: boolean; webhook: boolean } }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailSender);

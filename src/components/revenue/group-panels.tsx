@@ -90,12 +90,13 @@ export function InsightsRail({ g, onSchedule, support }: { g: Record<string, any
           {!support && <Button variant="outline" size="sm" className="mt-2" asChild><Link to="/suporte"><Ticket className="h-4 w-4" />Criar ticket</Link></Button>}
           <p className="mt-2 text-[10px] text-muted-foreground">Contexto para agir melhor</p></div>
       </div>
-      {support && <div className="border-b p-4"><SupportMoodPanel groupId={g.id} tenantId={tenant.id}/></div>}
+
       {support && <GroupReplyCard key={g.id} groupId={g.id} chatKey={g.chat_key} tenantId={tenant.id}/>}
       <div className="grid grid-cols-2 gap-2.5 border-b p-5">
         <div className="rounded-[10px] border bg-muted/30 p-3"><p className="font-display text-[22px] font-extrabold">{d?.total ?? "—"}</p><p className="text-[9px] text-muted-foreground">Mensagens · 30d</p></div>
         <div className="rounded-[10px] border bg-muted/30 p-3"><p className="font-display text-[22px] font-extrabold text-warning">{open.length}</p><p className="text-[9px] text-muted-foreground">Para revisar</p></div>
       </div>
+      {!support&&<>
       <div className="border-b p-5">
         <div className="mb-2 flex items-center justify-between"><p className="text-[12px] font-semibold">Resumo</p><Badge tone={mood === "Atenção" ? "red" : mood === "Positivo" ? "green" : "muted"}>{mood}</Badge></div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">{d?.summary ?? "Ainda sem resumo. Atualize para a IA ler as mensagens recentes."}</p>
@@ -106,6 +107,7 @@ export function InsightsRail({ g, onSchedule, support }: { g: Record<string, any
         <p className="mb-2 text-[12px] font-semibold">Tópicos em destaque</p>
         {!themes.length ? <p className="text-[11px] text-muted-foreground">Sem tópicos ainda.</p> : <ul className="divide-y">{themes.slice(0, 5).map((t) => <li key={t.theme} className="flex items-center gap-2 py-2.5 text-[11px] text-muted-foreground"><i className={`h-1.5 w-1.5 rounded-full ${t.sentiment === "negativo" ? "bg-destructive" : t.sentiment === "positivo" ? "bg-success" : "bg-primary"}`} />{t.theme}</li>)}</ul>}
       </div>
+      </>}
       <div className="border-b p-5">
         <div className="mb-2 flex items-center justify-between"><p className="text-[12px] font-semibold">Pendências</p><Badge tone="orange">{open.length}</Badge></div>
         {!open.length ? <p className="text-[11px] text-muted-foreground">Nenhuma pergunta sem resposta.</p> : (

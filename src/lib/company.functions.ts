@@ -4,7 +4,7 @@ async function crmAccess(sb:import('@supabase/supabase-js').SupabaseClient<impor
 const text=(v:unknown,max=200)=>typeof v==='string'?v.trim().slice(0,max):'';
 export const crmOwners=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:{tenantId:string})=>i).handler(async({data,context})=>{
  const sb=context.supabase;await crmAccess(sb,data.tenantId);
- const m=await sb.from('memberships').select('user_id').eq('tenant_id',data.tenantId).eq('status','active');if(m.error)throw new Error(m.error.message);const ids=(m.data??[]).map(x=>x.user_id);if(!ids.length)return[];const p=await sb.from('profiles').select('id,display_name,email').in('id',ids);if(p.error)throw new Error(p.error.message);return ids.map(id=>({id,name:p.data?.find(p=>p.id===id)?.display_name||p.data?.find(p=>p.id===id)?.email||id.slice(0,8)}));
+ const m=await sb.from('memberships').select('user_id').eq('tenant_id',data.tenantId).eq('status','active');if(m.error)throw new Error(m.error.message);const ids=(m.data??[]).map(x=>x.user_id);if(!ids.length)return[];const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const p=await supabaseAdmin.from('profiles').select('id,display_name,email').in('id',ids);if(p.error)throw new Error(p.error.message);return ids.map(id=>({id,name:p.data?.find(p=>p.id===id)?.display_name||p.data?.find(p=>p.id===id)?.email||id.slice(0,8)}));
 });
 export const getCompany=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:{tenantId:string;id:string})=>i).handler(async({data,context})=>{
  const sb=context.supabase;await crmAccess(sb,data.tenantId);

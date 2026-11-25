@@ -58,7 +58,7 @@ function Overview() {
             action={<Link to="/conversas" className="flex items-center gap-1 text-[13px] font-semibold text-primary">Ver sugestões <ArrowRight className="h-4 w-4" /></Link>} />
           <StatGrid items={[
             { label: "Leads na base", value: q.data.leads, hint: "contatos únicos", icon: Users, to: "/crm/leads", search: { period, q: "", page: 0 } },
-            { label: "Pipeline em aberto", value: formatBRL(q.data.openDeals.amount), hint: `${q.data.openDeals.count} oportunidades ativas`, icon: Briefcase, to: "/crm/oportunidades", search: { period, status: "open", view: "table" } },
+            { label: "Pipeline · receita inicial", value: formatBRL(q.data.openDeals.amount), hint: `${q.data.openDeals.count} oportunidades · setup ${formatBRL(q.data.openDeals.setup)} + MRR ${formatBRL(q.data.openDeals.mrr)}`, icon: Briefcase, to: "/crm/oportunidades", search: { period, status: "open", view: "table" } },
             { label: "Reuniões agendadas", value: q.data.meetings, hint: "agendadas ou confirmadas", icon: CalendarDays, to: "/agenda", search: { period } },
             { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, hint: "score dos leads", icon: Target },
           ]} />

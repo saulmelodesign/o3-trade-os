@@ -27,8 +27,9 @@ export const createTeamUser = createServerFn({ method: "POST" })
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email)) throw new Error("E-mail inválido");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Reaproveita a conta se a pessoa já existir (uma conta, várias empresas).
-    const { data: prof } = await supabaseAdmin.from("profiles").select("id").ilike("email", data.email).maybeSingle();
+    const { data: prof } = await supabaseAdmin.from("profiles").select("id").eq("email", data.email).maybeSingle();
     let userId = prof?.id ?? null;
+    if(userId){const {data:account}=await supabaseAdmin.auth.admin.getUserById(userId);if(account.user?.email?.toLowerCase()!==data.email)throw new Error('Não foi possível validar a conta existente');}
     let created = false;
     let password: string | null = null;
     if (!userId) {
@@ -42,8 +43,11 @@ export const createTeamUser = createServerFn({ method: "POST" })
     if (existing) throw new Error("Esta pessoa já faz parte da empresa");
     const { error } = await supabaseAdmin.from("memberships").insert({ tenant_id: data.tenantId, user_id: userId, role: data.role, status: "active" });
     if (error) throw new Error(error.message);
-    // A senha volta só nesta resposta; não é gravada em lugar nenhum.
-    return { ok: true, created, password };
+    const {sendAccountEmail,appOrigin}=await import('./email.server');
+    try {
+      await sendAccountEmail(data.tenantId,data.email,'Seu acesso ao Azify','Olá, '+(data.name||data.email)+'!\n\nSeu acesso foi liberado.\nE-mail: '+data.email+(password?'\nSenha provisória: '+password+'\nTroque a senha em Minha conta após entrar.':'\nUse sua senha atual ou a verificação por e-mail.')+'\n\nAcesse: '+appOrigin()+'/auth');
+      return {ok:true,created,emailSent:true,warning:null};
+    }catch{return {ok:true,created,emailSent:false,warning:'Usuário criado, mas o e-mail não foi enviado. Confira o remetente e use Enviar acesso.'};}
   });
 
 export const updateTeamMember = createServerFn({ method: "POST" })
@@ -72,11 +76,12 @@ export const resetTeamPassword = createServerFn({ method: "POST" })
   .inputValidator((i: Record<string, unknown>) => ({ tenantId: s(i.tenantId, 64), membershipId: s(i.membershipId, 64) }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, data.tenantId);
-    const { data: m } = await context.supabase.from("memberships").select("user_id").eq("tenant_id", data.tenantId).eq("id", data.membershipId).maybeSingle();
+    const { data: m } = await context.supabase.from("memberships").select("user_id").eq("status", "active").eq("tenant_id", data.tenantId).eq("id", data.membershipId).maybeSingle();
     if (!m) throw new Error("Usuário não encontrado nesta empresa");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const password = generatePassword();
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(m.user_id, { password });
-    if (error) throw new Error("Não foi possível gerar a nova senha");
-    return { password };
+const {data: account} = await supabaseAdmin.auth.admin.getUserById(m.user_id);
+    if (!account.user?.email) throw new Error('E-mail do usuário não encontrado');
+    const {sendAccessLink} = await import('./access-email.server');
+    await sendAccessLink(data.tenantId, account.user.email, 'recovery');
+    return {emailSent:true};
   });

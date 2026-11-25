@@ -182,3 +182,14 @@ export async function promoteScheduledCampaigns() {
     if (!count) await db.from("email_campaigns").update({ status: "concluida", updated_at: now }).eq("id", c.id);
   }
 }
+
+/** Account credentials are sent directly; never saved in campaign queues or returned to the browser. */
+export async function sendAccountEmail(tenantId: string, to: string, subject: string, message: string) {
+  const settings = await tenantEmailSettings(tenantId);
+  const state = await domainStatus(settings.from, settings.sendConfirmedFrom);
+  if (!state.verified) throw new Error(state.detail);
+  const esc = (v: string) => v.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+  const response = await gw('/emails', {method:'POST', body:JSON.stringify({from:settings.from,to:[to],subject,text:message,html:'<div style="font-family:Arial;max-width:600px;margin:auto"><h1 style="background:#173bd9;color:white;padding:28px;border-radius:16px">azify</h1><div style="white-space:pre-wrap;padding:24px">'+esc(message)+'</div></div>'})});
+  if (!response.ok) throw new Error('O provedor não aceitou o e-mail de acesso ('+response.status+'). Confira o remetente em Configurações.');
+  return {emailSent:true};
+}

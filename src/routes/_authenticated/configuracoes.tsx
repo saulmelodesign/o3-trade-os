@@ -1,3 +1,5 @@
+import { AssistantSettings } from "./assistente";
+import { AccountSettings } from "@/components/revenue/account-settings";
 import { SellerConnectionsSection } from "@/components/revenue/seller-connections";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -16,7 +18,7 @@ import { Card, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { useAction, useSave } from "@/hooks/use-rows";
 import { notifyPhonesFromSettings } from "@/lib/revenue-core";
 import { createTeamUser, resetTeamPassword, updateTeamMember } from "@/lib/team.functions";
-import { EmailSection } from "@/components/revenue/EmailSection";
+import { SenderSettings } from "./email";
 import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, saveConversionNotify, setBudget } from "@/lib/revenue.functions";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
@@ -25,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
 });
 
 function Settings() {
+  const [section,setSection]=useState("geral");const [pipeline,setPipeline]=useState("");
   const tenant = useActiveTenant();
   const fn = useServerFn(getSettings);
   const rename = useServerFn(renameStage);
@@ -33,10 +36,13 @@ function Settings() {
   const canEdit = tenant.role === "admin" || tenant.role === "gestor";
   return (
     <div className="p-6 lg:px-8">
-      <PageTitle title="O seu espaço de operação." subtitle={`Integrações, equipe e regras da ${tenant.name}.`} />
+      <PageTitle title="Configurações" subtitle={`Integrações, equipe e regras da ${tenant.name}.`} />
+      <nav aria-label="Seções de configurações" className="mb-6 flex flex-wrap gap-2 border-b pb-4">{[['geral','Geral'],['equipe','Usuários'],['whatsapp','WhatsApp'],['assistente','Assistente inteligente'],['email','E-mail'],['operacao','Operação'],['pipeline','Pipeline'],['conta','Minha conta']].map(([id,label])=><Button key={id} variant={section===id?'default':'ghost'} onClick={()=>setSection(id)}>{label}</Button>)}</nav>
+      {section==='assistente'&&<AssistantSettings/>}
+      {section==='conta'&&<AccountSettings/>}
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-2xl border bg-card p-5 shadow-sm">
+          {section==='geral'&&<section className="rounded-2xl border bg-card p-5 shadow-sm">
             <h2 className="mb-3 text-sm font-semibold">Empresa</h2>
             <dl className="space-y-1 text-sm">
               <div className="flex justify-between"><dt className="text-muted-foreground">Nome</dt><dd>{q.data.tenant?.name}</dd></div>
@@ -44,18 +50,18 @@ function Settings() {
               <div className="flex justify-between"><dt className="text-muted-foreground">Moeda</dt><dd>{q.data.tenant?.currency}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Tipo</dt><dd>{q.data.tenant?.is_demo ? "Demonstração (dados fictícios)" : "Produção"}</dd></div>
             </dl>
-          </section>
-          <TeamSection members={q.data.members} />
-          <WhatsAppSection />
-          <SellerConnectionsSection />
-          <SiteFormsSection />
-          <EmailSection />
-          <OpsSection />
-          <section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
+          </section>}
+          {section==='equipe'&&<div className="lg:col-span-2"><TeamSection members={q.data.members} /></div>}
+          {section==='whatsapp'&&<><WhatsAppSection/><SellerConnectionsSection/></>}
+          {section==='geral'&&<SiteFormsSection/>}
+          {section==='email'&&<div className="lg:col-span-2"><SenderSettings/></div>}
+          {section==='operacao'&&<OpsSection/>}
+          {section==='pipeline'&&<section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
             <h2 className="mb-1 text-sm font-semibold">Etapas do pipeline</h2>
             <p className="mb-3 text-xs text-muted-foreground">Nome e probabilidade de fechamento (%) usada no forecast ponderado.</p>
+            <select aria-label="Pipeline para configurar" className="mb-4 h-10 rounded-lg border bg-card px-3" value={pipeline||q.data.pipelines[0]?.id||""} onChange={e=>setPipeline(e.target.value)}>{q.data.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
             <ul className="grid gap-2 sm:grid-cols-2">
-              {q.data.stages.map((s) => (
+              {q.data.stages.filter(s=>s.pipeline_id===(pipeline||q.data.pipelines[0]?.id)).map((s) => (
                 <li key={s.id} className="flex items-center gap-2">
                   <span className="w-6 text-xs text-muted-foreground">{s.position}</span>
                   <Input
@@ -83,7 +89,7 @@ function Settings() {
                 </li>
               ))}
             </ul>
-          </section>
+          </section>}
         </div>
       )}
     </div>
@@ -136,7 +142,7 @@ function OpsSection() {
         <div className="grid grid-cols-2 gap-2"><Stat label="IA no mês (US$ est.)" value={`${o.spent.toFixed(2)} / ${o.budget}`} /><Stat label="Fila mais antiga" value={o.oldestPending ? fmtDT(o.oldestPending) : "vazia"} /><Stat label="Falhas / incertos" value={`${o.failed} / ${o.uncertain}`} hint={`de ${o.totalOutbox} envios`} /><Stat label="Tarefas com falha" value={o.jobsFailed} /></div>
         <p className="text-xs text-muted-foreground">Último playbook: {o.lastPlaybook ? `${fmtDT(o.lastPlaybook.created_at)} (${o.lastPlaybook.messages_analyzed} msgs)` : "nunca"} · <Link to="/assistente" search={{ tab: "playbook" }} className="text-primary hover:underline">Playbook automático</Link> · <Link to="/mensagens" className="text-primary hover:underline">Fila de mensagens</Link></p>
         {tenant.role === "admin" && <label className="flex items-center gap-2">Teto mensal de IA (US$) <Input type="number" className="w-28" defaultValue={o.budget} onBlur={(e) => act(budget({ data: { tenantId: tenant.id, budget: +e.target.value } }), "Teto atualizado")} /></label>}
-        <p className="text-xs text-muted-foreground">Rotina automática no servidor a cada minuto (funciona com o navegador fechado). E-mail fica desativado nesta fase.</p>
+        <p className="text-xs text-muted-foreground">Rotina automática no servidor a cada minuto (funciona com o navegador fechado). Envios de e-mail dependem do remetente confirmado no Resend.</p>
       </div>}
     </Card>
   );
@@ -207,7 +213,7 @@ function TeamSection({ members }: { members: TeamMember[] }) {
   const create = useServerFn(createTeamUser);
   const update = useServerFn(updateTeamMember);
   const reset = useServerFn(resetTeamPassword);
-  const [shown, setShown] = useState<{ email: string; password: string } | null>(null);
+
   const run = useAction();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -221,37 +227,26 @@ function TeamSection({ members }: { members: TeamMember[] }) {
           const form = e.currentTarget;
           const f = Object.fromEntries(new FormData(form)) as Record<string, string>;
           const r = await run(create({ data: { tenantId: tenant.id, ...f } }), (x) => x.created ? "Usuário criado" : "Pessoa já tinha conta e foi adicionada à empresa");
-          if (r) { if (r.password) setShown({ email: f.email, password: r.password }); form.reset(); setOpen(false); qc.invalidateQueries({ queryKey: ["settings"] }); }
+          if (r) { if(r.warning)toast.warning(r.warning);else toast.success("E-mail de acesso aceito pelo provedor"); form.reset(); setOpen(false); qc.invalidateQueries({ queryKey: ["settings"] }); }
         }}>
           <Input name="name" placeholder="Nome" aria-label="Nome" />
           <Input name="email" type="email" required placeholder="E-mail" aria-label="E-mail" />
           <select name="role" defaultValue="atendente" aria-label="Papel" className="h-9 rounded-lg border bg-background px-2 text-sm">{roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r}</option>)}</select>
           <Button size="sm" type="submit">Criar</Button>
-          <p className="text-[11px] text-muted-foreground">A senha é gerada automaticamente e aparece uma única vez. Nenhum e-mail é enviado. Se a pessoa já tiver conta, ela só ganha acesso a esta empresa.</p>
+          <p className="text-[11px] text-muted-foreground">A senha provisória é enviada somente ao e-mail do novo usuário. Contas existentes mantêm a senha atual.</p>
         </form>
-      )}
-      {shown && (
-        <div className="mb-3 rounded-xl border-2 border-primary/40 bg-accent/50 p-3 text-sm" role="status">
-          <p className="font-medium">Senha provisória de {shown.email}</p>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="flex-1 rounded bg-card px-2 py-1.5 font-mono text-base tracking-wider">{shown.password}</code>
-            <Button size="sm" onClick={() => { navigator.clipboard.writeText(`E-mail: ${shown.email}\nSenha: ${shown.password}`); toast.success("Copiado"); }}>Copiar</Button>
-            <Button size="sm" variant="ghost" onClick={() => setShown(null)}>Fechar</Button>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">Ela não fica guardada: copie agora e envie por um canal seguro. Se perder, gere outra.</p>
-        </div>
       )}
       <ul className="space-y-2 text-sm">
         {members.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
-            <span className={m.status === "active" ? "" : "text-muted-foreground line-through"}>{m.profile?.display_name || m.profile?.email || m.user_id.slice(0, 8)}</span>
+            <span className={m.status === "active" ? "" : "text-muted-foreground line-through"}><strong className="block">{m.profile?.display_name || "Nome não informado"}</strong><span className="block text-xs text-muted-foreground">{m.profile?.email || "E-mail não informado"}</span></span>
             {admin ? (
               <span className="flex items-center gap-2">
                 <select aria-label="Papel" value={m.role} className="h-8 rounded-lg border bg-background px-2 text-xs" onChange={async (e) => { await run(update({ data: { tenantId: tenant.id, membershipId: m.id, role: e.target.value } }), "Papel atualizado"); qc.invalidateQueries({ queryKey: ["settings"] }); }}>
                   {roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r}</option>)}
                 </select>
-                <Button size="sm" variant="ghost" onClick={async () => { await run(update({ data: { tenantId: tenant.id, membershipId: m.id, status: m.status === "active" ? "disabled" : "active" } }), m.status === "active" ? "Acesso suspenso" : "Acesso reativado"); qc.invalidateQueries({ queryKey: ["settings"] }); }}>{m.status === "active" ? "Suspender" : "Reativar"}</Button>
-                <Button size="sm" variant="ghost" onClick={async () => { if (!window.confirm("Gerar nova senha? A senha atual deixa de funcionar.")) return; const r = await run(reset({ data: { tenantId: tenant.id, membershipId: m.id } }), "Nova senha gerada"); if (r) setShown({ email: m.profile?.email ?? m.profile?.display_name ?? "usuário", password: r.password }); }}>Nova senha</Button>
+                <Button size="sm" variant="ghost" onClick={async () => { if(m.status==="active"&&!window.confirm("Excluir o acesso deste usuário à empresa? O histórico será preservado e o acesso poderá ser restaurado."))return; await run(update({ data: { tenantId: tenant.id, membershipId: m.id, status: m.status === "active" ? "disabled" : "active" } }), m.status === "active" ? "Acesso suspenso" : "Acesso reativado"); qc.invalidateQueries({ queryKey: ["settings"] }); }}>{m.status === "active" ? "Excluir usuário" : "Restaurar acesso"}</Button>
+                <Button size="sm" variant="ghost" onClick={async () => { if (!window.confirm("Enviar um e-mail para este usuário definir a senha?")) return; await run(reset({data:{tenantId:tenant.id,membershipId:m.id}}),"E-mail de acesso aceito pelo provedor"); }} disabled={m.status!=="active"}>Enviar acesso</Button>
               </span>
             ) : <span className="text-muted-foreground">{ROLE_LABELS[m.role as keyof typeof ROLE_LABELS]}</span>}
           </li>

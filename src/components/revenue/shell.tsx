@@ -50,10 +50,7 @@ const NAV = [
   { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/email", label: "E-mail", icon: Mail },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
-  { to: "/assistente", label: "Assistente inteligente", icon: Bot },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
-  { to: "/abm", label: "ABM", icon: Target },
-  { to: "/relacionamento", label: "Relacionamento", icon: HeartHandshake },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
   { to: "/relatorios", label: "Relatórios e forecast", icon: BarChart3 },
 ] as const;
@@ -229,6 +226,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={()=>{window.location.href="/auth?mode=password";}}>Minha conta · alterar senha</DropdownMenuItem>
                   <DropdownMenuItem onClick={signOut}>
                     <LogOut className="mr-2 h-4 w-4" /> Sair
                   </DropdownMenuItem>

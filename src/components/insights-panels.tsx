@@ -191,7 +191,7 @@ export function SupportMoodPanel({ groupId,tenantId }: { groupId: string;tenantI
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-3">
         <CardTitle className="flex items-center gap-2 text-sm">
           <Smile className="h-4 w-4 text-primary" /> Suporte ao cliente — análise de humor (IA)
         </CardTitle>

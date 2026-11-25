@@ -1,3 +1,4 @@
+import {initialRevenue,moneyTotals} from "./crm-display";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -37,16 +38,17 @@ function str(v: unknown, max = 500): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
 
-type Scope = { tenantId: string; period?: Period; companyId?: string | null };
+type Scope = { tenantId: string; period?: Period; companyId?: string | null;sort:string;archived:boolean;pipelineId:string|null };
 function scopeInput(i: unknown): Scope {
   const o = (i ?? {}) as Record<string, unknown>;
   const period = (["all", "7d", "30d", "90d"].includes(o.period as string) ? o.period : "all") as Period;
-  return { tenantId: str(o.tenantId, 64), period, companyId: o.companyId ? str(o.companyId, 64) : null };
+  return { tenantId: str(o.tenantId, 64), period, companyId: o.companyId ? str(o.companyId, 64) : null,sort:['name_asc','name_desc','oldest','amount_desc'].includes(String(o.sort))?String(o.sort):'newest',archived:o.archived===true,pipelineId:str(o.pipelineId,64)||null };
 }
 
 // Escopos compartilhados: o painel e as listas usam exatamente estas consultas.
 function leadsQuery(sb: DB, s: Scope, opts: { count: "exact"; head?: boolean }) {
   let q = sb.from("contacts").select("id,name,role,score,source_last,created_at,company:companies(id,name)", opts).eq("tenant_id", s.tenantId);
+  q=s.archived?q.not('archived_at','is',null):q.is('archived_at',null);
   const since = periodSince(s.period ?? "all");
   if (since) q = q.gte("created_at", since);
   if (s.companyId) q = q.eq("company_id", s.companyId);
@@ -59,7 +61,7 @@ async function openStageIds(sb: DB, tenantId: string) {
 function dealsQuery(sb: DB, s: Scope, stageIds: string[] | null) {
   let q = sb
     .from("deals")
-    .select("id,title,amount,currency,owner_name,expected_close_at,next_step,created_at,updated_at,source,stage_id,stage:stages(id,name,slug,position,is_won,is_lost),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name),company:companies(id,name)", { count: "exact" })
+    .select("id,title,amount,setup_amount,mrr_amount,pipeline_id,owner_id,currency,owner_name,expected_close_at,next_step,created_at,updated_at,source,stage_id,stage:stages(id,name,slug,position,is_won,is_lost),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name),company:companies(id,name)", { count: "exact" })
     .eq("tenant_id", s.tenantId);
   const since = periodSince(s.period ?? "all");
   if (since) q = q.gte("created_at", since);
@@ -112,12 +114,12 @@ export const getDashboard = createServerFn({ method: "POST" })
       if (!st) continue;
       const e = stageMap.get(d.stage_id) ?? { name: st.name, position: st.position, count: 0, amount: 0 };
       e.count++;
-      e.amount += Number(d.amount);
+      e.amount += initialRevenue(d)??0;
       stageMap.set(d.stage_id, e);
     }
     return {
       leads: leads.count ?? 0,
-      openDeals: { count: deals.count ?? 0, amount: openRows.reduce((a, d) => a + Number(d.amount), 0) },
+      openDeals: { count: deals.count ?? 0, amount: moneyTotals(openRows).initial, setup:moneyTotals(openRows).setup, mrr:moneyTotals(openRows).mrr },
       meetings: meetings.count ?? 0,
       stages: [...stageMap.values()].sort((a, b) => a.position - b.position),
       upcoming: (meetings.data ?? []).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 5),
@@ -130,7 +132,7 @@ export const listLeads = createServerFn({ method: "POST" })
   .handler(async ({ data: s, context }) => {
     const sb = context.supabase;
     await assertMember(sb, s.tenantId);
-    let q = leadsQuery(sb, s, { count: "exact" }).order("created_at", { ascending: false }).range(s.page * PAGE, s.page * PAGE + PAGE - 1);
+    let q = leadsQuery(sb, s, { count: "exact" }).order(s.sort.startsWith('name_')?'name':'created_at',{ascending:s.sort==='name_asc'||s.sort==='oldest'}).order('id').range(s.page * PAGE, s.page * PAGE + PAGE - 1);
     if (s.q) q = q.ilike("name", `%${s.q.replace(/[%_,()]/g, "")}%`);
     const { data, count, error } = await q;
     if (error) throw new Error(error.message);
@@ -143,16 +145,21 @@ export const listDeals = createServerFn({ method: "POST" })
   .handler(async ({ data: s, context }) => {
     const sb = context.supabase;
     await assertMember(sb, s.tenantId);
+    const pipes=await sb.from('pipelines').select('id,name,is_default').eq('tenant_id',s.tenantId).order('is_default',{ascending:false}).order('created_at');
+    if(pipes.error)throw new Error(pipes.error.message);
+    const pipelineId=s.pipelineId==='all'?null:s.pipelineId??pipes.data?.[0]?.id??null;
+    if(pipelineId&&!pipes.data?.some(p=>p.id===pipelineId))throw new Error('Pipeline inválido');
     const stageIds = s.status === "open" ? await openStageIds(sb, s.tenantId) : null;
-    let q = dealsQuery(sb, s, stageIds).order("created_at", { ascending: false }).limit(500);
+    let q = dealsQuery(sb, s, stageIds).order(s.sort.startsWith('name_')?'title':s.sort==='amount_desc'?'amount':'created_at',{ascending:s.sort==='name_asc'||s.sort==='oldest'}).order('id').limit(500);
+    if(pipelineId)q=q.eq('pipeline_id',pipelineId);
     if (s.q) q = q.ilike("title", `%${s.q.replace(/[%_,()]/g, "")}%`);
     const [{ data, count, error }, stages] = await Promise.all([
       q,
-      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost,pipeline_id").eq("tenant_id", s.tenantId).order("position"),
+      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost,pipeline_id").eq("tenant_id", s.tenantId).eq('pipeline_id',pipelineId??'00000000-0000-0000-0000-000000000000').order("position").order('id'),
     ]);
     if (error) throw new Error(error.message);
     const rows = data ?? [];
-    return { rows, total: count ?? 0, amount: rows.reduce((a, d) => a + Number(d.amount), 0), stages: stages.data ?? [] };
+    return { rows, total: count ?? 0, amount: rows.reduce((a, d) => a + Number(d.amount), 0), stages: stages.data ?? [],pipelines:pipes.data??[],pipelineId };
   });
 
 export const listMeetings = createServerFn({ method: "POST" })
@@ -174,7 +181,7 @@ export const listCompanies = createServerFn({ method: "POST" })
       .from("companies")
       .select("id,name,domain,segment,contacts(id,name)")
       .eq("tenant_id", s.tenantId)
-      .order("name");
+      .order(s.sort==='newest'||s.sort==='oldest'?'created_at':'name',{ascending:s.sort==='oldest'||s.sort==='name_asc'}).order('id');
     if (error) throw new Error(error.message);
     return data ?? [];
   });
@@ -444,19 +451,25 @@ export const getDeal = createServerFn({ method: "POST" })
 
 export const createDeal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64), title: str(i.title, 200), amount: numberOrNull(i.amount), expectedCloseAt: str(i.expectedCloseAt, 20) || null }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64), title: str(i.title, 200), amount: numberOrNull(i.amount),setup:numberOrNull(i.setup),mrr:numberOrNull(i.mrr),ownerId:str(i.ownerId,64)||null,pipelineId:str(i.pipelineId,64)||null, expectedCloseAt: str(i.expectedCloseAt, 20) || null }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await assertMember(sb, data.tenantId);
     if (!data.title || !data.contactId) throw new Error("Informe título e lead");
     const { data: c } = await sb.from("contacts").select("id,company_id").eq("tenant_id", data.tenantId).eq("id", data.contactId).maybeSingle();
     if (!c) throw new Error("Lead não encontrado");
-    const { data: pipe } = await sb.from("pipelines").select("id").eq("tenant_id", data.tenantId).eq("is_default", true).maybeSingle();
+    const ownerId=data.ownerId||context.userId;
+    const {data:owner}=await sb.from('memberships').select('id').eq('tenant_id',data.tenantId).eq('user_id',ownerId).eq('status','active').maybeSingle();
+    if(!owner)throw new Error('Selecione um responsável ativo nesta empresa');
+    const {data:profile}=await sb.from('profiles').select('display_name,email').eq('id',ownerId).maybeSingle();
+    let pipeQuery=sb.from('pipelines').select('id').eq('tenant_id',data.tenantId);
+    pipeQuery=data.pipelineId?pipeQuery.eq('id',data.pipelineId):pipeQuery.eq('is_default',true);
+    const {data:pipe}=await pipeQuery.maybeSingle();
     if (!pipe) throw new Error("Pipeline não configurado");
     const { data: st } = await sb.from("stages").select("id").eq("pipeline_id", pipe.id).order("position").limit(1).single();
     const { data: d, error } = await sb
       .from("deals")
-      .insert({ tenant_id: data.tenantId, primary_contact_id: c.id, company_id: c.company_id, pipeline_id: pipe.id, stage_id: st!.id, title: data.title, amount: data.amount, expected_close_at: data.expectedCloseAt, owner_id: context.userId })
+      .insert({ tenant_id: data.tenantId, primary_contact_id: c.id, company_id: c.company_id, pipeline_id: pipe.id, stage_id: st!.id, title: data.title, amount: data.mrr??data.amount,setup_amount:data.setup,mrr_amount:data.mrr, expected_close_at: data.expectedCloseAt, owner_id: ownerId,owner_name:profile?.display_name||profile?.email||null })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
@@ -471,6 +484,7 @@ export const updateDeal = createServerFn({ method: "POST" })
     tenantId: str(i.tenantId, 64),
     id: str(i.id, 64),
     stageId: str(i.stageId, 64) || undefined,
+    ownerId:i.ownerId===undefined?undefined:str(i.ownerId,64),
     title: typeof i.title === "string" ? str(i.title, 200) : undefined,
     amount: i.amount === undefined ? undefined : numberOrNull(i.amount),
     nextStep: typeof i.nextStep === "string" ? str(i.nextStep, 300) : undefined,
@@ -486,20 +500,22 @@ export const updateDeal = createServerFn({ method: "POST" })
     const sb = context.supabase;
     await assertMember(sb, data.tenantId);
     const patch: Database["public"]["Tables"]["deals"]["Update"] = { updated_at: new Date().toISOString() };
+    if(data.ownerId!==undefined){const m=await sb.from('memberships').select('user_id').eq('tenant_id',data.tenantId).eq('user_id',data.ownerId).eq('status','active').single();if(m.error||!m.data)throw new Error('Escolha um responsável ativo da plataforma');const p=await sb.from('profiles').select('display_name,email').eq('id',data.ownerId).maybeSingle();patch.owner_id=data.ownerId;patch.owner_name=p.data?.display_name||p.data?.email||'Usuário da plataforma';}
     if (data.stageId) patch.stage_id = data.stageId;
     if (data.title !== undefined) { if (!data.title) throw new Error("Título obrigatório"); patch.title = data.title; }
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.nextStep !== undefined) patch.next_step = data.nextStep || null;
     if (data.expectedCloseAt !== undefined) patch.expected_close_at = data.expectedCloseAt;
     if (data.setup !== undefined) patch.setup_amount = data.setup;
-    if (data.mrr !== undefined) patch.mrr_amount = data.mrr;
+    if (data.mrr !== undefined) {patch.mrr_amount = data.mrr;patch.amount=data.mrr;}
     if (data.closedAt !== undefined) patch.closed_at = data.closedAt;
     if (data.source !== undefined) patch.source = data.source || null;
     if (data.priority !== undefined) patch.priority = data.priority || null;
     if (data.actionPlan !== undefined) patch.action_plan = data.actionPlan || null;
     if (data.lossReason !== undefined) patch.loss_reason = data.lossReason || null;
     if (data.stageId) {
-      const { data: target } = await sb.from("stages").select("is_lost").eq("tenant_id", data.tenantId).eq("id", data.stageId).maybeSingle();
+      const current=await sb.from('deals').select('pipeline_id').eq('tenant_id',data.tenantId).eq('id',data.id).single();
+      const { data: target } = await sb.from("stages").select("is_lost").eq("tenant_id", data.tenantId).eq("id", data.stageId).eq('pipeline_id',current.data?.pipeline_id??'').maybeSingle();
       if (!target) throw new Error("Etapa inválida");
       if (target.is_lost) {
         const { data: cur } = await sb.from("deals").select("loss_reason").eq("tenant_id", data.tenantId).eq("id", data.id).maybeSingle();
@@ -521,17 +537,19 @@ export const getSettings = createServerFn({ method: "POST" })
   .handler(async ({ data: s, context }) => {
     const sb = context.supabase;
     await assertMember(sb, s.tenantId);
-    const [tenant, members, stages] = await Promise.all([
+    const [tenant, members, stages, pipelines] = await Promise.all([
       sb.from("tenants").select("id,name,slug,is_demo,timezone,currency").eq("id", s.tenantId).single(),
       sb.from("memberships").select("id,user_id,role,status,created_at").eq("tenant_id", s.tenantId),
-      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost,probability").eq("tenant_id", s.tenantId).order("position"),
+      sb.from("stages").select("id,name,slug,position,is_closed,is_won,is_lost,probability,pipeline_id").eq("tenant_id", s.tenantId).order("position"),
+      sb.from("pipelines").select("id,name,is_default").eq("tenant_id",s.tenantId).order("is_default",{ascending:false}),
     ]);
     const ids = (members.data ?? []).map((m) => m.user_id);
-    const { data: profiles } = ids.length ? await sb.from("profiles").select("id,display_name,email").in("id", ids) : { data: [] };
+    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+    const { data: profiles } = ids.length ? await supabaseAdmin.from("profiles").select("id,display_name,email").in("id", ids) : { data: [] };
     return {
       tenant: tenant.data,
       members: (members.data ?? []).map((m) => ({ ...m, profile: (profiles ?? []).find((p) => p.id === m.user_id) ?? null })),
-      stages: stages.data ?? [],
+      stages: stages.data ?? [],pipelines:pipelines.data??[],
     };
   });
 

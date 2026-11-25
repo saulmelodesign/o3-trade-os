@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/assistente")({
 });
 
 type Cfg = Record<string, string>;
-const DEFAULTS: Cfg = { name: "Lia", company: "Azify", goal: "Qualificar leads e agendar reuniões", mode: "Automático", tone: "Adaptativo", disc: "true" };
+const DEFAULTS: Cfg = { name: "Gabi", company: "Azify", goal: "Qualificar leads e agendar reuniões", mode: "Automático", tone: "Adaptativo", disc: "true" };
 
 function useAgent() {
   const v = useRows({ table: "agent_versions", order: "version", limit: 20 });
@@ -33,6 +33,12 @@ function useAgent() {
 function Assistant() {
   const { tab } = Route.useSearch();
   const navigate = Route.useNavigate();
+  return <AssistantSettings initialTab={tab} onTabChange={(tab)=>navigate({search:{tab}})} />;
+}
+export function AssistantSettings({initialTab='config',onTabChange}:{initialTab?:Tab;onTabChange?:(tab:Tab)=>void}) {
+  const [localTab,setLocalTab]=useState<Tab>(initialTab);
+  const tab=onTabChange?initialTab:localTab;
+  const navigate=({search}:{search:{tab:Tab}})=>{setLocalTab(search.tab);onTabChange?.(search.tab);};
   const { v, latest, cfg } = useAgent();
   const { save } = useSave();
   const [draft, setDraft] = useState<Cfg | null>(null);
