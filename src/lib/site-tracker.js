@@ -98,7 +98,7 @@
     if (!config || isPublic || !config.data_protection.enabled || form.hasAttribute('data-azify-ignore') || form.hasAttribute('data-azify-protected')) return;
     form.setAttribute('data-azify-protected', '');
     var p = config.data_protection, existing = form.querySelector('[data-azify-consent-field]');
-    var box = element('div'); box.setAttribute('data-azify-protection', ''); box.style.cssText = 'font:inherit;font-size:0.85em;line-height:1.5;margin:12px 0;';
+    var box = element('div'); box.setAttribute('data-azify-protection', ''); box.style.cssText = 'font:inherit;font-size:0.85em;line-height:1.5;margin:4px 0;width:100%;box-sizing:border-box;flex:none;height:auto;overflow:visible;text-align:left;';
     if (p.legalBasis === 'consent' && !existing) {
       var label = element('label', '', box); label.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font:inherit;';
       var checkbox = element('input', '', label); checkbox.type = 'checkbox'; checkbox.name = 'azify_marketing_consent'; checkbox.setAttribute('data-azify-consent-field', ''); checkbox.checked = false; checkbox.required = p.required;
@@ -107,8 +107,12 @@
     else if (existing && existing.type === 'checkbox') existing.required = p.required;
     var info = element('p', p.privacyText, box);
     if (config.cookie_banner.policyUrl) { var a = element('a', ' Política de Privacidade', info); a.href = config.cookie_banner.policyUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    // Insere antes do bloco do botão que é filho direto do formulário: em construtores de site (Framer, Webflow)
+    // o botão fica dentro de um wrapper de altura fixa que cortava o texto do aceite.
     var button = form.querySelector('button[type="submit"],input[type="submit"],button:not([type])');
-    if (button) button.parentNode.insertBefore(box, button); else form.appendChild(box);
+    var anchor = button;
+    while (anchor && anchor.parentNode && anchor.parentNode !== form) anchor = anchor.parentNode;
+    if (anchor && anchor.parentNode === form) form.insertBefore(box, anchor); else form.appendChild(box);
   }
   function scan(scope) {
     if (scope.tagName === 'FORM') inject(scope);
