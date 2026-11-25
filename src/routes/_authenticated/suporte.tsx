@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Bot, Mail, RefreshCw, Search, Tag } from "lucide-react";
 import { getGeneralPlaybook } from "@/lib/support.functions";
+import {supportGroupActivity} from '@/lib/native-group-support.functions';
 import { SupportInsightsPanel } from "@/components/revenue/support-overview";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows, useSave } from "@/hooks/use-rows";
@@ -30,11 +31,13 @@ type Tab = "grupos" | "relatorios" | "playbook";
 type G = Record<string, any>;
 
 function useSupportGroups() {
-  const all = useRows({ table: "community_groups", order: "name", asc: true });
+  const tenant=useActiveTenant();
+  const activity=useServerFn(supportGroupActivity);
+  const all=useQuery({queryKey:['support-group-activity',tenant.id],queryFn:()=>activity({data:{tenantId:tenant.id}}),refetchInterval:30000,refetchOnWindowFocus:true});
   const catsFn = useServerFn(listGroupCategories);
   const cats = useQuery({ queryKey: ["gcats"], queryFn: () => catsFn(), staleTime: 60_000 });
-  const rows = (all.data?.rows ?? []) as G[];
-  return { all: rows, support: rows.filter((g) => cats.data?.[g.chat_key] === "suporte"), loading: all.isLoading || cats.isLoading };
+  const rows = (all.data ?? []) as G[];
+  return { all: rows, support: rows.filter((g) => cats.data?.[g.chat_key] === "suporte"), loading: all.isLoading || cats.isLoading,error:all.error??cats.error };
 }
 
 function Support() {
@@ -54,7 +57,8 @@ function Support() {
         {([["grupos", "Grupos"], ["relatorios", "Relatórios"], ["playbook", "Playbook de problemas"]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`-mb-px border-b-2 pb-3 text-[13px] ${tab === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}>{l}</button>))}
       </nav>
-      {tab === "grupos" && <Groups groups={groups.support} loading={groups.loading} onClassify={() => setClassify(true)} />}
+      {groups.error&&<p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar os grupos. Tente novamente.</p>}
+      {tab === "grupos" && !groups.error&&<Groups groups={groups.support} loading={groups.loading} onClassify={() => setClassify(true)} />}
       {tab === "relatorios" && <SupportInsightsPanel />}
       {tab === "playbook" && <Playbook groups={groups.support} />}
     </Page>
@@ -100,7 +104,7 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
             {rows.map((x) => (
               <button key={x.id} onClick={() => setSel(x.id)} className={`flex w-full items-center gap-3 border-t px-4 py-3.5 text-left hover:bg-muted/40 ${g?.id === x.id ? "border-l-[3px] border-l-primary bg-accent/50" : ""}`}>
                 <Initials name={x.name} className="h-9 w-9" />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold">{x.name}</span><span className="block truncate text-[10px] text-muted-foreground">{x.monitored ? "Monitorando" : "Pausado"}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold">{x.name}</span><span className="block truncate text-[10px] text-muted-foreground">{x.last_received_at?fmtDT(x.last_received_at):'Sem mensagem recebida'}</span><span className="block text-[10px] text-muted-foreground">{x.monitored ? "Monitorando" : "Pausado"}</span></span>
               </button>))}
           </div>
         </aside>

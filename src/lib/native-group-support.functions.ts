@@ -1,8 +1,18 @@
 import {createServerFn} from '@tanstack/react-start';
 import {requireSupabaseAuth} from '@/integrations/supabase/auth-middleware';
 import {z} from 'zod';
+const uuid=z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+export const supportGroupActivity=createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+ .inputValidator((i:unknown)=>z.object({tenantId:uuid}).parse(i))
+ .handler(async({data,context})=>{
+  type Activity={id:string;tenant_id:string;chat_key:string;name:string;monitored:boolean;last_received_at:string|null};
+  // Additive RPC schema; regenerate generated database types after applying migration 0020.
+  const result=await (context.supabase.rpc as unknown as (fn:string,args:{_tenant:string})=>Promise<{data:Activity[]|null;error:{message:string}|null}>)('support_group_activity',{_tenant:data.tenantId});
+  if(result.error)throw new Error(result.error.message);
+  return result.data??[];
+ });
 export const nativeGroupSupport=createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
- .inputValidator((i:unknown)=>z.object({tenantId:z.string().uuid(),groupId:z.string().uuid(),days:z.number().int().min(1).max(90).default(7),reply:z.boolean().default(false),force:z.boolean().default(false)}).parse(i))
+ .inputValidator((i:unknown)=>z.object({tenantId:uuid,groupId:uuid,days:z.number().int().min(1).max(90).default(7),reply:z.boolean().default(false),force:z.boolean().default(false)}).parse(i))
  .handler(async({data,context})=>{
   const sb=context.supabase;
   const [member,seller]=await Promise.all([sb.rpc('is_tenant_member',{_tenant:data.tenantId}),sb.rpc('is_seller',{_tenant:data.tenantId})]);
