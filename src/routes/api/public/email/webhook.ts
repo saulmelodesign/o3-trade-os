@@ -22,7 +22,8 @@ export const Route = createFileRoute("/api/public/email/webhook")({
           if (lookupError) return new Response("storage unavailable", { status: 503 });
           if (previous?.processed_at || !rec) return new Response("ok", { status: 200 });
         }
-        if (ins.error) return new Response("storage unavailable", { status: 503 }); // Resend pode tentar novamente
+        // repetido e ainda não processado cai aqui e é reprocessado; qualquer outra falha pede nova tentativa
+        if (ins.error && ins.error.code !== "23505") return new Response("storage unavailable", { status: 503 });
         if (rec) {
           const m = mapResendEvent(String(evt.type));
           const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
