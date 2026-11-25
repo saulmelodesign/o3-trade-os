@@ -515,25 +515,43 @@ export const campaignPreview = createServerFn({ method: "POST" })
   });
 
 /** Envia a versão da campanha só para o e-mail de quem está logado. */
+/** Envia a versão indicada só para o e-mail do próprio usuário, marcada como [Teste]. */
+async function sendTestVersion(sb: DB, tenantId: string, userId: string, claims: unknown, templateId: string, version: number, key: string) {
+  const me = String((claims as { email?: string }).email ?? "").toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(me)) throw new Error("Seu usuário não tem e-mail");
+  const { data: v } = await sb.from("email_template_versions").select("mode,subject,preheader,blocks,html").eq("tenant_id", tenantId).eq("template_id", templateId).eq("version", version).single();
+  if (!v) throw new Error("Versão do e-mail não encontrada");
+  const { renderEmail, processEmailQueue, tenantBrand } = await import("./email.server");
+  const r = renderEmail(v as never, { nome: me.split("@")[0], empresa: "" }, await tenantBrand(tenantId));
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row, error } = await supabaseAdmin.from("email_recipients").insert({ tenant_id: tenantId, kind: "transacional", purpose: "teste_campanha", email: me, status: "pendente", idempotency_key: `test-${key}-${crypto.randomUUID()}`, subject: `[Teste] ${r.subject}`, html: r.html, text_body: htmlToText(r.html), created_by: userId }).select("id").single();
+  if (error) throw new Error(error.message);
+  await processEmailQueue(1, [row.id]);
+  const { data: after } = await supabaseAdmin.from("email_recipients").select("status,reason").eq("id", row.id).single();
+  return { to: me, status: after?.status ?? "pendente", reason: after?.reason ?? null };
+}
+
 export const sendCampaignTest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: { tenantId: string; id: string }) => ({ tenantId: str(i?.tenantId, 64), id: str(i?.id, 64) }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await access(sb, data.tenantId, true);
-    const me = String((context.claims as { email?: string }).email ?? "").toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(me)) throw new Error("Seu usuário não tem e-mail");
     const { data: c } = await sb.from("email_campaigns").select("id,template_id,template_version").eq("tenant_id", data.tenantId).eq("id", data.id).single();
     if (!c) throw new Error("Campanha não encontrada");
-    const { data: v } = await sb.from("email_template_versions").select("mode,subject,preheader,blocks,html").eq("template_id", c.template_id!).eq("version", c.template_version!).single();
-    const { renderEmail, processEmailQueue, tenantBrand } = await import("./email.server");
-    const r = renderEmail(v as never, { nome: me.split("@")[0], empresa: "" }, await tenantBrand(data.tenantId));
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await supabaseAdmin.from("email_recipients").insert({ tenant_id: data.tenantId, kind: "transacional", purpose: "teste_campanha", email: me, status: "pendente", idempotency_key: `test-${c.id}-${crypto.randomUUID()}`, subject: `[Teste] ${r.subject}`, html: r.html, text_body: htmlToText(r.html), created_by: context.userId }).select("id").single();
-    if (error) throw new Error(error.message);
-    await processEmailQueue(1, [row.id]);
-    const { data: after } = await supabaseAdmin.from("email_recipients").select("status,reason").eq("id", row.id).single();
-    return { to: me, status: after?.status ?? "pendente", reason: after?.reason ?? null };
+    return sendTestVersion(sb, data.tenantId, context.userId, context.claims, c.template_id!, c.template_version!, c.id);
+  });
+
+/** Teste direto da etapa Escrever: usa a versão atual do modelo, sem precisar de campanha. */
+export const sendTemplateTest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; templateId: string }) => ({ tenantId: str(i?.tenantId, 64), templateId: str(i?.templateId, 64) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await access(sb, data.tenantId, true);
+    const { data: t } = await sb.from("email_templates").select("id,current_version").eq("tenant_id", data.tenantId).eq("id", data.templateId).single();
+    if (!t?.current_version) throw new Error("Salve o e-mail antes de testar");
+    return sendTestVersion(sb, data.tenantId, context.userId, context.claims, t.id, t.current_version, t.id);
   });
 
 /** Pede aceite por e-mail (confirmação dupla) para contatos sem aceite. */

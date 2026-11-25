@@ -178,18 +178,20 @@ export async function suggestSupportReplyImpl(groupId: string, native?:NativeSco
     .limit(40);
   const msgs = (data ?? []).filter((m) => m.body && m.body.trim().length > 1).reverse();
   if (msgs.length === 0) return { reply: "", target: null };
-  const lastCompany = msgs.map((m) => m.from_me).lastIndexOf(true);
-  const pending = msgs.slice(lastCompany + 1).filter((m) => !m.from_me);
-  const target = pending.at(-1)?.sender_name ?? null;
+  // a sugestão responde à última mensagem de membro (a mais recente do grupo que não é da empresa)
+  const last = [...msgs].reverse().find((m) => !m.from_me);
+  if (!last) return { reply: "", target: null };
+  const target = last.sender_name ?? null;
   const transcript = msgs
+    .slice(-25)
     .map((m) => `${m.from_me ? "EMPRESA" : m.sender_name ?? "Membro"}: ${m.body!.slice(0, 300)}`)
-    .join("\n");
+    .join("\n") + `\n\nMENSAGEM A RESPONDER (${target ?? "Membro"}): ${last.body!.slice(0, 600)}`;
   const { approvedPlaybookText } = await import("./group-playbook.server");
   const playbook = native ? native.playbook??'' : await approvedPlaybookText(groupId);
   const { text } = await generateCached({
     userId: native?.userId??"00000000-0000-0000-0000-000000000000",
     system:
-      "Você é atendente de suporte ao cliente da Azify num grupo de WhatsApp. Escreva UMA resposta curta (até 4 linhas), cordial e objetiva, em português, para a última pergunta ou reclamação de membro ainda sem resposta. Se houver nome, cumprimente pelo primeiro nome. Não invente prazos nem dados. Responda apenas com o texto da mensagem." +
+      "Você é atendente de suporte ao cliente da Azify num grupo de WhatsApp. Escreva UMA resposta curta (até 4 linhas), cordial e objetiva, em português, para a MENSAGEM A RESPONDER indicada no fim. Responda ao que essa mensagem diz; o histórico serve só de contexto, não responda mensagens antigas. Se houver nome, cumprimente pelo primeiro nome. Não invente prazos nem dados. Responda apenas com o texto da mensagem." +
       (playbook ? `\n\nPlaybook aprovado deste grupo (use como fonte prioritária):\n${playbook}` : ""),
     prompt: transcript,
     generationType: "support_reply",

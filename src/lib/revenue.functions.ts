@@ -194,7 +194,7 @@ export const kickConversation = createServerFn({ method: "POST" })
       if (!m || !m.from_me || m.status !== "falhou") throw new Error("Só mensagens que falharam podem ser reenviadas");
       await db.from("messages").update({ status: "pendente" }).eq("id", m.id);
       await enqueue(db, { tenant_id: data.tenantId, action_key: `resend:${m.id}:${Date.now()}`, kind: "manual", target: conv.chat_key, conversation_id: conv.id, payload: { text: m.body, messageId: m.id, conversationId: conv.id } });
-    } else if (needsAiReply({ handling: conv.handling, awaitingReply: !!conv.awaiting_reply, lastMessageAt: new Date(conv.last_message_at).getTime() }, Date.now())) {
+    } else if (needsAiReply({ handling: conv.handling, awaitingReply: !!conv.awaiting_reply, lastMessageAt: new Date(conv.last_message_at).getTime() }, Date.now(), 24 * 3600000)) {
       await db.from("jobs").upsert({ tenant_id: data.tenantId, kind: "ai_reply", exec_key: `ai:${conv.id}:sweep:${conv.last_message_at}`, payload: { conversationId: conv.id }, run_at: new Date().toISOString() }, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
     }
     await processOutbox(5); await processJobs(3); await processOutbox(5);

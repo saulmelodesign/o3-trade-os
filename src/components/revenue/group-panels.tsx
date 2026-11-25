@@ -55,7 +55,7 @@ export function GroupConversation({ g, tenantId, support=false }: { g: Record<st
 
   return (
     <>
-      {!support && <div className="px-3 pt-2"><GroupMoodStrip groupId={g.chat_key} onUseReply={setText} /></div>}
+      {!support && <div className="px-3 pt-2"><GroupMoodStrip groupId={g.chat_key} tenantId={tenantId} nativeId={g.id} onUseReply={setText} /></div>}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto p-3">
         <div className="space-y-2">
           {q.isLoading ? <LoadingState /> : !msgs.length ? <p className="text-sm text-muted-foreground">Sem mensagens nos últimos 7 dias (histórico anterior à conexão não é garantido).</p> : msgs.map((m) => (

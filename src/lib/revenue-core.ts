@@ -335,9 +335,10 @@ export function handoffAction(c: { from: string; to: string; awaitingReply: bool
   return c.awaitingReply ? "responder" : "sem_pendencia";
 }
 
-export function needsAiReply(c: { handling: string; awaitingReply: boolean; lastMessageAt: number }, now: number): boolean {
+/** maxAgeMs: varredura automática usa 10 min; ao abrir a conversa vale a janela de 24h do WhatsApp. */
+export function needsAiReply(c: { handling: string; awaitingReply: boolean; lastMessageAt: number }, now: number, maxAgeMs = 600000): boolean {
   const age = now - c.lastMessageAt;
-  return c.handling === "ia" && c.awaitingReply && age >= 30000 && age <= 600000;
+  return c.handling === "ia" && c.awaitingReply && age >= 30000 && age <= maxAgeMs;
 }
 
 // ---------- Landing pages: resultado do formulário ----------

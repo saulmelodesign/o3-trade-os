@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getSupportInsights, suggestSupportReply } from "@/lib/group-insights.functions";
+import { nativeGroupSupport } from "@/lib/native-group-support.functions";
 import { SEV_CLASS } from "@/components/insights-panels";
 
 const MOOD_CLASS: Record<string, string> = {
@@ -16,13 +17,16 @@ const MOOD_CLASS: Record<string, string> = {
 };
 
 // Faixa acima da conversa: humor atual, usuários críticos e sugestão de resposta.
-export function GroupMoodStrip({ groupId, onUseReply }: { groupId: string; onUseReply: (text: string) => void }) {
+// Com tenantId + nativeId lê as mensagens do app (tabela messages), não o espelho legado.
+export function GroupMoodStrip({ groupId, onUseReply, tenantId, nativeId }: { groupId: string; onUseReply: (text: string) => void; tenantId?: string; nativeId?: string }) {
   const [open, setOpen] = useState(true);
   const fetchSupport = useServerFn(getSupportInsights);
   const suggestFn = useServerFn(suggestSupportReply);
+  const native = useServerFn(nativeGroupSupport);
+  const isNative = !!(tenantId && nativeId);
   const q = useQuery({
-    queryKey: ["support-insights", groupId, 7],
-    queryFn: () => fetchSupport({ data: { groupId, days: 7 } }),
+    queryKey: isNative ? ["support-insights", tenantId, nativeId, 7] : ["support-insights", groupId, 7],
+    queryFn: async () => (isNative ? (await native({ data: { tenantId: tenantId!, groupId: nativeId!, days: 7 } })).insights! : fetchSupport({ data: { groupId, days: 7 } })),
     staleTime: 10 * 60_000,
   });
   const [reply, setReply] = useState<{ text: string; target: string | null } | null>(null);
@@ -32,8 +36,8 @@ export function GroupMoodStrip({ groupId, onUseReply }: { groupId: string; onUse
   async function suggest() {
     setBusy(true);
     try {
-      const r = await suggestFn({ data: { groupId } });
-      if ("error" in r && r.error) toast.error(r.error);
+      const r = isNative ? await native({ data: { tenantId: tenantId!, groupId: nativeId!, days: 7, reply: true } }) : await suggestFn({ data: { groupId } });
+      if ("error" in r && r.error) toast.error(String(r.error));
       else if (!r.reply) toast.info("Sem mensagens para responder.");
       else setReply({ text: r.reply, target: r.target });
     } finally {

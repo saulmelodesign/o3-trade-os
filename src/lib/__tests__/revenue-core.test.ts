@@ -116,6 +116,7 @@ describe("envio preso e retomada da assistente", () => {
   it("segundo corte vira falhou", () => expect(stuckOutboxAction({ attempts: 2, echoed: false })).toBe("falhou"));
   it("cliente sem resposta há 40s precisa de resposta", () => expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 40000)).toBe(true));
   it("com humano não responde", () => expect(needsAiReply({ handling: "humano", awaitingReply: true, lastMessageAt: 0 }, 40000)).toBe(false));
+  it("mensagem de 2h: varredura não pega, abrir a conversa pega", () => { expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 7200000)).toBe(false); expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 7200000, 86400000)).toBe(true); });
   it("antes de 30s ainda não", () => expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 10000)).toBe(false));
 });
 

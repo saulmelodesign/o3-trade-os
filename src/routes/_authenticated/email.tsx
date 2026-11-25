@@ -10,7 +10,7 @@ import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
   campaignPreview, requestEmailOptin, sendCampaignTest, cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
-  emailDomainHealth, reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate, updateEmailCampaign,
+  emailDomainHealth, reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate, updateEmailCampaign, sendTemplateTest,
 } from "@/lib/email.functions";
 import { getBrand } from "@/lib/brand.functions";
 import { DEFAULT_BRAND, EMAIL_LOGO_PATH, EMAIL_ORIGIN, EMAIL_VARS, pct, renderSimpleEmail, renderVars, sanitizeEmailHtml, normalizeAudience, type CampaignAudience, type CampaignMetrics, type SimpleEmail } from "@/lib/email-core";
@@ -199,15 +199,20 @@ function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSav
   const [html, setHtml] = useState(v?.html ?? "");
   const [device, setDevice] = useState<"desk" | "mob">("desk");
   const [ai, setAi] = useState(false);
+  const testFn = useServerFn(sendTemplateTest);
+  const [testing, setTesting] = useState(false);
   // salva só quando algo mudou: navegar entre etapas não cria versões vazias
   const snap = JSON.stringify([name, kind, mode, subject, preheader, b, html]);
   const saved = useRef(tpl ? snap : "");
+  // id salvo nesta tela: o teste e a troca de etapa não criam um segundo modelo
+  const savedId = useRef<string | null>(tpl?.id ?? null);
   const doSave = async (): Promise<string | null> => {
-    if (tpl && saved.current === snap) return tpl.id;
+    if (savedId.current && saved.current === snap) return savedId.current;
     if (!subject.trim()) { toast.error("Escreva o assunto antes de continuar"); return null; }
-    const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name: name || subject || "E-mail", kind: forceMarketing ? "marketing" : kind, mode, subject, preheader, blocks: b, html } }));
+    const r = await run(save({ data: { tenantId: tenant.id, id: savedId.current ?? undefined, name: name || subject || "E-mail", kind: forceMarketing ? "marketing" : kind, mode, subject, preheader, blocks: b, html } }));
     if (!r) return null;
     saved.current = snap;
+    savedId.current = r.id;
     await qc.invalidateQueries({ queryKey: ["email"] });
     return r.id;
   };
@@ -246,6 +251,11 @@ function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSav
           ) : <Textarea rows={14} className="font-mono text-xs" value={html} onChange={(e) => setHtml(e.target.value)} placeholder="<table>…</table>" aria-label="HTML" />}
           <p className="text-xs text-muted-foreground">Variáveis permitidas: {EMAIL_VARS.map((x) => `{{${x}}}`).join(", ")}. Scripts, formulários e iframes são removidos.</p>
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={testing} onClick={async () => {
+              setTesting(true);
+              try { const id = await doSave(); if (id) await run(testFn({ data: { tenantId: tenant.id, templateId: id } }), (x) => x.status === "aceito" || x.status === "entregue" ? `Teste enviado para ${x.to}` : `Teste: ${x.reason ?? x.status}`); }
+              finally { setTesting(false); }
+            }}><Mail className="mr-1 h-4 w-4" />{testing ? "Enviando teste…" : "Enviar teste para mim"}</Button>
             {flow ? <Button size="sm" onClick={flow.onNext}>Continuar para revisão →</Button>
               : <Button size="sm" onClick={async () => { const id = await doSave(); if (id) onSaved(id); }}>Salvar nova versão</Button>}
           </div>
