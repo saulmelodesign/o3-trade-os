@@ -162,8 +162,8 @@ export type SupportOverview = {
 };
 
 async function supportGroupsOf(sb: DB, tenantId: string) {
-  const { data } = await sb.from("community_groups").select("chat_key,name").eq("tenant_id", tenantId).eq("category", "suporte").limit(60);
-  return (data ?? []).filter((g) => g.chat_key) as { chat_key: string; name: string | null }[];
+  const { data } = await sb.from("community_groups").select("id,chat_key,name").eq("tenant_id", tenantId).eq("category", "suporte").limit(60);
+  return (data ?? []).filter((g) => g.chat_key) as { id: string; chat_key: string; name: string | null }[];
 }
 
 export const getSupportOverview = createServerFn({ method: "POST" })
@@ -175,10 +175,23 @@ export const getSupportOverview = createServerFn({ method: "POST" })
     const groups = await supportGroupsOf(sb, data.tenantId);
     const { getSupportInsightsImpl } = await import("./support-insights.server");
     const { pct, supportGroupAlert, mergeCommon } = await import("./mvp-insights");
+    const { data: conversations, error: conversationError } = groups.length
+      ? await sb.from("conversations").select("id,chat_key").eq("tenant_id", data.tenantId).in("chat_key", groups.map((g) => g.chat_key)).eq("is_group", true).limit(120)
+      : { data: [], error: null };
+    if (conversationError) throw new Error(conversationError.message);
+    const convByKey = new Map((conversations ?? []).map((c) => [c.chat_key, c.id]));
     const res: { g: (typeof groups)[number]; r: Awaited<ReturnType<typeof getSupportInsightsImpl>> }[] = [];
-    // Atualizar força nova leitura da IA só nos 8 primeiros; os demais usam a análise guardada (até 6h).
+    // Mesma fonte da ficha do grupo; o hash poupa IA se as mensagens não mudaram.
     for (let i = 0; i < groups.length; i += 4) {
-      res.push(...(await Promise.all(groups.slice(i, i + 4).map(async (g, j) => ({ g, r: await getSupportInsightsImpl(g.chat_key, 7, data.refresh && i + j < 8) })))));
+      res.push(...(await Promise.all(groups.slice(i, i + 4).map(async (g, j) => {
+        const conversationId = convByKey.get(g.chat_key);
+        const { data: rows, error } = conversationId
+          ? await sb.from("messages").select("body,sender_name,sender_phone,from_me,sent_at").eq("tenant_id", data.tenantId).eq("conversation_id", conversationId).eq("internal_note", false).gte("sent_at", new Date(Date.now() - 7 * 86400000).toISOString()).order("sent_at", { ascending: false }).limit(300)
+          : { data: [], error: null };
+        if (error) throw new Error(error.message);
+        const messages = (rows ?? []).filter((m) => m.body?.trim()).reverse();
+        return { g, r: await getSupportInsightsImpl(g.chat_key, 7, data.refresh && i + j < 8, { messages, userId: context.userId, sourceId: `${data.tenantId}:${g.id}` }) };
+      }))));
     }
     const ok = res.filter((x) => x.r.analyzed > 0);
     const withMood = ok.filter((x) => !x.r.error && x.r.sentiment.positive + x.r.sentiment.neutral + x.r.sentiment.negative > 0);
