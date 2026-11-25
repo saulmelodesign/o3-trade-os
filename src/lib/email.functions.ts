@@ -127,7 +127,7 @@ export const emailOverview = createServerFn({ method: "POST" })
     for (const r of counts ?? []) { const c = (byCamp[r.campaign_id!] ??= {}); c[r.status] = (c[r.status] ?? 0) + 1; }
     const { campaignMetrics } = await import("./email-core");
     const metrics = campaignMetrics(counts ?? []);
-    const { tenantEmailSettings, domainStatus } = await import("./email.server");
+    const { tenantEmailSettings, domainStatus, appOrigin } = await import("./email.server");
     const settings = await tenantEmailSettings(data.tenantId);
     const dom = await domainStatus(settings.from, settings.sendConfirmedFrom);
     const supCount: Record<string, number> = {};
@@ -137,7 +137,7 @@ export const emailOverview = createServerFn({ method: "POST" })
       campaigns: (camps.data ?? []).map((c) => ({ ...c, counts: byCamp[c.id] ?? {}, metrics: metrics[c.id] ?? null })),
       recipients: recs.data ?? [],
       suppressions: supCount,
-      sender: { replyTo: settings.replyTo ?? null, from: settings.from ?? null, verified: dom.verified, state: dom.state, detail: dom.detail, configured: !!process.env["RESEND_API_KEY"], webhook: !!process.env["RESEND_WEBHOOK_SECRET"] },
+      sender: { replyTo: settings.replyTo ?? null, from: settings.from ?? null, verified: dom.verified, state: dom.state, detail: dom.detail, configured: !!process.env["RESEND_API_KEY"], webhook: !!process.env["RESEND_WEBHOOK_SECRET"], webhookUrl: `${appOrigin()}/api/public/email/webhook` },
     };
   });
 

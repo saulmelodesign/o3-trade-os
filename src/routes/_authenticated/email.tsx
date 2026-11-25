@@ -149,7 +149,7 @@ export function SenderSettings(){
  const q=useQuery({queryKey:['email-overview',t.id],queryFn:()=>fn({data:{tenantId:t.id}})});
  return q.data?<SenderCard sender={q.data.sender}/>:q.error?<p role="alert">Não foi possível consultar o remetente.</p>:<LoadingState/>;
 }
-function SenderCard({ sender }: { sender: { from: string | null; replyTo?: string | null; verified: boolean; state: string; detail: string; configured: boolean; webhook: boolean } }) {
+function SenderCard({ sender }: { sender: { from: string | null; replyTo?: string | null; verified: boolean; state: string; detail: string; configured: boolean; webhook: boolean; webhookUrl: string } }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailSender);
   const test = useServerFn(testEmailSender);
@@ -171,6 +171,12 @@ function SenderCard({ sender }: { sender: { from: string | null; replyTo?: strin
         <Button size="sm" variant="ghost" onClick={() => run(test({ data: { tenantId: tenant.id } }), (r) => r.detail)}>Testar remetente</Button>
       </div>}
       <p className="mt-2 text-xs text-muted-foreground">{sender.detail}. {sender.verified ? "Envios a clientes liberados." : "Até confirmar o remetente, só o destinatário de teste recebe; os demais ficam “bloqueados” com o motivo."} Use um “responder para” que alguém lê: endereços noreply sem resposta pioram a reputação.</p>
+      <div className="mt-4 rounded-xl border bg-muted/30 p-3 text-xs">
+        <p className="font-semibold">Eventos de entrega · {sender.webhook ? "segredo configurado" : "aguardando configuração"}</p>
+        <p className="mt-1 text-muted-foreground">No Resend, cadastre um webhook para email.delivered, email.bounced, email.complained, email.opened e email.clicked. Copie o segredo de assinatura para RESEND_WEBHOOK_SECRET nas variáveis do servidor.</p>
+        <p className="mt-2 break-all font-mono text-[11px]">{sender.webhookUrl}</p>
+        <p className="mt-2 text-muted-foreground">Aberturas e cliques dependem também do rastreamento ativado no domínio no Resend. O webhook registra os eventos; o indicador pode permanecer zero quando o destinatário bloqueia imagens ou o rastreamento está desligado.</p>
+      </div>
       <div className="mt-4 border-t pt-3">
         <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Autenticação do domínio {health.data?.domain && <span className="font-normal text-muted-foreground">· {health.data.domain}</span>}</h3>
           <Button size="sm" variant="ghost" onClick={() => health.refetch()} disabled={health.isFetching}>{health.isFetching ? "Verificando…" : "Verificar de novo"}</Button></div>
