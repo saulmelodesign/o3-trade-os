@@ -248,16 +248,21 @@ export const TRANSACTIONAL_PRESETS: { purpose: string; name: string; subject: st
 
 // ---------- Entregabilidade: autenticação do domínio ----------
 export type DnsCheck = { key: "spf" | "dkim" | "dmarc" | "bounce"; label: string; state: "ok" | "warn" | "fail"; detail: string; fix?: string };
-/** Avalia SPF, DKIM (Resend), DMARC e domínio de retorno a partir dos TXT/MX consultados. Puro e testado. */
-export function evaluateEmailDns(domain: string, r: { rootTxt: string[]; sendTxt: string[]; sendMx: string[]; dkimTxt: string[]; dmarcTxt: string[] }): DnsCheck[] {
+/** Avalia autenticação de envio legada ou Forge, DKIM e DMARC a partir dos registros consultados. */
+export function evaluateEmailDns(domain: string, r: { rootTxt: string[]; sendTxt: string[]; sendMx: string[]; sendCname?: string[]; rsendCname?: string[]; dkimTxt: string[]; dmarcTxt: string[] }): DnsCheck[] {
   const d = domain.toLowerCase();
   const out: DnsCheck[] = [];
   const spfRoot = r.rootTxt.filter((t) => /^v=spf1\b/i.test(t));
   const spfSend = r.sendTxt.filter((t) => /^v=spf1\b/i.test(t));
+  const forgeSend = (r.sendCname ?? []).some((t) => /(?:^|\.)forge\.rmta\.net\.?$/i.test(t));
+  const forgeReturn = (r.rsendCname ?? []).some((t) => /(?:^|\.)forge\.rmta\.net\.?$/i.test(t));
   if (spfRoot.length > 1) out.push({ key: "spf", label: "SPF", state: "fail", detail: `${d} tem ${spfRoot.length} registros SPF; só pode haver um`, fix: "Junte todos os include: em um único registro TXT v=spf1 … ~all" });
+  else if (forgeSend) out.push({ key: "spf", label: "Envio (Forge)", state: "ok", detail: `send.${d} aponta para o Resend Forge` });
   else if (spfSend.some((t) => /include:amazonses\.com/i.test(t))) out.push({ key: "spf", label: "SPF", state: "ok", detail: `send.${d} autoriza o Resend` });
   else out.push({ key: "spf", label: "SPF", state: "fail", detail: `send.${d} sem SPF do Resend`, fix: `TXT em send.${d}: v=spf1 include:amazonses.com ~all (copie o valor exato do painel do Resend → Domains)` });
-  if (r.sendMx.some((m) => /amazonses\.com/i.test(m))) out.push({ key: "bounce", label: "Retorno (MX)", state: "ok", detail: `send.${d} recebe as devoluções` });
+  if (forgeSend && forgeReturn) out.push({ key: "bounce", label: "Retorno (Forge)", state: "ok", detail: `rsend.${d} aponta para o Resend Forge` });
+  else if (forgeSend) out.push({ key: "bounce", label: "Retorno (Forge)", state: "fail", detail: `rsend.${d} não aponta para o Resend Forge`, fix: `Configure o CNAME rsend.${d} com o valor exato do painel do Resend → Domains` });
+  else if (r.sendMx.some((m) => /amazonses\.com/i.test(m))) out.push({ key: "bounce", label: "Retorno (MX)", state: "ok", detail: `send.${d} recebe as devoluções` });
   else out.push({ key: "bounce", label: "Retorno (MX)", state: "fail", detail: `send.${d} sem MX do Resend`, fix: `MX em send.${d} apontando para feedback-smtp.<região>.amazonses.com (valor no painel do Resend)` });
   if (r.dkimTxt.some((t) => /^p=|;\s*p=|k=rsa/i.test(t))) out.push({ key: "dkim", label: "DKIM", state: "ok", detail: "Assinatura do Resend publicada" });
   else out.push({ key: "dkim", label: "DKIM", state: "fail", detail: `resend._domainkey.${d} não encontrado`, fix: `TXT em resend._domainkey.${d} com a chave mostrada no painel do Resend` });

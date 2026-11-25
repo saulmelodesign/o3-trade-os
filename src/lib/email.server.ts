@@ -203,24 +203,25 @@ export async function sendAccountEmail(tenantId: string, to: string, subject: st
   return {emailSent:true};
 }
 
-/** Consulta SPF/DKIM/DMARC/MX do domínio do remetente por DNS sobre HTTPS (sem dependência do Resend). */
-async function dnsQuery(name: string, type: "TXT" | "MX"): Promise<string[]> {
+/** Consulta a autenticação do domínio por DNS sobre HTTPS (sem dependência do Resend). */
+async function dnsQuery(name: string, type: "TXT" | "MX" | "CNAME"): Promise<string[]> {
   try {
     const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) });
     if (!r.ok) return [];
     const j = (await r.json()) as { Answer?: { type: number; data: string }[] };
     // TXT longos vêm em pedaços entre aspas: "v=DKIM1; " "p=MIG..."
-    return (j.Answer ?? []).filter((a) => a.type === (type === "TXT" ? 16 : 15)).map((a) => a.data.replace(/"\s*"/g, "").replace(/^"|"$/g, "").trim());
+    const code = type === "TXT" ? 16 : type === "MX" ? 15 : 5;
+    return (j.Answer ?? []).filter((a) => a.type === code).map((a) => a.data.replace(/"\s*"/g, "").replace(/^"|"$/g, "").trim());
   } catch { return []; }
 }
 export async function domainHealth(from: string | undefined) {
   const domain = senderDomain(from);
   if (!domain) return { domain: null, checks: [] };
-  const [rootTxt, sendTxt, sendMx, dkimTxt, dmarcTxt] = await Promise.all([
-    dnsQuery(domain, "TXT"), dnsQuery(`send.${domain}`, "TXT"), dnsQuery(`send.${domain}`, "MX"), dnsQuery(`resend._domainkey.${domain}`, "TXT"), dnsQuery(`_dmarc.${domain}`, "TXT"),
+  const [rootTxt, sendTxt, sendMx, sendCname, rsendCname, dkimTxt, dmarcTxt] = await Promise.all([
+    dnsQuery(domain, "TXT"), dnsQuery(`send.${domain}`, "TXT"), dnsQuery(`send.${domain}`, "MX"), dnsQuery(`send.${domain}`, "CNAME"), dnsQuery(`rsend.${domain}`, "CNAME"), dnsQuery(`resend._domainkey.${domain}`, "TXT"), dnsQuery(`_dmarc.${domain}`, "TXT"),
   ]);
   // DMARC pode estar só no domínio principal (ex.: remetente em os.azify.com herda de azify.com)
   const parent = domain.split(".").slice(-2).join(".");
   const dmarc = dmarcTxt.length || parent === domain ? dmarcTxt : await dnsQuery(`_dmarc.${parent}`, "TXT");
-  return { domain, checks: evaluateEmailDns(domain, { rootTxt, sendTxt, sendMx, dkimTxt, dmarcTxt: dmarc }) };
+  return { domain, checks: evaluateEmailDns(domain, { rootTxt, sendTxt, sendMx, sendCname, rsendCname, dkimTxt, dmarcTxt: dmarc }) };
 }

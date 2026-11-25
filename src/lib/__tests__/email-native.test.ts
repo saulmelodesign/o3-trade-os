@@ -107,6 +107,11 @@ describe("entregabilidade", () => {
     const r = evaluateEmailDns("azify.com", { rootTxt: ["v=spf1 include:_spf.google.com ~all"], sendTxt: ["v=spf1 include:amazonses.com ~all"], sendMx: ["10 feedback-smtp.sa-east-1.amazonses.com."], dkimTxt: ["p=MIGfMA0GCSq"], dmarcTxt: ["v=DMARC1; p=none; rua=mailto:x@azify.com"] });
     expect(r.map((c) => [c.key, c.state])).toEqual([["spf", "ok"], ["bounce", "ok"], ["dkim", "ok"], ["dmarc", "warn"]]);
   });
+  it("reconhece envio e retorno autenticados pelo Resend Forge", () => {
+    const r = evaluateEmailDns("os.azify.com", { rootTxt: [], sendTxt: [], sendMx: [], sendCname: ["send.forge.rmta.net."], rsendCname: ["rsend-sae1.forge.rmta.net."], dkimTxt: ["p=MIGfMA0GCSq"], dmarcTxt: ["v=DMARC1; p=quarantine"] });
+    expect(r.map((c) => [c.key, c.state])).toEqual([["spf", "ok"], ["bounce", "ok"], ["dkim", "ok"], ["dmarc", "ok"]]);
+    expect(r[0].label).toBe("Envio (Forge)");
+  });
   it("faltando tudo, explica o que criar", () => {
     const r = evaluateEmailDns("x.com", { rootTxt: ["v=spf1 a ~all", "v=spf1 mx ~all"], sendTxt: [], sendMx: [], dkimTxt: [], dmarcTxt: [] });
     expect(r.every((c) => c.state === "fail")).toBe(true);

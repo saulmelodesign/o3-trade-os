@@ -185,7 +185,7 @@ function SenderCard({ sender }: { sender: { from: string | null; replyTo?: strin
             <li key={c.key} className="text-xs"><p className="flex items-center gap-2"><span aria-hidden className={`h-2 w-2 rounded-full ${DOT[c.state]}`} /><span className="font-medium">{c.label}</span><span className="sr-only">{c.state === "ok" ? "ok" : c.state === "warn" ? "atenção" : "falta"}</span><span className="text-muted-foreground">{c.detail}</span></p>
               {c.fix && <p className="ml-4 mt-0.5 font-mono text-[11px] text-foreground/80">{c.fix}</p>}</li>))}</ul>
         )}
-        <p className="mt-3 text-[11px] text-muted-foreground">Sem SPF, DKIM e DMARC o Gmail e o Outlook mandam para o spam ou recusam. Dica: envie transacionais e marketing por subdomínios diferentes (ex.: avisos.azify.com e news.azify.com) para uma campanha não derrubar a entrega das confirmações; e desligue o rastreamento de cliques no domínio dos transacionais no Resend.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">Confira a autenticação de envio, DKIM e DMARC no painel do Resend. O MX de recebimento do domínio é separado do envio. Dica: use subdomínios diferentes para transacionais e marketing; o rastreamento de cliques em transacionais pode afetar a entrega.</p>
       </div>
     </Card>
   );
