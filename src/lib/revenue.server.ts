@@ -437,6 +437,8 @@ export async function processJobs(limit = 20) {
         if (post?.status === "agendado") await enqueue(db, { tenant_id: j.tenant_id, action_key: `post:${post.id}`, kind: "group_post", target: post.group.chat_key, payload: { text: post.body, postId: post.id } });
       } else if (j.kind === "playbook") {
         await runPlaybook(db, j.tenant_id);
+      } else if (j.kind === "digest") {
+        await (await import("./alerts.server")).sendDigest(db as never, j.tenant_id);
       }
       await db.from("jobs").update({ status: "concluido", lease_until: null }).eq("id", j.id);
       out.push({ id: j.id, kind: j.kind, status: "concluido" });
@@ -452,7 +454,9 @@ export async function processJobs(limit = 20) {
 // Agenda o playbook diário (03h no fuso de cada empresa) sem duplicar.
 export async function scheduleDailyPlaybooks() {
   const db = await admin();
-  const { data: tenants } = await db.from("tenants").select("id,timezone");
+  const { data: tenants } = await db.from("tenants").select("id,timezone,settings");
+  // resumo diário por e-mail na hora configurada (job digest:<dia>, uma vez por dia)
+  await (await import("./alerts.server")).scheduleDigests(db as never, tenants ?? []).catch((e: Error) => console.error("digest:", e.message));
   for (const t of tenants ?? []) {
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: t.timezone || "America/Sao_Paulo" }).format(new Date());
     const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: t.timezone || "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
@@ -502,5 +506,29 @@ export async function refreshTenantGroupInsights(db: DB, tenantId: string, max =
   const todo = groups.filter((g: J) => { const l = last.get(g.chat_key); return l && (!g.summary_at || l > g.summary_at); }).slice(0, max);
   let updated = 0;
   for (const g of todo) { try { if ((await refreshGroupSummary(db, tenantId, g as GroupRow)) === "updated") updated++; } catch { /* segue para o próximo */ } }
-  return { updated };
+  const moods = await refreshSupportMoods(db, tenantId, last as Map<string, string | null>).catch(() => 0);
+  return { updated, moods };
+}
+
+/** Humor dos grupos de suporte com mensagem nova desde a última leitura: grava índice 0–100 para a lista e o resumo diário. */
+async function refreshSupportMoods(db: DB, tenantId: string, last: Map<string, string | null>, max = 30) {
+  const { data: groups, error } = await db.from("community_groups").select("id,chat_key,mood_at").eq("tenant_id", tenantId).eq("monitored", true).eq("category", "suporte");
+  if (error) return 0; // coluna de humor ainda não migrada
+  const todo = ((groups ?? []) as { id: string; chat_key: string; mood_at: string | null }[]).filter((g) => { const l = last.get(g.chat_key); return l && (!g.mood_at || l > g.mood_at); }).slice(0, max);
+  const { getSupportInsightsImpl } = await import("./support-insights.server");
+  const { moodIndex, moodTone } = await import("./gauge-core");
+  let n = 0;
+  for (const g of todo) {
+    try {
+      const { data: conv } = await db.from("conversations").select("id").eq("tenant_id", tenantId).eq("chat_key", g.chat_key).maybeSingle();
+      if (!conv) continue;
+      const { data: msgs } = await db.from("messages").select("body,sender_name,sender_phone,from_me,sent_at").eq("conversation_id", conv.id).eq("internal_note", false).gte("sent_at", new Date(Date.now() - 7 * 86400000).toISOString()).order("sent_at", { ascending: false }).limit(300);
+      const list = ((msgs ?? []) as { body: string | null; sender_name: string | null; sender_phone: string | null; from_me: boolean; sent_at: string }[]).filter((m) => m.body?.trim()).reverse();
+      const ins = await getSupportInsightsImpl(g.chat_key, 7, false, { messages: list, userId: "00000000-0000-0000-0000-000000000000", sourceId: `${tenantId}:${g.id}` });
+      const idx = moodIndex(ins.sentiment);
+      await db.from("community_groups").update({ mood_index: idx, mood_label: idx === null ? null : moodTone(idx).label, mood_at: new Date().toISOString() }).eq("id", g.id);
+      n++;
+    } catch { /* segue para o próximo */ }
+  }
+  return n;
 }

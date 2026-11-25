@@ -26,7 +26,12 @@ export const nativeGroupSupport=createServerFn({method:'POST'}).middleware([requ
   const messages=(r.data??[]).filter(m=>m.body?.trim()).reverse();
   const scope={messages,userId:context.userId,sourceId:`${data.tenantId}:${data.groupId}`};
   const impl=await import('./support-insights.server');
-  if(!data.reply)return {insights:await impl.getSupportInsightsImpl(g.data.chat_key,data.days,data.force,scope),reply:'',target:null};
+  if(!data.reply){
+    const insights=await impl.getSupportInsightsImpl(g.data.chat_key,data.days,data.force,scope);
+    // leitura de 7 dias vira o humor guardado do grupo (lista do Suporte e resumo diário)
+    if(data.days===7&&!insights.error){const {moodIndex,moodTone}=await import('./gauge-core');const idx=moodIndex(insights.sentiment);await sb.from('community_groups').update({mood_index:idx,mood_label:idx===null?null:moodTone(idx).label,mood_at:new Date().toISOString()}).eq('tenant_id',data.tenantId).eq('id',data.groupId).then(()=>null,()=>null);}
+    return {insights,reply:'',target:null};
+  }
   const k=await sb.from('knowledge_sources').select('title,content').eq('tenant_id',data.tenantId).eq('status','aprovado').limit(8);
   if(k.error)throw new Error(k.error.message);
   return {insights:null,...await impl.suggestSupportReplyImpl(g.data.chat_key,{...scope,playbook:(k.data??[]).map(x=>`${x.title}: ${x.content}`).join('\n').slice(0,12000)})};

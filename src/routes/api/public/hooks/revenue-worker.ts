@@ -9,7 +9,10 @@ export const Route = createFileRoute("/api/public/hooks/revenue-worker")({
         const fail = await authenticateCronRequest(request);
         if (fail) return fail;
         const { processJobs, processOutbox, scheduleDailyPlaybooks, sweepPendingAiReplies } = await import("@/lib/revenue.server");
-        await scheduleDailyPlaybooks();
+        // tarefas de agenda não precisam rodar todo minuto: playbook e resumo a cada 10 min, SLA a cada 5
+        const minute = new Date().getUTCMinutes();
+        if (minute % 10 === 0) await scheduleDailyPlaybooks();
+        if (minute % 5 === 0) await (await import("@/lib/alerts.server")).runSlaAlerts().catch((e: Error) => console.error("sla:", e.message));
         await sweepPendingAiReplies();
         const jobs = await processJobs(30);
         const outbox = await processOutbox(30);

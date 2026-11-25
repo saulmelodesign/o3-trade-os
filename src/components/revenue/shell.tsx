@@ -41,18 +41,19 @@ import { useServerFn } from "@tanstack/react-start";
 import { ensureIntegration } from "@/lib/revenue.functions";
 import { cn } from "@/lib/utils";
 import { isSellerRole, sellerCanOpen } from "@/lib/seller-access";
+import { useLiveSync, useNavCounts } from "./live-sync";
 
 const NAV = [
   { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
   { to: "/crm", label: "CRM e oportunidades", icon: Briefcase },
-  { to: "/operacoes", label: "Compliance, Jurídico e Onboarding", icon: ClipboardCheck },
+  { to: "/operacoes", label: "Operações", icon: ClipboardCheck },
   { to: "/sdr", label: "SDR / disparos", icon: Send },
   { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/email", label: "E-mail", icon: Mail },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
-  { to: "/relatorios", label: "Relatórios e forecast", icon: BarChart3 },
+  { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
 ] as const;
 
 export function RevenueShell({ children, email }: { children: ReactNode; email: string | null }) {
@@ -60,6 +61,9 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { tenant, tenants, setTenantId } = useTenant();
+  useLiveSync(tenant?.id);
+  const counts = useNavCounts(tenant?.id).data;
+  const badge: Record<string, number> = { "/conversas": counts?.conversas ?? 0, "/suporte": counts?.suporte ?? 0 };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -102,19 +106,20 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                   <TooltipTrigger asChild>
                     <Link
                       {...linkProps}
-                      aria-label={n.label}
+                      aria-label={badge[n.to] ? `${n.label}: ${badge[n.to]} esperando resposta` : n.label}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+                        "relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
                         active
                           ? "bg-sidebar-primary text-sidebar-primary-foreground"
                           : "text-sidebar-foreground/70 hover:bg-sidebar-border hover:text-sidebar-foreground",
                       )}
                     >
                       <n.icon className="h-[18px] w-[18px]" />
+                      {badge[n.to] > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[10px] font-bold leading-[18px] text-white">{badge[n.to] > 99 ? "99+" : badge[n.to]}</span>}
                     </Link>
                   </TooltipTrigger>
-                  <TooltipContent side="right">{n.label}</TooltipContent>
+                  <TooltipContent side="right">{n.label}{badge[n.to] ? ` · ${badge[n.to]} esperando resposta` : ""}</TooltipContent>
                 </Tooltip>
               );
             })}

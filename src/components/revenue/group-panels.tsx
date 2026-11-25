@@ -26,7 +26,7 @@ export function GroupConversation({ g, tenantId, support=false }: { g: Record<st
   const qc = useQueryClient();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const q = useQuery({ queryKey: ["ginsights", g.id, 7], queryFn: () => fn({ data: { tenantId, groupId: g.id, days: 7 } }), refetchInterval: 45000 });
+  const q = useQuery({ queryKey: ["ginsights", g.id, 7], queryFn: () => fn({ data: { tenantId, groupId: g.id, days: 7 } }) }); // atualização ao vivo vem do useLiveSync
   const msgs = q.data?.messages ?? [];
 
   async function submit(p: ComposerPayload) {

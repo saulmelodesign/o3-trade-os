@@ -1051,6 +1051,9 @@ export type Database = {
       }
       community_groups: {
         Row: {
+          mood_at: string | null
+          mood_index: number | null
+          mood_label: string | null
           category: string | null
           chat_key: string
           created_at: string
@@ -1065,6 +1068,9 @@ export type Database = {
           tenant_id: string
         }
         Insert: {
+          mood_at?: string | null
+          mood_index?: number | null
+          mood_label?: string | null
           category?: string | null
           chat_key: string
           created_at?: string
@@ -1079,6 +1085,9 @@ export type Database = {
           tenant_id: string
         }
         Update: {
+          mood_at?: string | null
+          mood_index?: number | null
+          mood_label?: string | null
           category?: string | null
           chat_key?: string
           created_at?: string

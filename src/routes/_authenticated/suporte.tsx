@@ -39,7 +39,7 @@ type G = Record<string, any>;
 function useSupportGroups() {
   const tenant=useActiveTenant();
   const activity=useServerFn(supportGroupActivity);
-  const all=useQuery({queryKey:['support-group-activity',tenant.id],queryFn:()=>activity({data:{tenantId:tenant.id}}),refetchInterval:30000,refetchOnWindowFocus:true});
+  const all=useQuery({queryKey:['support-group-activity',tenant.id],queryFn:()=>activity({data:{tenantId:tenant.id}}),refetchOnWindowFocus:true}); // atualização ao vivo vem do useLiveSync
   const catsFn = useServerFn(listGroupCategories);
   const cats = useQuery({ queryKey: ["gcats"], queryFn: () => catsFn(), staleTime: 60_000 });
   const rows = (all.data ?? []) as G[];
@@ -96,6 +96,11 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
   const g = groups.find((x) => x.id === sel) ?? groups[0];
   const rows = groups.filter((x) => !term || x.name.toLowerCase().includes(term.toLowerCase()));
   const convQ = useRows({ table: "conversations", select: "chat_key,last_message_at,unread", eq: { is_group: true }, order: "last_message_at", limit: 500 });
+  // humor guardado (2x ao dia e a cada análise aberta); sem a coluna migrada a consulta falha e a lista segue sem cor
+  const moodQ = useRows({ table: "community_groups", select: "id,mood_index,mood_at", order: "name", asc: true, limit: 500 });
+  const moods = useMemo(() => new Map(((moodQ.data?.rows ?? []) as G[]).map((r) => [r.id as string, r.mood_index as number | null])), [moodQ.data]);
+  const [byMood, setByMood] = useState(false);
+  const sorted = byMood ? [...rows].sort((a, b) => (moods.get(a.id) ?? 101) - (moods.get(b.id) ?? 101)) : rows;
   const convs = useMemo(() => new Map(((convQ.data?.rows ?? []) as G[]).map((c) => [c.chat_key as string, c])), [convQ.data]);
   if (!loading && !groups.length) return <EmptyState title="Nenhum grupo de suporte"><p className="text-sm text-muted-foreground">Use “Classificar grupo” para trazer um grupo da Comunidade para cá.</p><Button size="sm" onClick={onClassify}>Classificar grupo</Button></EmptyState>;
   return (
@@ -103,12 +108,16 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
       <div className="grid min-h-[620px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(100vh-230px)] lg:grid-cols-[260px_minmax(0,1fr)_280px]">
         <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
           <div className="p-4">
-            <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-[14px] font-extrabold">Grupos de suporte</h2><Badge tone="blue">{groups.length}</Badge></div>
+            <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-display text-[14px] font-extrabold">Grupos de suporte</h2><Badge tone="blue">{groups.length}</Badge></div>
+            <div className="mb-2 flex gap-1 text-[11px]" role="group" aria-label="Ordenar grupos">
+              <button type="button" aria-pressed={!byMood} onClick={() => setByMood(false)} className={`rounded-md px-2 py-1 ${!byMood ? "bg-muted font-semibold" : "text-muted-foreground"}`}>Recentes</button>
+              <button type="button" aria-pressed={byMood} onClick={() => setByMood(true)} className={`rounded-md px-2 py-1 ${byMood ? "bg-muted font-semibold" : "text-muted-foreground"}`}>Pior humor</button>
+            </div>
             <label className="flex h-9 items-center gap-2 rounded-lg border bg-muted/40 px-3"><Search className="h-4 w-4 text-muted-foreground" /><input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar grupo..." aria-label="Buscar grupo" className="min-w-0 flex-1 bg-transparent text-[11px] outline-none" /></label>
           </div>
           <div className="max-h-72 min-h-0 flex-1 overflow-y-auto lg:max-h-none">
-            {rows.map((x) => (
-              <GroupItem key={x.id} x={x} active={g?.id === x.id} conv={convs.get(x.chat_key)} onClick={() => setSel(x.id)} />))}
+            {sorted.map((x) => (
+              <GroupItem key={x.id} x={x} active={g?.id === x.id} conv={convs.get(x.chat_key)} mood={moods.get(x.id) ?? null} onClick={() => setSel(x.id)} />))}
           </div>
         </aside>
         {g ? (
@@ -132,10 +141,10 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
 }
 
 /** Item da lista: bolinha de humor (quando o grupo já foi analisado), pendência de resposta e não lidas. */
-function GroupItem({ x, active, conv, onClick }: { x: G; active: boolean; conv?: G; onClick: () => void }) {
+function GroupItem({ x, active, conv, mood, onClick }: { x: G; active: boolean; conv?: G; mood: number | null; onClick: () => void }) {
   const qc = useQueryClient();
   const ins = qc.getQueryData<{ sentiment?: { positive: number; neutral: number; negative: number } | null }>(["support-insights", x.tenant_id, x.id, 7]);
-  const idx = moodIndex(ins?.sentiment);
+  const idx = moodIndex(ins?.sentiment) ?? mood;
   const tone = idx === null ? null : moodTone(idx);
   // última mensagem do grupo é do cliente → aguardando resposta da equipe
   const waiting = !!x.last_received_at && !!conv?.last_message_at && Math.abs(new Date(conv.last_message_at).getTime() - new Date(x.last_received_at).getTime()) < 2000;

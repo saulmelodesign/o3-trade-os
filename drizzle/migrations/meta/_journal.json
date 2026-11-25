@@ -162,6 +162,13 @@
       "when": 1795625185764,
       "tag": "0022_privacy_optin_fix_email_metrics_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795639677218,
+      "tag": "0023_live_alerts_mood_cleanup",
+      "breakpoints": true
     }
   ]
 }
