@@ -1,12 +1,15 @@
 // Cron-triggered endpoint that flushes due WhatsApp broadcasts.
 import { createFileRoute } from "@tanstack/react-router";
+import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 export const Route = createFileRoute("/api/public/hooks/run-broadcasts")({
   server: {
     handlers: {
       GET: async () => new Response("broadcast runner online", { status: 200 }),
-      POST: async () => {
-        const { enqueueTodayBirthdayBroadcasts, runDueBroadcasts } = await import("@/lib/broadcasts.functions");
+      POST: async ({ request }) => {
+        const authFailure = await authenticateCronRequest(request);
+        if (authFailure) return authFailure;
+        const { enqueueTodayBirthdayBroadcastsImpl: enqueueTodayBirthdayBroadcasts, runDueBroadcastsImpl: runDueBroadcasts } = await import("@/lib/broadcasts.server");
         try {
           const birthdays = await enqueueTodayBirthdayBroadcasts();
           const res = await runDueBroadcasts();

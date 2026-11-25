@@ -1,11 +1,14 @@
 // Reconcilia a lista de participantes de todos os grupos (remove quem saiu).
 import { createFileRoute } from "@tanstack/react-router";
+import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 export const Route = createFileRoute("/api/public/hooks/reconcile-groups")({
   server: {
     handlers: {
       GET: async () => new Response("reconcile groups online", { status: 200 }),
-      POST: async () => {
+      POST: async ({ request }) => {
+        const authFailure = await authenticateCronRequest(request);
+        if (authFailure) return authFailure;
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { revalidateGroupMembersImpl } = await import("@/lib/whatsapp-groups.server");

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertGroupAccess } from "./group-access";
 
 export const GROUP_CATEGORIES = ["suporte", "interno", "vendas", "gestores", "externo"] as const;
 export type GroupCategory = (typeof GROUP_CATEGORIES)[number];
@@ -50,8 +51,10 @@ export const listGroupCategories = createServerFn({ method: "GET" })
   });
 
 export const listPlaybook = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ groupId: z.string().min(1) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertGroupAccess(context, data.groupId);
     const sb = await admin();
     const [{ data: items }, { data: state }] = await Promise.all([
       sb.from("group_playbook_items").select("*").eq("group_id", data.groupId).neq("status", "descartado").order("created_at", { ascending: false }),
@@ -61,8 +64,10 @@ export const listPlaybook = createServerFn({ method: "GET" })
   });
 
 export const learnPlaybookNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ groupId: z.string().min(1) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    try { await assertGroupAccess(context, data.groupId, true); } catch (e) { return { ok: false as const, error: (e as Error).message }; }
     const { learnGroupPlaybookImpl } = await import("./group-playbook.server");
     try {
       return { ok: true as const, ...(await learnGroupPlaybookImpl(data.groupId)) };
@@ -72,6 +77,7 @@ export const learnPlaybookNow = createServerFn({ method: "POST" })
   });
 
 export const updatePlaybookItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
       id: z.string().uuid(),
@@ -80,9 +86,13 @@ export const updatePlaybookItem = createServerFn({ method: "POST" })
       content: z.string().min(1).max(2000).optional(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const sb = await admin();
     const { id, ...patch } = data;
+    // o item pertence a um grupo; só admin/gestor da empresa desse grupo aprova ou edita
+    const { data: item } = await sb.from("group_playbook_items").select("group_id").eq("id", id).maybeSingle();
+    if (!item) return { ok: false as const, error: "Item não encontrado" };
+    try { await assertGroupAccess(context, item.group_id as string, true); } catch (e) { return { ok: false as const, error: (e as Error).message }; }
     const { error } = await sb.from("group_playbook_items").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) return { ok: false as const, error: error.message };
     return { ok: true as const };

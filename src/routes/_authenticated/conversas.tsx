@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bot, Plus, Send, Sparkles, StickyNote, UserCheck, Hourglass } from "lucide-react";
@@ -104,7 +104,9 @@ function SimulateButton() {
 
 function Thread({ conv, central }: { conv: Record<string, any>; central: boolean }) {
   const tenant = useActiveTenant();
-  const msgs = useRows({ table: "messages", eq: { conversation_id: conv.id }, order: "sent_at", asc: true, limit: 300 });
+  // as 300 mais recentes (desc no banco), exibidas em ordem cronológica
+  const msgs = useRows({ table: "messages", eq: { conversation_id: conv.id }, order: "sent_at", limit: 300 });
+  const rowsAsc = useMemo(() => [...(msgs.data?.rows ?? [])].reverse(), [msgs.data]);
   const send = useServerFn(sendConversationMessage);
   const draft = useServerFn(draftAssistantReply);
   const run = useAction();
@@ -131,7 +133,7 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
     <Card className="flex min-h-0 flex-col p-0">
       <div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">{conv.contact?.name ?? conv.title}</p><p className="text-xs text-muted-foreground">{conv.is_group ? "Grupo" : `+${conv.chat_key}`} · fila {conv.queue} · {conv.owner_name ? `dono: ${conv.owner_name}` : "sem dono"}</p></div></div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        {(msgs.data?.rows ?? []).map((m) => (
+        {rowsAsc.map((m) => (
           <div key={m.id} className={cn("max-w-[75%] rounded-xl px-3 py-2 text-sm", m.internal_note ? "mx-auto border border-dashed bg-accent/40" : m.from_me ? "ml-auto bg-primary text-primary-foreground" : "bg-muted")}>
             {!m.from_me && conv.is_group && <p className="text-xs font-semibold">{m.sender_name ?? m.sender_phone ?? m.sender_lid}</p>}
             <p className="whitespace-pre-wrap break-words">{m.body}</p>

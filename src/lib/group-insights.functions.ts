@@ -1,43 +1,53 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertGroupAccess, assertStaff } from "./group-access";
 import type { CommunityInsights, GroupInsights } from "./group-insights.server";
 import { getCommunityInsightsImpl, getGroupInsightsImpl } from "./group-insights.server";
 
 export type { CommunityInsights, GroupInsights, ButtonCampaign, ButtonClick } from "./group-insights.server";
 
 export const getGroupInsights = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({ groupId: z.string().min(1), days: z.number().int().min(1).max(365).default(30) }).parse(d),
   )
-  .handler(async ({ data }): Promise<GroupInsights> => getGroupInsightsImpl(data.groupId, data.days));
+  .handler(async ({ data, context }): Promise<GroupInsights> => { await assertGroupAccess(context, data.groupId); return getGroupInsightsImpl(data.groupId, data.days); });
 
 export type { SupportInsights, CommunitySupport } from "./support-insights.server";
 
 export const getSupportInsights = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({ groupId: z.string().min(1), days: z.number().int().min(1).max(90).default(7), force: z.boolean().default(false) }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertGroupAccess(context, data.groupId);
     const { getSupportInsightsImpl } = await import("./support-insights.server");
     return getSupportInsightsImpl(data.groupId, data.days, data.force);
   });
 
 export const getCommunityInsights = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ days: z.number().int().min(1).max(365).default(30) }).parse(d))
-  .handler(async ({ data }): Promise<CommunityInsights> => getCommunityInsightsImpl(data.days));
+  .handler(async ({ data, context }): Promise<CommunityInsights> => { await assertStaff(context); return getCommunityInsightsImpl(data.days); });
 
 export const getCommunitySupport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({ days: z.number().int().min(1).max(90).default(7), force: z.boolean().default(false) }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
     const { getCommunitySupportImpl } = await import("./support-insights.server");
     return getCommunitySupportImpl(data.days, data.force);
   });
 
 export const suggestSupportReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ groupId: z.string().min(1) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertGroupAccess(context, data.groupId);
     const { suggestSupportReplyImpl } = await import("./support-insights.server");
     try {
       return await suggestSupportReplyImpl(data.groupId);
@@ -54,8 +64,10 @@ export type DashboardExtras = {
 };
 
 export const getDashboardExtras = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ days: z.number().int().min(1).max(365).default(30) }).parse(d))
-  .handler(async ({ data }): Promise<DashboardExtras> => {
+  .handler(async ({ data, context }): Promise<DashboardExtras> => {
+    await assertStaff(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
     const [{ count }, { data: b }] = await Promise.all([

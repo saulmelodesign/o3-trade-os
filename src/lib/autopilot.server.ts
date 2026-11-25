@@ -43,7 +43,7 @@ export async function maybeAutoReply(chatId: string, phone: string) {
 
   const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
   const { generateText } = await import("ai");
-  const { getActivePlaybookText } = await import("./playbook.functions");
+  const { getActivePlaybookText } = await import("./playbook-text.server");
   const playbook = await getActivePlaybookText();
 
   const gateway = createLovableAiGatewayProvider(key);

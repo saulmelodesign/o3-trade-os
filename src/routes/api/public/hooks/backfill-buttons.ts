@@ -1,6 +1,7 @@
 // Reprocessa eventos antigos: mensagens de botão salvas como "unknown" e
 // limpeza de avatares que na verdade eram foto de grupo.
 import { createFileRoute } from "@tanstack/react-router";
+import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 type AnyJson = Record<string, unknown>;
 
@@ -9,6 +10,8 @@ export const Route = createFileRoute("/api/public/hooks/backfill-buttons")({
     handlers: {
       GET: async () => new Response("backfill buttons online", { status: 200 }),
       POST: async ({ request }) => {
+        const authFailure = await authenticateCronRequest(request);
+        if (authFailure) return authFailure;
         try {
           const url = new URL(request.url);
           const fixAvatars = url.searchParams.get("avatars") !== "0";
