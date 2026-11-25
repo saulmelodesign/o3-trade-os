@@ -10,6 +10,8 @@ import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { useRows } from "@/hooks/use-rows";
 import { SupportStatRow, useSupportOverview } from "@/components/revenue/support-overview";
+import { getReport } from "@/lib/reports.functions";
+import { GoalGauges } from "@/components/revenue/goal-gauges";
 
 type Search = { period: Period };
 export const Route = createFileRoute("/_authenticated/visao-geral")({
@@ -62,6 +64,7 @@ function Overview() {
             { label: "Reuniões agendadas", value: q.data.meetings, hint: "agendadas ou confirmadas", icon: CalendarDays, to: "/agenda", search: { period } },
             { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, hint: "score dos leads", icon: Target },
           ]} />
+          <DashGoals />
           <SupportDashRow />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"
@@ -191,4 +194,23 @@ function SupportDashRow() {
   const { q } = useSupportOverview();
   if (!q.data?.groups) return null;
   return <><p className="mb-2 font-display text-[13px] font-extrabold text-muted-foreground">Suporte</p><SupportStatRow data={q.data} link /></>;
+}
+
+/** Metas do trimestre (mesma consulta padrão de Relatórios, então reaproveita o cache). Vendedores não veem relatórios: some sem erro. */
+function DashGoals() {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(getReport);
+  const f = { period: "quarter" as const, ownerId: "", pipelineId: "", source: "", page: 0 };
+  const q = useQuery({ queryKey: ["report", tenant.id, f], queryFn: () => fn({ data: { tenantId: tenant.id, ...f } }), retry: false });
+  if (!q.data) return null;
+  const r = q.data;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[15px] font-semibold">Metas · {r.goalQuarter.label}</h2>
+        <Link to="/relatorios" className="flex items-center gap-1 text-[12px] font-semibold text-primary">Ver relatório <ArrowRight className="h-4 w-4" /></Link>
+      </div>
+      <GoalGauges sellers={r.sellers} quarter={r.goalQuarter.label} currency={r.currency} filters={0} />
+    </div>
+  );
 }
