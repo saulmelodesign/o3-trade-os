@@ -10,6 +10,8 @@ import { useActiveTenant } from "@/hooks/use-tenant";
 import { Badge, Section } from "@/components/revenue/page";
 import { Button } from "@/components/ui/button";
 import { fmtDT } from "@/components/revenue/kit";
+import { GaugeCard } from "@/components/revenue/gauge";
+import { MoodGauge } from "@/components/revenue/mood-gauge";
 
 export function useSupportOverview() {
   const tenant = useActiveTenant();
@@ -66,6 +68,9 @@ export function SupportInsightsPanel() {
       {q.error && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
       {d && (
         <div className="grid gap-4 lg:grid-cols-2">
+          <GaugeCard title="Humor dos grupos" help="Índice de 0 a 100: positivo conta inteiro, neutro meio ponto, negativo zero. Ponderado pelo volume de mensagens." chips={["Últimos 7 dias", `${d.groupsAnalyzed} de ${d.groups} grupos`]} legend="Índice de humor">
+            <MoodGauge sentiment={d.sentiment} />
+          </GaugeCard>
           <Section title="Principais problemas" subtitle={`Atualizado ${fmtDT(d.updatedAt)}`} actions={refreshBtn}>
             {!d.problems.length ? <p className="text-sm text-muted-foreground">Sem problemas recorrentes ainda.</p> :
               <ul className="divide-y text-sm">{d.problems.map((p) => <li key={p.text} className="flex justify-between gap-3 py-2"><span>{p.text}</span><Badge tone="muted">{p.groups} grupo(s)</Badge></li>)}</ul>}

@@ -457,3 +457,34 @@ export const declareForecast = createServerFn({ method: "POST" })
       );
     return { ok: true };
   });
+
+/** Metas do trimestre por pessoa (Configurações → Pipeline). Trimestre no fuso da empresa; edição só admin/gestor. */
+export const quarterGoals = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: s(i.tenantId), which: i.which === "next" ? "next" : "current" }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await assertReportAccess(sb, data.tenantId);
+    const { data: t } = await sb.from("tenants").select("timezone,currency").eq("id", data.tenantId).single();
+    const cur = quarterOf(todayInTz(t?.timezone || "America/Sao_Paulo"));
+    const q = data.which === "next" ? nextQuarterOf(cur.year, cur.quarter) : cur;
+    const [members, goals] = await Promise.all([
+      sb.from("memberships").select("id,user_id,role,status").eq("tenant_id", data.tenantId).eq("status", "active"),
+      sb.from("sales_goals").select("membership_id,metric,amount").eq("tenant_id", data.tenantId).eq("year", q.year).eq("quarter", q.quarter),
+    ]);
+    if (members.error) throw new Error(members.error.message);
+    const ids = (members.data ?? []).map((m) => m.user_id);
+    const { data: profiles } = ids.length ? await sb.from("profiles").select("id,display_name,email").in("id", ids) : { data: [] };
+    const goalOf = (mid: string, metric: string) => {
+      const g = (goals.data ?? []).find((x) => x.membership_id === mid && x.metric === metric);
+      return g ? Number(g.amount) : null;
+    };
+    const people = (members.data ?? [])
+      .filter((m) => m.role !== "atendente")
+      .map((m) => {
+        const p = (profiles ?? []).find((x) => x.id === m.user_id);
+        return { membershipId: m.id, name: p?.display_name || p?.email || m.user_id.slice(0, 8), role: m.role, setup: goalOf(m.id, "setup"), mrr: goalOf(m.id, "mrr") };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    return { year: q.year, quarter: q.quarter, label: quarterRange(q.year, q.quarter).label, currency: t?.currency ?? "BRL", people };
+  });

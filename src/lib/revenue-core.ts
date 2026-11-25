@@ -407,6 +407,18 @@ export function buttonEchoText(p: Record<string, unknown>): string | null {
   const t = bm.message ?? bm.text ?? bm.contentText;
   return typeof t === "string" && t.trim() ? t : null;
 }
+/** Falha informada pela Z-API depois de aceitar o envio (DeliveryCallback com "error"). */
+export function deliveryFailure(p: Record<string, unknown>): { messageId: string; error: string; buttonsTerms: boolean } | null {
+  if (p.type !== "DeliveryCallback" || typeof p.error !== "string" || !p.error.trim()) return null;
+  const messageId = typeof p.messageId === "string" ? p.messageId : typeof p.zaapId === "string" ? p.zaapId : "";
+  if (!messageId) return null;
+  return { messageId, error: p.error.trim().slice(0, 300), buttonsTerms: /button/i.test(p.error) };
+}
+/** Botões como opções numeradas, para quando o WhatsApp não aceita botões clicáveis. */
+export function buttonsAsText(text: string, buttons: { label: string }[] | null | undefined): string {
+  return buttons?.length ? `${text}\n\n${buttons.map((b, i) => `${i + 1}) ${b.label}`).join("\n")}` : text;
+}
+
 /** Preenche {nome} com o primeiro nome (ou "tudo bem" sem nome). */
 export function fillFirstName(text: string, name?: string | null): string {
   const first = (name ?? "").trim().replace(/^\+?\d[\d\s-]*$/, "").split(/\s+/)[0] ?? "";

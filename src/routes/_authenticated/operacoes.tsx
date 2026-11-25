@@ -31,9 +31,12 @@ import {
 } from "@/lib/process-core";
 
 export const Route = createFileRoute("/_authenticated/operacoes")({
-  validateSearch: (s: Record<string, unknown>): { case?: string; deal?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { case?: string; deal?: string; configurar?: string; novoCampo?: "document" } => ({
     case: typeof s.case === "string" ? s.case : undefined,
     deal: typeof s.deal === "string" ? s.deal : undefined,
+    // atalho: abre a configuração do processo (e, opcionalmente, o formulário de novo campo de Documento)
+    configurar: typeof s.configurar === "string" ? s.configurar : undefined,
+    novoCampo: s.novoCampo === "document" ? "document" : undefined,
   }),
   head: () => ({ meta: [{ title: "Compliance, Jurídico e Onboarding — Azify" }] }),
   component: Operations,
@@ -91,8 +94,10 @@ function Operations() {
     queryKey: ["processes", tenant.id],
     queryFn: () => load({ data: { tenantId: tenant.id } }),
   });
-  const [kind, setKind] = useState("");
-  const [config, setConfig] = useState(false);
+  const [kind, setKind] = useState(search.configurar ?? "");
+  const [config, setConfig] = useState(!!search.configurar);
+  // o atalho chega com a tela já aberta (vindo de um caso): reage à mudança da URL
+  useEffect(() => { if (search.configurar) { setKind(search.configurar); setConfig(true); setCreate(false); } }, [search.configurar]);
   const [view,setView]=useState<'list'|'board'>('board');
   const [create, setCreate] = useState(false);
   const [intake, setIntake] = useState<{id:string;title:string}|null>(null);
@@ -178,7 +183,7 @@ function Operations() {
           <p className="text-sm text-muted-foreground">Solicite acesso ao administrador.</p>
         </Section>
       ) : config ? (
-        <ProcessConfig key={def.id} def={def} fields={fields} cfg={cfg} />
+        <ProcessConfig key={def.id} def={def} fields={fields} cfg={cfg} startWith={search.configurar === def.id ? search.novoCampo : undefined} />
       ) : create ? (
         <CreateCase
           key={tenant.id + def.id}
@@ -1071,7 +1076,14 @@ function CaseEditor({
                 ))}
               {!fields.some((f) => !f.archived && f.type === "document") && (
                 <p className="text-sm text-muted-foreground">
-                  Crie um campo do tipo Documento na configuração do processo para habilitar anexos.
+                  Crie um campo do tipo Documento na configuração do processo para habilitar anexos.{" "}
+                  {cfg.manage ? (
+                    <Link to="/operacoes" search={{ configurar: def.id, novoCampo: "document" }} className="font-medium text-primary hover:underline">
+                      Criar campo de Documento agora
+                    </Link>
+                  ) : (
+                    <span>Peça a um administrador ou gestor.</span>
+                  )}
                 </p>
               )}
             </Section>
@@ -1212,14 +1224,16 @@ function ProcessConfig({
   def,
   fields,
   cfg,
+  startWith,
 }: {
   def: Definition;
   fields: ProcessField[];
   cfg: Config;
+  startWith?: FieldType;
 }) {
   const { run, busy } = useActions(def.id);
   const [editing, setEditing] = useState<ProcessField | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(!!startWith);
   const [stages, setStages] = useState(def.stages);
   const [newStage, setNewStage] = useState("");
   const [stagePosition, setStagePosition] = useState(0);
@@ -1282,6 +1296,7 @@ function ProcessConfig({
             def={def}
             fields={fields}
             field={editing}
+            initialType={editing ? undefined : startWith}
             busy={busy}
             onCancel={() => setFormOpen(false)}
             onSave={async (f) => {
@@ -1449,6 +1464,7 @@ function FieldConfig({
   def,
   fields,
   field,
+  initialType,
   busy,
   onCancel,
   onSave,
@@ -1456,15 +1472,16 @@ function FieldConfig({
   def: Definition;
   fields: ProcessField[];
   field: ProcessField | null;
+  initialType?: FieldType;
   busy: boolean;
   onCancel: () => void;
   onSave: (f: Partial<ProcessField>) => Promise<void>;
 }) {
   const [f, setF] = useState<Partial<ProcessField>>(
     field ?? {
-      key: "",
-      label: "",
-      type: "text",
+      key: initialType === "document" ? "documento" : "",
+      label: initialType === "document" ? "Documento" : "",
+      type: initialType ?? "text",
       options: [],
       required_create: false,
       required_stages: [],

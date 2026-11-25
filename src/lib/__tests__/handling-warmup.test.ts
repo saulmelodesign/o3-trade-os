@@ -30,3 +30,17 @@ describe("botões editáveis em Conversas", () => {
     expect(buttonEchoText({ text: { message: "x" } })).toBeNull();
   });
 });
+
+import { deliveryFailure, buttonsAsText } from "../revenue-core";
+describe("falha de entrega avisada pela Z-API", () => {
+  it("reconhece recusa de botões e outros erros; ignora callback sem erro", () => {
+    expect(deliveryFailure({ type: "DeliveryCallback", messageId: "M1", error: "You must accept buttons message terms in panel to send this message." })).toEqual({ messageId: "M1", error: "You must accept buttons message terms in panel to send this message.", buttonsTerms: true });
+    expect(deliveryFailure({ type: "DeliveryCallback", messageId: "M2", error: "number not on whatsapp" })?.buttonsTerms).toBe(false);
+    expect(deliveryFailure({ type: "DeliveryCallback", messageId: "M3" })).toBeNull();
+    expect(deliveryFailure({ type: "ReceivedCallback", messageId: "M4", error: "x" })).toBeNull();
+  });
+  it("monta o texto com opções numeradas", () => {
+    expect(buttonsAsText("Oi", [{ label: "Sim" }, { label: "Não" }])).toBe("Oi\n\n1) Sim\n2) Não");
+    expect(buttonsAsText("Oi", [])).toBe("Oi");
+  });
+});

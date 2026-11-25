@@ -1,13 +1,14 @@
 // Motor de e-mail nativo (Resend via gateway). Só servidor.
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import {
-  EMAIL_DEFAULT_FROM, EMAIL_TEST_FROM, TRANSACTIONAL_PRESETS, emailEligibility, htmlToText, renderSimpleEmail, renderVars, sanitizeEmailHtml,
+  EMAIL_DEFAULT_FROM, EMAIL_ORIGIN, EMAIL_TEST_FROM, TRANSACTIONAL_PRESETS, emailEligibility, htmlToText, renderSimpleEmail, renderVars, sanitizeEmailHtml,
   sendBlockReason, transactionalPromoError, cleanBrand, deliverabilityHeaders, evaluateEmailDns, senderDomain, type EmailBrand, type EmailKind, type SimpleEmail,
 } from "./email-core";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/resend";
 export function appOrigin() {
-  return process.env["PUBLIC_APP_URL"] || "https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app";
+  // Links no mesmo domínio do remetente (os.azify.com): link para *.lovable.app em e-mail de acesso é sinal clássico de spam.
+  return process.env["PUBLIC_APP_URL"] || EMAIL_ORIGIN;
 }
 function keys() {
   const lovable = process.env["LOVABLE_API_KEY"], resend = process.env["RESEND_API_KEY"];

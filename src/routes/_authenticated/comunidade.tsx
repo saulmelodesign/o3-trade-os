@@ -54,7 +54,12 @@ function Groups({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
   const catsFn = useServerFn(listGroupCategories);
   const cats = useQuery({ queryKey: ["gcats"], queryFn: () => catsFn(), staleTime: 60_000 });
   // grupos marcados como Suporte vivem na tela Suporte
-  const groups = { data: all.data ? { ...all.data, rows: all.data.rows.filter((x) => cats.data?.[x.chat_key] !== "suporte") } : undefined };
+  // última mensagem de cada grupo vem da conversa do grupo; grupos mais ativos primeiro, sem mensagem por último
+  const convs = useRows({ table: "conversations", select: "chat_key,last_message_at", eq: { is_group: true }, order: "last_message_at", limit: 500 });
+  const lastAt = new Map<string, string | null>((convs.data?.rows ?? []).map((c) => [c.chat_key as string, (c.last_message_at as string | null) ?? null]));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const byRecent = (a: Record<string, any>, b: Record<string, any>) => (lastAt.get(b.chat_key) ?? "").localeCompare(lastAt.get(a.chat_key) ?? "") || String(a.name).localeCompare(String(b.name), "pt-BR");
+  const groups = { data: all.data ? { ...all.data, rows: all.data.rows.filter((x) => cats.data?.[x.chat_key] !== "suporte").sort(byRecent) } : undefined };
   const [sel, setSel] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const rows = (groups.data?.rows ?? []).filter((x) => !term || x.name.toLowerCase().includes(term.toLowerCase()));
@@ -72,6 +77,7 @@ function Groups({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
             <button key={x.id} onClick={() => setSel(x.id)} className={`flex w-full items-center gap-3 border-t px-4 py-3.5 text-left hover:bg-muted/40 ${g?.id === x.id ? "border-l-[3px] border-l-primary bg-accent/50" : ""}`}>
               <Initials name={x.name} className="h-9 w-9" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold">{x.name}</span><span className="block truncate text-[10px] text-muted-foreground">{x.monitored ? (x.tags?.length ? x.tags.join(", ") : "Monitorado") : "Monitoramento pausado"}</span></span>
+              {lastAt.get(x.chat_key) && <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{fmtShort(lastAt.get(x.chat_key)!)}</span>}
             </button>))}
         </div>
         <p className="flex items-center gap-2 border-t px-4 py-3 text-[10px] text-muted-foreground"><i className="h-1.5 w-1.5 rounded-full bg-success" />{monitored} grupos monitorados · grupos de suporte ficam em <Link to="/suporte" className="text-primary hover:underline">Suporte</Link></p>
@@ -190,4 +196,11 @@ function Members() {
             </tr>))}</tbody></table></Card>)}
     </div>
   );
+}
+
+/** Hoje: só a hora; antes: dia/mês — como a lista de conversas do WhatsApp. */
+function fmtShort(iso: string) {
+  const d = new Date(iso), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }

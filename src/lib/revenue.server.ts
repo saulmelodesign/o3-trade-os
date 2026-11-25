@@ -5,7 +5,7 @@ import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 import {
   addBusinessDays, asksForHuman, budgetLevel, estimateCost, isOptOut, mapZapiStatus, scoreLead, suppressionReason, type Fact,
   deviceMessageMeansHuman, stuckOutboxAction,
-  autoHandling, warmupButtonAction, buttonEchoText,
+  autoHandling, warmupButtonAction, buttonEchoText, deliveryFailure, buttonsAsText,
   withGabiHeart,
 } from "./revenue-core";
 
@@ -148,7 +148,7 @@ export async function processOutbox(limit = 20) {
           const c = await loadCreds(db, integ.id);
           if (!c) { await finish(db, it, "falhou", null, "Conexão do vendedor sem instância configurada"); continue; }
           // instância de vendedor envia texto; botões viram opções numeradas
-          r = await instSendText(c, it.target, p.buttons?.length ? `${p.text}\n\n${p.buttons.map((b, i) => `${i + 1}) ${b.label}`).join("\n")}` : p.text);
+          r = await instSendText(c, it.target, buttonsAsText(p.text, p.buttons));
         }
         const d = r.data as { messageId?: string; id?: string; zaapId?: string } | null;
         if (!r.ok) throw Object.assign(new Error(`Z-API ${r.status}: ${r.raw.slice(0, 200)}`), { retry: r.status >= 500 || r.status === 429 });
@@ -212,7 +212,9 @@ export async function handleWebhook(secret: string, payload: J) {
     throw new Error(error.message);
   }
   try {
-    if (isStatus) await applyStatus(db, tenantId, integ.id, payload);
+    const failure = deliveryFailure(payload);
+    if (failure) await applyDeliveryFailure(db, tenantId, failure);
+    else if (isStatus) await applyStatus(db, tenantId, integ.id, payload);
     else if (type === "ReceivedCallback" && messageId) await applyMessage(db, integ, payload, messageId, isEdit);
     else if (/disconnect/i.test(type)) await db.from("integrations").update({ status: "desconectado", paused: true, last_error: "Instância desconectada (callback)" }).eq("id", integ.id);
     else if (/connect/i.test(type)) await db.from("integrations").update({ status: "conectado", paused: false, last_error: null }).eq("id", integ.id);
@@ -222,6 +224,23 @@ export async function handleWebhook(secret: string, payload: J) {
     throw e;
   }
   return { status: 200 as const };
+}
+
+// A Z-API aceita o pedido e só depois avisa que não entregou (ex.: termos de botões não aceitos no painel).
+// Marca como falha com o motivo; mensagem com botões recusada é reenviada uma vez como texto com opções numeradas.
+async function applyDeliveryFailure(db: DB, tenantId: string, f: { messageId: string; error: string; buttonsTerms: boolean }) {
+  const reason = f.buttonsTerms ? "WhatsApp recusou os botões (aceite os termos de botões no painel da Z-API). Reenviado como texto com opções numeradas." : `WhatsApp não entregou: ${f.error}`;
+  const { data: out } = await db.from("outbox").select("id,tenant_id,target,conversation_id,payload").eq("tenant_id", tenantId).eq("provider_id", f.messageId).maybeSingle();
+  if (out) await db.from("outbox").update({ status: "falhou", error: reason, updated_at: new Date().toISOString() }).eq("id", out.id);
+  const { data: msg } = await db.from("messages").select("id").eq("tenant_id", tenantId).eq("provider_message_id", f.messageId).maybeSingle();
+  if (msg) await db.from("messages").update({ status: "falhou", status_rank: 0 }).eq("id", msg.id);
+  const p = (out?.payload ?? {}) as { text?: string; buttons?: { id: string; label: string }[]; messageId?: string; conversationId?: string };
+  if (out && f.buttonsTerms && p.text && p.buttons?.length) {
+    const text = buttonsAsText(p.text, p.buttons);
+    const { data: copy } = out.conversation_id ? await db.from("messages").insert({ tenant_id: tenantId, conversation_id: out.conversation_id, from_me: true, sent_by: "sistema", body: text, status: "pendente" }).select("id").single() : { data: null };
+    await enqueue(db, { tenant_id: tenantId, action_key: `fallback-text:${out.id}`, kind: "manual", target: out.target, conversation_id: out.conversation_id, payload: { text, ...(copy ? { messageId: copy.id } : {}), conversationId: p.conversationId } });
+    await processOutbox(3);
+  }
 }
 
 async function applyStatus(db: DB, tenantId: string, integrationId: string, p: J) {

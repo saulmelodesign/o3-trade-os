@@ -2,6 +2,7 @@ import { AssistantSettings } from "./assistente";
 import { AccountSettings } from "@/components/revenue/account-settings";
 import { PrivacySettingsSection } from "@/components/revenue/privacy-settings";
 import { BrandSettingsSection } from "@/components/revenue/brand-settings";
+import { QuarterGoalsSection } from "@/components/revenue/quarter-goals";
 import { SellerConnectionsSection } from "@/components/revenue/seller-connections";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -60,6 +61,7 @@ function Settings() {
           {section==='marca'&&<BrandSettingsSection/>}
           {section==='email'&&<div className="lg:col-span-2"><SenderSettings/></div>}
           {section==='operacao'&&<OpsSection/>}
+          {section==='pipeline'&&<QuarterGoalsSection/>}
           {section==='pipeline'&&<section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
             <h2 className="mb-1 text-sm font-semibold">Etapas do pipeline</h2>
             <p className="mb-3 text-xs text-muted-foreground">Nome e probabilidade de fechamento (%) usada no forecast ponderado.</p>

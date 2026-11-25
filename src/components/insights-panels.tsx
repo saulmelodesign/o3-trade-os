@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getCommunityInsights, getGroupInsights, getSupportInsights } from "@/lib/group-insights.functions";
+import { MoodGauge } from "@/components/revenue/mood-gauge";
 
 const DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const PERIODS = [
@@ -218,19 +219,7 @@ export function SupportMoodPanel({ groupId,tenantId }: { groupId: string;tenantI
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">Análise de sentimento</p>
-                {([
-                  ["Positivo", s.sentiment.positive, "bg-emerald-500"],
-                  ["Neutro", s.sentiment.neutral, "bg-muted-foreground/40"],
-                  ["Negativo", s.sentiment.negative, "bg-destructive"],
-                ] as const).map(([l, v, c]) => (
-                  <div key={l} className="flex items-center gap-2 text-xs">
-                    <span className="w-16 text-muted-foreground">{l}</span>
-                    <div className="h-2 flex-1 rounded-full bg-muted">
-                      <div className={cn("h-2 rounded-full", c)} style={{ width: `${v}%` }} />
-                    </div>
-                    <span className="w-9 text-right font-medium">{v}%</span>
-                  </div>
-                ))}
+                <MoodGauge sentiment={s.sentiment} />
 
                 <p className="pt-2 text-xs font-medium text-muted-foreground">Tópicos de atrito</p>
                 {s.frictionTopics.length === 0 ? (
