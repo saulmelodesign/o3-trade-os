@@ -4,12 +4,12 @@ import { ArrowRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Topo padrão do MVP: título grande, subtítulo e ações à direita. */
-export function PageHeading({ title, subtitle, actions, meta }: { title: string; subtitle?: ReactNode; actions?: ReactNode; meta?: ReactNode }) {
+/** O subtítulo não é exibido (telas mais enxutas); a prop fica por compatibilidade. */
+export function PageHeading({ title, actions, meta }: { title: string; subtitle?: ReactNode; actions?: ReactNode; meta?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-tight md:text-[27px]">{title}</h1>
-        {subtitle && <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>}
         {meta}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

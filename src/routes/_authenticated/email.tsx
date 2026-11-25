@@ -4,12 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Mail, Monitor, Plus, Save, Search, Settings, Smartphone, Sparkles, Workflow } from "lucide-react";
 import { toast } from "sonner";
-import { AudienceForm, CreateEmailWithAI } from "@/components/revenue/email-audience";
+import { AudienceForm, CreateEmailWithAI, TestEmailButton } from "@/components/revenue/email-audience";
 import { Badge, Banner, Page, PageHeading, Section, StatGrid } from "@/components/revenue/page";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
-  campaignPreview, requestEmailOptin, sendCampaignTest, cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
+  campaignPreview, requestEmailOptin, cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
   emailDomainHealth, reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate, updateEmailCampaign, sendTemplateTest,
 } from "@/lib/email.functions";
 import { getBrand } from "@/lib/brand.functions";
@@ -53,15 +53,7 @@ function EmailPage() {
   if (q.error || !q.data) return <Page><ErrorState message={(q.error as Error)?.message ?? "Erro"} /></Page>;
   const d = q.data;
   if (flow) return <EmailFlow key={flow.key} initial={flow} templates={d.templates} campaigns={d.campaigns as Camp[]} onExit={(toList) => { setFlow(null); if (toList) setTab("campanhas"); }} />;
-  if (editing) {
-    const t = d.templates.find((x) => x.id === editing) ?? null;
-    return (
-      <Page>
-        <PageHeading title={t ? `Editar e-mail · ${t.name}` : "Criar e-mail"} subtitle="Edite à esquerda; a prévia ao lado mostra exatamente o que o contato recebe." actions={<Button variant="outline" size="sm" onClick={() => setEditing(null)}><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Button>} />
-        <Editor key={`${editing}-${t?.current_version ?? 0}`} tpl={t} onSaved={(id) => setEditing(id)} />
-      </Page>
-    );
-  }
+  if (editing) return <TemplateEditPage key={editing} tpl={d.templates.find((x) => x.id === editing) ?? null} onSaved={setEditing} onBack={() => setEditing(null)} />;
   const marketing = d.templates.filter((t) => t.kind === "marketing");
   const ops = d.templates.filter((t) => t.kind !== "marketing");
   const camps = d.campaigns.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase()));
@@ -183,7 +175,7 @@ function SenderCard({ sender }: { sender: { from: string | null; replyTo?: strin
 }
 
 type Tpl = { id: string; name: string; kind: string; purpose: string | null; current_version: number; versions: { version: number; mode: string; subject: string; preheader: string | null; blocks: unknown; html: string | null; created_at: string }[] };
-type FlowHooks = { register: (save: () => Promise<string | null>) => void; onNext: () => void };
+type FlowHooks = { register: (save: () => Promise<string | null>) => void; onNext?: () => void };
 function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSaved: (id: string) => void; flow?: FlowHooks; forceMarketing?: boolean }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailTemplate);
@@ -199,8 +191,6 @@ function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSav
   const [html, setHtml] = useState(v?.html ?? "");
   const [device, setDevice] = useState<"desk" | "mob">("desk");
   const [ai, setAi] = useState(false);
-  const testFn = useServerFn(sendTemplateTest);
-  const [testing, setTesting] = useState(false);
   // salva só quando algo mudou: navegar entre etapas não cria versões vazias
   const snap = JSON.stringify([name, kind, mode, subject, preheader, b, html]);
   const saved = useRef(tpl ? snap : "");
@@ -251,12 +241,7 @@ function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSav
           ) : <Textarea rows={14} className="font-mono text-xs" value={html} onChange={(e) => setHtml(e.target.value)} placeholder="<table>…</table>" aria-label="HTML" />}
           <p className="text-xs text-muted-foreground">Variáveis permitidas: {EMAIL_VARS.map((x) => `{{${x}}}`).join(", ")}. Scripts, formulários e iframes são removidos.</p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={testing} onClick={async () => {
-              setTesting(true);
-              try { const id = await doSave(); if (id) await run(testFn({ data: { tenantId: tenant.id, templateId: id } }), (x) => x.status === "aceito" || x.status === "entregue" ? `Teste enviado para ${x.to}` : `Teste: ${x.reason ?? x.status}`); }
-              finally { setTesting(false); }
-            }}><Mail className="mr-1 h-4 w-4" />{testing ? "Enviando teste…" : "Enviar teste para mim"}</Button>
-            {flow ? <Button size="sm" onClick={flow.onNext}>Continuar para revisão →</Button>
+            {flow?.onNext ? <Button size="sm" onClick={flow.onNext}>Continuar para revisão →</Button>
               : <Button size="sm" onClick={async () => { const id = await doSave(); if (id) onSaved(id); }}>Salvar nova versão</Button>}
           </div>
         </div>
@@ -290,6 +275,29 @@ function LeadPicker({ picked, setPicked }: { picked: Lead[]; setPicked: (l: Lead
           </label>)}
       </div>
     </div>
+  );
+}
+
+/** Envia a versão atual do modelo (salvando antes o que mudou) para os e-mails escolhidos. */
+function useSendTest(getTemplateId: () => Promise<string | null>) {
+  const tenant = useActiveTenant();
+  const fn = useServerFn(sendTemplateTest);
+  const run = useAction();
+  return async (to: string[]) => {
+    const id = await getTemplateId();
+    if (!id) return;
+    await run(fn({ data: { tenantId: tenant.id, templateId: id, to } }), (x) => x.failed.length ? `Teste: ${x.reason}` : `Teste enviado para ${x.sent.join(", ")}`);
+  };
+}
+
+function TemplateEditPage({ tpl, onSaved, onBack }: { tpl: Tpl | null; onSaved: (id: string) => void; onBack: () => void }) {
+  const save = useRef<() => Promise<string | null>>(async () => tpl?.id ?? null);
+  const sendTest = useSendTest(() => save.current());
+  return (
+    <Page>
+      <PageHeading title={tpl ? `Editar e-mail · ${tpl.name}` : "Criar e-mail"} actions={<><Button variant="outline" size="sm" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Button><TestEmailButton onSend={sendTest} /></>} />
+      <Editor key={`${tpl?.id ?? "new"}-${tpl?.current_version ?? 0}`} tpl={tpl} onSaved={onSaved} flow={{ register: (f) => { save.current = f; } }} />
+    </Page>
   );
 }
 
@@ -366,6 +374,7 @@ function EmailFlow({ initial, templates, campaigns, onExit }: { initial: Flow; t
       setStep(to);
     } finally { setBusy(false); }
   };
+  const sendTest = useSendTest(async () => (step === "write" ? saveTpl.current() : tplId));
   const saveDraft = async () => {
     setBusy(true);
     try {
@@ -377,9 +386,10 @@ function EmailFlow({ initial, templates, campaigns, onExit }: { initial: Flow; t
   };
   return (
     <Page>
-      <PageHeading title={step === "write" ? (tpl ? `E-mail · ${tpl.name}` : "Novo e-mail") : step === "review" ? "Revisar destinatários" : "Enviar agora ou agendar"} subtitle="Navegue entre as etapas quando quiser; o que mudou é salvo ao trocar de etapa."
+      <PageHeading title={step === "write" ? (tpl ? `E-mail · ${tpl.name}` : "Novo e-mail") : step === "review" ? "Revisar destinatários" : "Enviar agora ou agendar"}
         actions={<>
           <Button variant="outline" size="sm" onClick={() => onExit(false)} disabled={busy}><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Button>
+          <TestEmailButton onSend={sendTest} disabled={busy} />
           {draftOnly && <Button variant="outline" size="sm" onClick={saveDraft} disabled={busy}><Save className="mr-1 h-4 w-4" />{busy ? "Salvando…" : "Salvar rascunho"}</Button>}
         </>} />
       <Steps step={step} onGo={go} busy={busy} />
@@ -406,7 +416,6 @@ function useCampaignReview(id: string | undefined, version: string) {
 
 function ReviewStep({ campaignId, audKey, draftOnly, ensure, form, onEdit, onNext }: { campaignId?: string; audKey: string; draftOnly: boolean; ensure: () => Promise<string | null>; form: React.ReactNode; onEdit: () => void; onNext: () => void }) {
   const tenant = useActiveTenant();
-  const test = useServerFn(sendCampaignTest);
   const optin = useServerFn(requestEmailOptin);
   const run = useAction();
   // contagem ao vivo: salva o rascunho um instante depois de cada mudança nos destinatários
@@ -429,7 +438,6 @@ function ReviewStep({ campaignId, audKey, draftOnly, ensure, form, onEdit, onNex
             </div>)}
           <div className="mt-4 flex flex-wrap gap-2">
             <Button size="sm" variant="ghost" onClick={onEdit}>Editar e-mail</Button>
-            {campaignId && <Button size="sm" variant="outline" onClick={() => run(test({ data: { tenantId: tenant.id, id: campaignId } }), (x) => x.status === "aceito" ? `Teste enviado para ${x.to}` : `Teste: ${x.reason ?? x.status}`)}>Enviar teste para mim</Button>}
             <Button size="sm" onClick={onNext}>Continuar para envio →</Button>
           </div>
         </Card>

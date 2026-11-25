@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, Loader2, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, Mail, Sparkles, X } from "lucide-react";
 import { emailLists, generateEmailDraft } from "@/lib/email.functions";
 import { LEGAL_BASES, type CampaignAudience, type LegalBasis, type SimpleEmail } from "@/lib/email-core";
 import { useActiveTenant } from "@/hooks/use-tenant";
@@ -156,5 +156,34 @@ export function CreateEmailWithAI({ open, onOpenChange, onApply }: { open: boole
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Teste no topo da página: vai para o seu e-mail ou para até 5 endereços que você informar. */
+export function TestEmailButton({ onSend, disabled }: { onSend: (to: string[]) => Promise<void>; disabled?: boolean }) {
+  const [me, setMe] = useState("");
+  const [to, setTo] = useState("");
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <Popover open={open} onOpenChange={(v) => { setOpen(v); if (v && !me) import("@/integrations/supabase/client").then(({ supabase }) => supabase.auth.getUser()).then(({ data }) => { const e = data.user?.email ?? ""; setMe(e); setTo((t) => t || e); }); }}>
+      <PopoverTrigger asChild><Button variant="outline" size="sm" disabled={disabled}><Mail className="mr-1 h-4 w-4" />Enviar teste</Button></PopoverTrigger>
+      <PopoverContent align="end" className="w-80 space-y-2 text-sm">
+        <label htmlFor="test-to" className="font-medium">Enviar teste para</label>
+        <Input id="test-to" value={to} onChange={(e) => { setTo(e.target.value); setErr(""); }} placeholder="voce@azify.com, outra@empresa.com" onKeyDown={(e) => { if (e.key === "Enter") (e.currentTarget.form ?? e.currentTarget.parentElement?.querySelector("button[data-send]") as HTMLButtonElement | null)?.click(); }} />
+        <p className="text-xs text-muted-foreground">Separe por vírgula, até 5 e-mails. O assunto chega com "[Teste]".</p>
+        {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
+        <Button data-send size="sm" className="w-full" disabled={busy} onClick={async () => {
+          const list = to.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+          if (!list.length) return setErr("Informe ao menos um e-mail.");
+          const bad = list.find((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+          if (bad) return setErr(`E-mail inválido: ${bad}`);
+          if (list.length > 5) return setErr("No máximo 5 e-mails.");
+          setBusy(true);
+          try { await onSend(list); setOpen(false); } finally { setBusy(false); }
+        }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}{busy ? "Enviando…" : "Enviar teste"}</Button>
+      </PopoverContent>
+    </Popover>
   );
 }
