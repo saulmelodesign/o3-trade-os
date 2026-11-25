@@ -5,7 +5,7 @@ import { PrivacySettings, publicPrivacyConfig } from "./privacy-core";
 
 export const getPrivacySettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ tenantId: z.string().uuid() }))
+  .inputValidator(z.object({ tenantId: z.string().regex(/^[0-9a-f-]{36}$/i, "Empresa inválida") }))
   .handler(async ({ data, context }) => {
     const { data: member, error: denied } = await context.supabase.rpc("is_tenant_member", { _tenant: data.tenantId });
     if (denied || !member) throw new Error("Sem acesso a esta empresa");
@@ -16,7 +16,7 @@ export const getPrivacySettings = createServerFn({ method: "POST" })
 
 export const savePrivacySettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ tenantId: z.string().uuid(), config: PrivacySettings }))
+  .inputValidator(z.object({ tenantId: z.string().regex(/^[0-9a-f-]{36}$/i, "Empresa inválida"), config: PrivacySettings }))
   .handler(async ({ data, context }) => {
     const { data: allowed, error: denied } = await context.supabase.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] });
     if (denied || !allowed) throw new Error("Somente admin ou gestor pode editar a privacidade");

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanBrand } from "./email-core";
 
-const uuid = z.string().uuid();
+// IDs de empresa podem não seguir a versão RFC do UUID (ex.: 00000000-…-00000000d001): só o formato importa
+const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, "Empresa inválida");
 async function manager(sb: { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> }, tenantId: string) {
   const { data, error } = await sb.rpc("has_tenant_role", { _tenant: tenantId, _roles: ["admin", "gestor"] });
   if (error || !data) throw new Error("Somente admin ou gestor pode editar a marca");
