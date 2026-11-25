@@ -31,6 +31,7 @@ const moodLabel = (s: SupportOverview["sentiment"]) => !s ? "—" : s.negative >
 
 export function SupportStatRow({ data, link }: { data: SupportOverview | undefined; link?: boolean }) {
   const items = [
+    { label: "Média por grupo", value: data?.averageMessagesPerGroup == null ? "—" : data.averageMessagesPerGroup.toLocaleString("pt-BR"), hint: `${data?.messagesAnalyzed ?? 0} mensagens · ${data?.groupsAnalyzed ?? 0}/${data?.groups ?? 0} grupos`, icon: MessageSquareReply },
     { label: "Pendências", value: data?.pending.length ?? "—", hint: "perguntas sem resposta", icon: HelpCircle },
     { label: "Sentimento", value: moodLabel(data?.sentiment ?? null), hint: data?.sentiment ? `${data.sentiment.positive}% pos · ${data.sentiment.neutral}% neu · ${data.sentiment.negative}% neg` : "sem leitura", icon: Smile },
     { label: "Grupos com alerta", value: data?.alertGroups.length ?? "—", hint: `de ${data?.groups ?? 0} grupos de suporte`, icon: AlertTriangle },
@@ -38,7 +39,7 @@ export function SupportStatRow({ data, link }: { data: SupportOverview | undefin
     { label: "Taxa de resposta", value: rate(data?.responseRate ?? null), hint: "perguntas respondidas", icon: MessageSquareReply },
   ];
   return (
-    <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+    <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
       {items.map((s) => {
         const body = (<>
           <div className="flex items-start justify-between text-[13px] text-muted-foreground"><span>{s.label}</span><s.icon className="h-4 w-4 text-primary" /></div>
@@ -60,6 +61,7 @@ export function SupportInsightsPanel() {
   return (
     <div className="space-y-4">
       <SupportStatRow data={d} />
+      {d && <p className="text-xs text-muted-foreground">Últimos 7 dias · {d.groupsAnalyzed} de {d.groups} grupos com mensagens analisadas · sentimento médio ponderado pelo volume de mensagens. Novas mensagens atualizam a análise; grupos sem novidades reaproveitam a leitura.</p>}
       {q.isLoading && <p className="text-sm text-muted-foreground">Carregando insights…</p>}
       {q.error && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
       {d && (

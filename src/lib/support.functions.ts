@@ -148,6 +148,9 @@ export const createTicketFromGroup = createServerFn({ method: "POST" })
 // ---------- Indicadores consolidados dos grupos de suporte (Suporte + Visão geral usam a mesma função) ----------
 export type SupportOverview = {
   groups: number;
+  groupsAnalyzed: number;
+  messagesAnalyzed: number;
+  averageMessagesPerGroup: number | null;
   pending: { text: string; sender: string | null; at: string; group: string }[];
   sentiment: { positive: number; neutral: number; negative: number } | null;
   alertGroups: { id: string; name: string; reason: string }[];
@@ -202,6 +205,9 @@ export const getSupportOverview = createServerFn({ method: "POST" })
     const solutions = mergeCommon((pb ?? []).map((p) => ({ text: p.title, group: p.group_id, detail: p.content })));
     return {
       groups: groups.length,
+      groupsAnalyzed: ok.length,
+      messagesAnalyzed: ok.reduce((a, x) => a + x.r.analyzed, 0),
+      averageMessagesPerGroup: ok.length ? Math.round(ok.reduce((a, x) => a + x.r.analyzed, 0) / ok.length * 10) / 10 : null,
       pending: ok.flatMap((x) => x.r.pending.map((p) => ({ ...p, group: x.g.name ?? "Grupo" }))).sort((a, b) => a.at.localeCompare(b.at)).slice(0, 12),
       sentiment: total ? { positive: w("positive"), neutral: w("neutral"), negative: w("negative") } : null,
       alertGroups,

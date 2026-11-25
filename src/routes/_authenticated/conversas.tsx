@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/conversas")({
 });
 
 const HANDLING = { ia: { label: "Assistente", icon: Bot, tone: "primary" }, humano: { label: "Humano", icon: UserCheck, tone: "ok" }, espera: { label: "Aguardando humano", icon: Hourglass, tone: "warn" } } as const;
-const STATUS_LABEL: Record<string, string> = { pendente: "enviando…", enviado: "enviado", entregue: "entregue", lido: "lido", reproduzido: "ouvido", falhou: "falhou", incerto: "incerto", suprimido: "bloqueado", received: "", nota: "nota interna" };
+const STATUS_LABEL: Record<string, string> = { pendente: "enviando…", enviado: "aceito pelo provedor · entrega não confirmada", entregue: "entregue", lido: "lido", reproduzido: "ouvido", falhou: "falhou", incerto: "incerto", suprimido: "bloqueado", received: "", nota: "nota interna" };
 
 function Inbox() {
   const tenant = useActiveTenant();
@@ -143,10 +143,10 @@ function Thread({ conv }: { conv: Record<string, any> }) {
       <form className="space-y-2 border-t p-3" onSubmit={async (e) => {
         e.preventDefault(); if (!text.trim()) return; setBusy(true);
         const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid(), buttons: withButtons && !internal ? [...WARMUP_BUTTONS] : undefined } }));
-        if (r) { setText(""); setWithButtons(false); if (r.status === "falhou" || r.status === "incerto" || r.status === "suprimido") setInfo(`Status do envio: ${STATUS_LABEL[r.status]}`); else setInfo(null); }
+        if (r) { setText(""); setWithButtons(false); if (r.status === "falhou" || r.status === "incerto" || r.status === "suprimido") setInfo(`Status do envio: ${STATUS_LABEL[r.status]}`); else if (r.status === "enviado") setInfo("Aceito pelo provedor. Aguarde o status entregue; confira o número do destinatário se ele não chegar."); else setInfo(null); }
         setBusy(false);
       }}>
-        {info && <p className="text-xs text-destructive">{info}</p>}
+        {info && <p className="text-xs text-muted-foreground" role="status">{info}</p>}
         {!conv.is_group && !internal && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Sparkles className="h-3.5 w-3.5" />Sugestões</span>

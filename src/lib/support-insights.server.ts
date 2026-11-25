@@ -33,7 +33,6 @@ const EMPTY: SupportInsights = {
   pending: [],
 };
 
-const CACHE_MS = 6 * 3_600_000;
 type NativeScope = {messages:{body:string|null;sender_name:string|null;sender_phone:string|null;sent_at:string;from_me:boolean}[];userId:string;sourceId:string;playbook?:string};
 
 export async function getSupportInsightsImpl(groupId: string, days: number, force = false, native?:NativeScope): Promise<SupportInsights> {
@@ -63,23 +62,10 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
     '{"sentiment":{"positive":int,"neutral":int,"negative":int},"criticalUsers":[{"name":str,"phone":str|null,"reason":str,"severity":"alta"|"media"|"baixa"}],"frictionTopics":[{"topic":str,"severity":"alta"|"media"|"baixa","score":int 0-100}],"summary":[str],"actions":[str]}. ' +
     "sentiment em porcentagens somando 100. criticalUsers = membros com humor negativo/irritados/insatisfeitos (máx 8). frictionTopics = problemas recorrentes (máx 5). summary = 3 tópicos curtos do que aconteceu. actions = 3 ações recomendadas. Ignore mensagens da EMPRESA no humor. Tudo em português.";
 
-  // Reaproveita a última análise (até 6h) para economizar IA, salvo "Atualizar".
-  let cachedText: string | null = null;
-  if (!force) {
-    const { data: hit } = await supabaseAdmin
-      .from("ai_generations")
-      .select("generated_content, prompt")
-      .eq("generation_type", "support_insights")
-      .eq("source_id", `${native?.sourceId??groupId}:${days}`)
-      .gte("created_at", new Date(Date.now() - CACHE_MS).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    cachedText = hit?.generated_content ?? null;
-  }
-
   try {
-    const { text } = cachedText ? { text: cachedText } : await generateCached({
+    // O hash inclui o texto completo: mensagens novas atualizam a leitura;
+    // conversas idênticas reaproveitam o resultado sem consumir créditos.
+    const { text } = await generateCached({
       userId: native?.userId??"00000000-0000-0000-0000-000000000000",
       system,
       prompt: transcript,
