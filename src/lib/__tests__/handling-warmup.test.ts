@@ -44,3 +44,14 @@ describe("falha de entrega avisada pela Z-API", () => {
     expect(buttonsAsText("Oi", [])).toBe("Oi");
   });
 });
+
+import { handoffAction } from "../revenue-core";
+describe("humano → assistente", () => {
+  it("responde na hora quando o contato espera resposta", () => {
+    expect(handoffAction({ from: "humano", to: "ia", awaitingReply: true, aiEnabled: true })).toBe("responder");
+    expect(handoffAction({ from: "espera", to: "ia", awaitingReply: false, aiEnabled: true })).toBe("sem_pendencia");
+    expect(handoffAction({ from: "humano", to: "ia", awaitingReply: true, aiEnabled: false })).toBe("assistente_desligado");
+    expect(handoffAction({ from: "ia", to: "ia", awaitingReply: true, aiEnabled: true })).toBeNull();
+    expect(handoffAction({ from: "ia", to: "humano", awaitingReply: true, aiEnabled: true })).toBeNull();
+  });
+});

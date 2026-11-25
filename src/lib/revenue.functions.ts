@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ABM_TOUCHES, DEFAULT_BOOKING, needsAiReply, EVAL_CASES, asksForHuman, budgetLevel, generateSlots, isOptOut, planWaves, reminderTimes, renderTemplate, sanitizeBlocks, type BookingRules,
-  autoHandling, cleanChatButtons,
+  autoHandling, cleanChatButtons, handoffAction,
 } from "./revenue-core";
 import { sellerMayList } from "./seller-access";
 import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
@@ -207,12 +207,24 @@ export const setHandling = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
     await member(sb, data.tenantId, undefined, { seller: true });
+    const { data: before } = await sb.from("conversations").select("handling,awaiting_reply,integration_id,last_message_at").eq("id", data.conversationId).eq("tenant_id", data.tenantId).maybeSingle();
     const patch: Record<string, unknown> = { handling: data.handling, ai_generation_token: null };
     if (data.owner !== undefined) patch.owner_name = data.owner;
     if (data.queue) patch.queue = data.queue;
     const { error } = await sb.from("conversations").update(patch).eq("id", data.conversationId).eq("tenant_id", data.tenantId);
     if (error) throw new Error(error.message);
-    return { ok: true };
+    if (!before) return { ok: true, action: null };
+    // humano → assistente: a Gabi assume na hora (responde o que está pendente), sem esperar a próxima mensagem
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: integ } = before.integration_id ? await db.from("integrations").select("ai_enabled").eq("id", before.integration_id).maybeSingle() : { data: null };
+    const { data: agent } = await db.from("agent_versions").select("auto_enabled").eq("tenant_id", data.tenantId).order("version", { ascending: false }).limit(1).maybeSingle();
+    const action = handoffAction({ from: before.handling, to: data.handling, awaitingReply: !!before.awaiting_reply, aiEnabled: integ?.ai_enabled !== false && !!agent?.auto_enabled });
+    if (action === "responder") {
+      const { processOutbox, processJobs } = await import("./revenue.server");
+      await db.from("jobs").upsert({ tenant_id: data.tenantId, kind: "ai_reply", exec_key: `ai:${data.conversationId}:handoff:${Date.now()}`, payload: { conversationId: data.conversationId }, run_at: new Date().toISOString() }, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
+      await processJobs(3); await processOutbox(5);
+    }
+    return { ok: true, action };
   });
 
 // Simula um callback recebido no modo demo (passa pelo mesmo pipeline do webhook real).

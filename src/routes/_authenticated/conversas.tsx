@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/conversas")({
   component: Inbox,
 });
 
+const HANDOFF_MSG: Record<string, string> = { responder: "Assistente assumiu e já respondeu o contato", sem_pendencia: "Assistente assumiu. Nada pendente: responde na próxima mensagem do contato", assistente_desligado: "Assistente marcado, mas a resposta automática está desligada. Ative em Automação da Gabi" };
 const HANDLING = { ia: { label: "Assistente", icon: Bot, tone: "primary" }, humano: { label: "Humano", icon: UserCheck, tone: "ok" }, espera: { label: "Aguardando humano", icon: Hourglass, tone: "warn" } } as const;
 const STATUS_LABEL: Record<string, string> = { pendente: "enviando…", enviado: "aceito pelo provedor · entrega não confirmada", entregue: "entregue", lido: "lido", reproduzido: "ouvido", falhou: "falhou", incerto: "incerto", suprimido: "bloqueado", received: "", nota: "nota interna" };
 
@@ -205,7 +206,7 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
       <Card title="Atendimento">
         <div className="flex flex-wrap gap-2">
           {(Object.keys(HANDLING) as (keyof typeof HANDLING)[]).map((k) => (
-            <Button key={k} size="sm" variant={conv.handling === k ? "default" : "outline"} onClick={() => run(handle({ data: { tenantId: tenant.id, conversationId: conv.id, handling: k, owner: k === "humano" ? undefined : null } }), "Atualizado")}>{HANDLING[k].label}</Button>
+            <Button key={k} size="sm" variant={conv.handling === k ? "default" : "outline"} onClick={() => run(handle({ data: { tenantId: tenant.id, conversationId: conv.id, handling: k, owner: k === "humano" ? undefined : null } }), (r) => HANDOFF_MSG[r.action ?? ""] ?? "Atualizado")}>{HANDLING[k].label}</Button>
           ))}
         </div>
         <label className="mt-3 block text-xs text-muted-foreground">Fila / transferir</label>

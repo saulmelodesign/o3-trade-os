@@ -193,13 +193,24 @@ export async function promoteScheduledCampaigns() {
   }
 }
 
+/** E-mail de acesso no visual do modelo "Acesso à plataforma" (Transacionais); credenciais entram só na hora do envio. */
+export async function accountEmailHtml(tenantId: string, subject: string, message: string) {
+  const tpl = await transactionalTemplate(tenantId, "acesso_plataforma").catch(() => null);
+  if (!tpl || tpl.mode !== "simple") { const { renderAccountEmail } = await import('./account-email-template'); return renderAccountEmail(subject, message); }
+  const url = message.match(/https:\/\/[^\s]+/)?.[0];
+  const details = (url ? message.replace(/\n?.*https:\/\/[^\s]+.*$/m, "") : message).trim();
+  const b = tpl.blocks ?? {};
+  const blocks = { ...b, title: subject, text: [b.text?.trim(), details].filter(Boolean).join("\n\n"), ...(url ? { buttonLabel: b.buttonLabel || "Acessar Azify OS", buttonUrl: url } : {}) };
+  return renderEmail({ ...tpl, blocks }, {}, await tenantBrand(tenantId)).html;
+}
+
 /** Account credentials are sent directly; never saved in campaign queues or returned to the browser. */
 export async function sendAccountEmail(tenantId: string, to: string, subject: string, message: string) {
   const settings = await tenantEmailSettings(tenantId);
   const state = await domainStatus(settings.from, settings.sendConfirmedFrom);
   if (!state.verified) throw new Error(state.detail);
-  const { renderAccountEmail } = await import('./account-email-template');
-  const response = await gw('/emails', {method:'POST', body:JSON.stringify({from:settings.from,to:[to],subject,text:message,html:renderAccountEmail(subject,message)})});
+  const html = await accountEmailHtml(tenantId, subject, message);
+  const response = await gw('/emails', {method:'POST', body:JSON.stringify({from:settings.from,to:[to],subject,text:message,html,...(settings.replyTo?{reply_to:settings.replyTo}:{})})});
   if (!response.ok) throw new Error('O provedor não aceitou o e-mail de acesso ('+response.status+'). Confira o remetente em Configurações.');
   return {emailSent:true};
 }

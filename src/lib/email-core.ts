@@ -45,7 +45,7 @@ export type EmailKind = "marketing" | "transacional";
 export type Pref = { channel: string; purpose: string; status: string };
 
 /** Quem pode receber. Marketing exige aceite explícito; transacional só exige endereço não bloqueado. */
-export function emailEligibility(o: { kind: EmailKind; email: string | null; prefs: Pref[]; suppressed: string | null; contactOptedOut?: boolean }): { ok: true } | { ok: false; reason: string } {
+export function emailEligibility(o: { kind: EmailKind; email: string | null; prefs: Pref[]; suppressed: string | null; contactOptedOut?: boolean; basis?: LegalBasis }): { ok: true } | { ok: false; reason: string } {
   if (!o.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) return { ok: false, reason: "sem e-mail válido" };
   if (o.suppressed === "devolucao") return { ok: false, reason: "e-mail devolvido" };
   if (o.suppressed === "reclamacao") return { ok: false, reason: "reclamou de spam" };
@@ -53,7 +53,8 @@ export function emailEligibility(o: { kind: EmailKind; email: string | null; pre
   if (o.suppressed) return { ok: false, reason: "descadastrado" };
   if (o.contactOptedOut) return { ok: false, reason: "descadastrado" };
   const p = o.prefs.find((x) => x.channel === "email" && x.purpose === "marketing");
-  if (!p) return { ok: false, reason: "sem aceite de marketing" };
+  // legítimo interesse / contrato cobrem quem não tem registro; recusa e descadastro sempre valem
+  if (!p) return o.basis && o.basis !== "consent" ? { ok: true } : { ok: false, reason: "sem aceite de marketing" };
   if (p.status !== "opt_in") return { ok: false, reason: "recusou marketing" };
   return { ok: true };
 }
@@ -233,7 +234,8 @@ export function suggestEmails(signals: LeadSignal[], now = Date.now()) {
   return out.slice(0, 6);
 }
 
-export const TRANSACTIONAL_PRESETS: { purpose: string; name: string; subject: string; title: string; text: string }[] = [
+export const TRANSACTIONAL_PRESETS: { purpose: string; name: string; subject: string; title: string; text: string; buttonLabel?: string }[] = [
+  { purpose: "acesso_plataforma", name: "Acesso à plataforma", subject: "Seu acesso ao Azify OS", title: "Seu acesso ao Azify OS", text: "Esta é uma mensagem sobre o seu acesso ao Azify OS.", buttonLabel: "Acessar Azify OS" },
   { purpose: "pedido_aceite", name: "Pedido de aceite de e-mails", subject: "Podemos te mandar novidades da Azify?", title: "Quer receber nossas novidades?", text: "Olá, {{primeiro_nome}}.\n\nQueremos te enviar conteúdos, convites e novidades da Azify por e-mail. Só mandamos se você autorizar, e dá para sair quando quiser.\n\nSe topar, é só clicar no botão abaixo. Se não, ignore este e-mail: não enviaremos marketing." },
   { purpose: "inscricao_recebida", name: "Inscrição recebida", subject: "Recebemos sua inscrição", title: "Inscrição recebida", text: "Olá, {{primeiro_nome}}.\n\nRecebemos sua inscrição. Avisaremos assim que ela for confirmada." },
   { purpose: "inscricao_aprovada", name: "Inscrição aprovada", subject: "Sua inscrição foi confirmada", title: "Inscrição confirmada", text: "Olá, {{primeiro_nome}}.\n\nSua inscrição está confirmada. Até lá!" },
@@ -287,4 +289,52 @@ export function deliverabilityHeaders(kind: string, rowId: string, unsubUrl: str
   const h: Record<string, string> = { "X-Entity-Ref-ID": rowId };
   if (kind === "marketing") { h["List-Unsubscribe"] = `<${unsubUrl}>`; h["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"; }
   return h;
+}
+
+
+// ---------- Campanhas: destinatários por listas de segmentação ----------
+export type LegalBasis = "consent" | "legitimate_interest" | "contract";
+export const LEGAL_BASES: { value: LegalBasis; label: string; help: string }[] = [
+  { value: "consent", label: "Consentimento", help: "Só recebe quem aceitou receber e-mails de marketing." },
+  { value: "legitimate_interest", label: "Legítimo interesse", help: "Relacionamento existente com a empresa. Quem recusou ou se descadastrou continua fora." },
+  { value: "contract", label: "Execução de contrato", help: "Comunicação ligada a um contrato vigente, como clientes. Quem recusou ou se descadastrou continua fora." },
+];
+/** Lista de segmentação: "lifecycle:mql", "source:Site", "segment:Varejo". */
+export type ListRef = string;
+export type CampaignAudience = { mode?: "lists" | "all" | "pick"; include?: ListRef[]; exclude?: ListRef[]; contactIds?: string[]; basis?: LegalBasis; lifecycle?: string; companyId?: string };
+export type AudienceContact = { id: string; lifecycle: string | null; source: string | null; segment: string | null };
+export function contactInList(c: AudienceContact, ref: ListRef): boolean {
+  const i = ref.indexOf(":");
+  const kind = ref.slice(0, i), value = ref.slice(i + 1).toLowerCase();
+  const v = (kind === "lifecycle" ? c.lifecycle : kind === "source" ? c.source : kind === "segment" ? c.segment : null)?.toLowerCase();
+  return !!v && v === value;
+}
+/** Normaliza campanhas antigas ({lifecycle} ou {contactIds}) para o modelo de listas. */
+export function normalizeAudience(a: CampaignAudience | null | undefined): Required<Pick<CampaignAudience, "mode" | "include" | "exclude" | "basis">> & { contactIds: string[] } {
+  const x = a ?? {};
+  const mode = x.mode ?? (x.contactIds?.length ? "pick" : x.include?.length || x.lifecycle ? "lists" : "all");
+  const include = x.include ?? (x.lifecycle ? [`lifecycle:${x.lifecycle}`] : []);
+  return { mode, include, exclude: x.exclude ?? [], basis: x.basis ?? "consent", contactIds: x.contactIds ?? [] };
+}
+/** Toda a base, ou quem está em ao menos uma lista incluída; exclusões sempre vencem. */
+export function filterAudience<T extends AudienceContact>(all: T[], a: CampaignAudience): T[] {
+  const n = normalizeAudience(a);
+  let base: T[];
+  if (n.mode === "pick") { const ids = new Set(n.contactIds); base = all.filter((c) => ids.has(c.id)); }
+  else if (n.mode === "all") base = all;
+  else base = n.include.length ? all.filter((c) => n.include.some((r) => contactInList(c, r))) : [];
+  return n.exclude.length ? base.filter((c) => !n.exclude.some((r) => contactInList(c, r))) : base;
+}
+
+// ---------- Criar com IA ----------
+/** Lê a resposta da IA (JSON, às vezes dentro de ```json) e devolve só campos do editor simples. */
+export function parseAiEmail(raw: string): { subject: string; preheader: string; blocks: SimpleEmail } | null {
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(m[0]); } catch { return null; }
+  const t = (k: string, max: number) => (typeof o[k] === "string" ? (o[k] as string).trim().slice(0, max) : "");
+  const subject = t("subject", 200), text = t("text", 6000);
+  if (!subject || !text) return null;
+  return { subject, preheader: t("preheader", 200), blocks: { label: t("label", 60), title: t("title", 200), text, buttonLabel: t("buttonLabel", 60) } };
 }

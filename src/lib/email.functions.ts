@@ -87,7 +87,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
 // ================= E-mail nativo: modelos, campanhas, lead =================
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { TRANSACTIONAL_PRESETS, htmlToText, sanitizeEmailHtml, suggestEmails, transactionalPromoError, type LeadSignal, type SimpleEmail } from "./email-core";
+import { TRANSACTIONAL_PRESETS, htmlToText, sanitizeEmailHtml, suggestEmails, transactionalPromoError, filterAudience, normalizeAudience, parseAiEmail, type CampaignAudience, type LeadSignal, type SimpleEmail } from "./email-core";
 
 type DB = SupabaseClient<Database>;
 const str = (v: unknown, n = 500) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -114,6 +114,9 @@ export const emailOverview = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await access(sb, data.tenantId);
+    // modelos de operação (inclui o e-mail de acesso) aparecem já salvos para quem pode editar
+    const { data: canManage } = await sb.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] });
+    if (canManage) await installMissingPresets(sb, data.tenantId, context.userId).catch(() => 0);
     const [tpls, vers, camps, recs, sup] = await Promise.all([
       sb.from("email_templates").select("id,name,kind,purpose,current_version,updated_at").eq("tenant_id", data.tenantId).eq("archived", false).order("updated_at", { ascending: false }),
       sb.from("email_template_versions").select("template_id,version,mode,subject,preheader,blocks,html,created_at").eq("tenant_id", data.tenantId).order("version", { ascending: false }).limit(500),
@@ -218,49 +221,83 @@ export const saveEmailTemplate = createServerFn({ method: "POST" })
     return { id, version };
   });
 
+/** Instala os modelos de operação que faltam (idempotente por finalidade). */
+async function installMissingPresets(sb: DB, tenantId: string, userId: string) {
+  const { data: have } = await sb.from("email_templates").select("purpose").eq("tenant_id", tenantId).not("purpose", "is", null);
+  const got = new Set((have ?? []).map((x) => x.purpose));
+  let n = 0;
+  for (const p of TRANSACTIONAL_PRESETS) {
+    if (got.has(p.purpose)) continue;
+    const { data: t } = await sb.from("email_templates").insert({ tenant_id: tenantId, name: p.name, kind: "transacional", purpose: p.purpose, current_version: 1 }).select("id").single();
+    if (!t) continue;
+    await sb.from("email_template_versions").insert({ tenant_id: tenantId, template_id: t.id, version: 1, mode: "simple", subject: p.subject, blocks: { title: p.title, text: p.text, ...(p.buttonLabel ? { buttonLabel: p.buttonLabel } : {}), footer: "Você recebeu este e-mail por causa de uma ação sua conosco." }, created_by: userId });
+    n++;
+  }
+  return n;
+}
+
 export const installEmailPresets = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: { tenantId: string }) => ({ tenantId: str(i?.tenantId, 64) }))
   .handler(async ({ data, context }) => {
-    const sb = context.supabase;
-    await access(sb, data.tenantId, true);
-    let n = 0;
-    for (const p of TRANSACTIONAL_PRESETS) {
-      const { data: ex } = await sb.from("email_templates").select("id").eq("tenant_id", data.tenantId).eq("purpose", p.purpose).maybeSingle();
-      if (ex) continue;
-      const { data: t } = await sb.from("email_templates").insert({ tenant_id: data.tenantId, name: p.name, kind: "transacional", purpose: p.purpose, current_version: 1 }).select("id").single();
-      if (!t) continue;
-      await sb.from("email_template_versions").insert({ tenant_id: data.tenantId, template_id: t.id, version: 1, mode: "simple", subject: p.subject, blocks: { title: p.title, text: p.text, footer: "Você recebeu este e-mail por causa de uma ação sua conosco." }, created_by: context.userId });
-      n++;
-    }
-    return { installed: n };
+    await access(context.supabase, data.tenantId, true);
+    return { installed: await installMissingPresets(context.supabase, data.tenantId, context.userId) };
   });
 
-type Audience = { lifecycle?: string; contactIds?: string[]; companyId?: string };
+type Audience = CampaignAudience;
+const LIST_RE = /^(lifecycle|source|segment):.{1,80}$/;
+function cleanAudience(v: unknown): CampaignAudience {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const lists = (x: unknown) => (Array.isArray(x) ? x.filter((r): r is string => typeof r === "string" && LIST_RE.test(r)).slice(0, 50) : []);
+  const mode = o.mode === "all" || o.mode === "pick" ? o.mode : "lists";
+  const basis = o.basis === "legitimate_interest" || o.basis === "contract" ? o.basis : "consent";
+  return { mode, include: lists(o.include), exclude: lists(o.exclude), contactIds: mode === "pick" ? validPickedIds(o.contactIds) : [], basis };
+}
 async function audienceContacts(tenantId: string, a: Audience) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-  let q = db.from("contacts").select("id,name,company:companies(name)").eq("tenant_id", tenantId).limit(5000);
-  if (a.lifecycle) q = q.eq("lifecycle", a.lifecycle);
-  if (a.contactIds?.length) q = q.in("id", a.contactIds.slice(0, 200));
+  const n = normalizeAudience(a);
+  let q = db.from("contacts").select("id,name,lifecycle,source_last,opted_out_at,company:companies(name,segment)").eq("tenant_id", tenantId).is("archived_at", null).limit(5000);
+  if (n.mode === "pick") q = q.in("id", n.contactIds.slice(0, 200));
   if (a.companyId) q = q.eq("company_id", a.companyId);
-  const { data: cs } = await q;
-  const ids = (cs ?? []).map((c) => c.id);
+  const { data: raw } = await q;
+  const cs = filterAudience((raw ?? []).map((c) => ({ ...c, source: c.source_last, segment: (c.company as { segment: string | null } | null)?.segment ?? null })), n);
+  const ids = cs.map((c) => c.id);
   const [{ data: idn }, { data: prefs }, { data: sup }] = await Promise.all([
     ids.length ? db.from("contact_identities").select("contact_id,normalized_value").eq("tenant_id", tenantId).eq("channel", "email").in("contact_id", ids) : Promise.resolve({ data: [] as { contact_id: string; normalized_value: string }[] }),
     ids.length ? db.from("contact_preferences").select("contact_id,channel,purpose,status").eq("tenant_id", tenantId).in("contact_id", ids) : Promise.resolve({ data: [] as { contact_id: string; channel: string; purpose: string; status: string }[] }),
     db.from("email_suppressions").select("email,reason").eq("tenant_id", tenantId),
   ]);
   const { emailEligibility } = await import("./email-core");
-  return (cs ?? []).map((c) => {
+  return cs.map((c) => {
     const email = (idn ?? []).find((x) => x.contact_id === c.id)?.normalized_value ?? null;
-    const elig = emailEligibility({ kind: "marketing", email, prefs: (prefs ?? []).filter((p) => p.contact_id === c.id), suppressed: email ? (sup ?? []).find((s) => s.email === email.toLowerCase())?.reason ?? null : null });
-    return { id: c.id, name: c.name, company: (c.company as { name: string } | null)?.name ?? "", email, elig };
+    const mine = (prefs ?? []).filter((p) => p.contact_id === c.id);
+    const elig = emailEligibility({ kind: "marketing", email, prefs: mine, basis: n.basis, contactOptedOut: !!c.opted_out_at, suppressed: email ? (sup ?? []).find((s) => s.email === email.toLowerCase())?.reason ?? null : null });
+    const hasMarketingPref = mine.some((p) => p.channel === "email" && p.purpose === "marketing");
+    return { id: c.id, name: c.name, company: (c.company as { name: string } | null)?.name ?? "", email, elig, hasMarketingPref };
   });
 }
 
+/** Listas de segmentação disponíveis (etapa do funil, origem, segmento da empresa) com contagem. */
+export const emailLists = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string }) => ({ tenantId: str(i?.tenantId, 64) }))
+  .handler(async ({ data, context }) => {
+    await access(context.supabase, data.tenantId, true);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: cs } = await db.from("contacts").select("lifecycle,source_last,company:companies(segment)").eq("tenant_id", data.tenantId).is("archived_at", null).limit(20000);
+    const count: Record<string, number> = {};
+    const add = (k: string | null | undefined, v: string | null | undefined) => { if (v && v.trim()) { const key = `${k}:${v.trim()}`; count[key] = (count[key] ?? 0) + 1; } };
+    for (const c of cs ?? []) { add("lifecycle", c.lifecycle); add("source", c.source_last); add("segment", (c.company as { segment: string | null } | null)?.segment); }
+    const LIFE: Record<string, string> = { lead: "Leads", mql: "MQL", sql: "SQL", oportunidade: "Oportunidades", cliente: "Clientes" };
+    const GROUP: Record<string, string> = { lifecycle: "Etapa do funil", source: "Origem", segment: "Segmento da empresa" };
+    const lists = Object.entries(count).map(([ref, n]) => { const [k, ...rest] = ref.split(":"); const v = rest.join(":"); return { ref, group: GROUP[k], label: k === "lifecycle" ? LIFE[v] ?? v : v, count: n }; })
+      .sort((x, y) => x.group.localeCompare(y.group) || y.count - x.count).slice(0, 200);
+    return { total: (cs ?? []).length, lists };
+  });
+
 export const createEmailCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), name: str(i.name, 120), templateId: str(i.templateId, 64), audience: (i.audience as Audience)?.contactIds ? { contactIds: validPickedIds((i.audience as Audience).contactIds) } : { lifecycle: str((i.audience as Audience)?.lifecycle, 40) || undefined } }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), name: str(i.name, 120), templateId: str(i.templateId, 64), audience: cleanAudience(i.audience) }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await access(sb, data.tenantId, true);
@@ -269,6 +306,21 @@ export const createEmailCampaign = createServerFn({ method: "POST" })
     if (t.kind !== "marketing") throw new Error("Campanhas usam modelos de marketing");
     const { data: c, error } = await sb.from("email_campaigns").insert({ tenant_id: data.tenantId, name: data.name || "Campanha", template_id: t.id, template_version: t.current_version, audience: data.audience, created_by: context.userId }).select("id").single();
     if (error) throw new Error(error.message);
+    return { id: c.id };
+  });
+
+/** Rascunho: troca nome, modelo e destinatários enquanto a campanha não foi confirmada. */
+export const updateEmailCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64), name: str(i.name, 120), templateId: str(i.templateId, 64), audience: cleanAudience(i.audience) }))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await access(sb, data.tenantId, true);
+    const { data: t } = await sb.from("email_templates").select("id,kind,current_version").eq("tenant_id", data.tenantId).eq("id", data.templateId).maybeSingle();
+    if (!t || !t.current_version || t.kind !== "marketing") throw new Error("Escolha um modelo de marketing salvo");
+    const { data: c, error } = await sb.from("email_campaigns").update({ name: data.name || "Campanha", template_id: t.id, template_version: t.current_version, audience: data.audience, updated_at: new Date().toISOString() }).eq("tenant_id", data.tenantId).eq("id", data.id).eq("status", "rascunho").select("id").maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!c) throw new Error("Campanha já confirmada: crie outra para mudar os destinatários");
     return { id: c.id };
   });
 
@@ -306,6 +358,12 @@ export const confirmEmailCampaign = createServerFn({ method: "POST" })
     for (let i = 0; i < rows.length; i += 500) {
       const { error } = await supabaseAdmin.from("email_recipients").upsert(rows.slice(i, i + 500), { onConflict: "tenant_id,idempotency_key", ignoreDuplicates: true });
       if (error) throw new Error(error.message);
+    }
+    // base legal fica registrada em quem ainda não tinha essa informação (como no RD Station)
+    const basis = normalizeAudience(c.audience as Audience).basis;
+    if (basis !== "consent") {
+      const fresh = list.filter((x) => x.elig.ok && !x.hasMarketingPref).map((x) => ({ tenant_id: data.tenantId, contact_id: x.id, channel: "email", purpose: "marketing", status: "opt_in", legal_basis: basis, source: `campanha:${c.id}`, evidence_at: new Date().toISOString() }));
+      for (let i = 0; i < fresh.length; i += 500) await supabaseAdmin.from("contact_preferences").insert(fresh.slice(i, i + 500));
     }
     await sb.from("email_campaigns").update({ status: runAt > new Date().toISOString() ? "agendada" : "enviando", scheduled_at: runAt, confirmed_by: context.userId, confirmed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", c.id);
     return { queued: rows.filter((r) => r.status === "pendente").length, suppressed: rows.filter((r) => r.status !== "pendente").length };
@@ -534,4 +592,20 @@ export const emailDomainHealth = createServerFn({ method: "POST" })
     await access(context.supabase, data.tenantId);
     const { tenantEmailSettings, domainHealth } = await import("./email.server");
     return domainHealth((await tenantEmailSettings(data.tenantId)).from);
+  });
+
+/** Criar com IA: gera assunto, pré-cabeçalho e corpo no editor simples (não envia nada). */
+export const generateEmailDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), brief: str(i.brief, 2000), goal: str(i.goal, 60), tone: str(i.tone, 60) }))
+  .handler(async ({ data, context }) => {
+    await access(context.supabase, data.tenantId, true);
+    if (data.brief.length < 10) throw new Error("Descreva o e-mail em pelo menos uma frase");
+    const { generateCached } = await import("./ai.server");
+    const system = "Você escreve e-mails de marketing B2B em português do Brasil para a Azify, infraestrutura financeira para empresas. Tom claro, direto e humano, sem exageros, sem emojis, sem promessas que não estejam no briefing. Comece o texto com 'Olá, {{primeiro_nome}}.' Use parágrafos curtos separados por linha em branco. Não invente números, preços nem datas. Responda SOMENTE com JSON: {\"subject\": até 60 caracteres, \"preheader\": até 90, \"label\": etiqueta curta, \"title\": título, \"text\": corpo, \"buttonLabel\": chamada do botão em até 3 palavras}.";
+    const prompt = `Objetivo: ${data.goal || "informar"}\nTom: ${data.tone || "profissional"}\nBriefing: ${data.brief}`;
+    const r = await generateCached({ userId: context.userId, system, prompt, generationType: "email_draft", sourceType: "tenant", sourceId: data.tenantId });
+    const out = parseAiEmail(r.text);
+    if (!out) throw new Error("A IA não devolveu um e-mail utilizável. Tente reformular o briefing.");
+    return out;
   });

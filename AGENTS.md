@@ -26,3 +26,5 @@
 - Conversation handling "ia" changes only by a manual switch; automatic events go through revenue-core autoHandling and just flag the queue — the user wants the assistant kept on until a human switches back.
 - Support groups (category suporte) are shown only in /suporte; group conversation/insights panels live in src/components/revenue/group-panels.tsx shared with Comunidade.
 - Group category lives in community_groups.category (tenant-scoped, RLS); whatsapp_groups.category is only a legacy mirror for playbook learning.
+- E-mail campaign audience lives in email_campaigns.audience as { mode: lists|all|pick, include, exclude, contactIds, basis }; lists are derived refs (lifecycle:/source:/segment:) filtered by email-core filterAudience, and a non-consent legal basis is written to contact_preferences only after confirmation, for leads without a record. Refusal/unsubscribe always win.
+- Switching a conversation to the assistant (setHandling → revenue-core handoffAction) replies immediately when the contact is awaiting a reply; the access e-mail uses the "acesso_plataforma" transactional template, with credentials injected only at send time.

@@ -328,6 +328,13 @@ export function stuckOutboxAction(it: { attempts: number; echoed: boolean }): "e
 }
 
 /** Assistente precisa responder: IA ativa, última mensagem do cliente, entre 30s e 10min. */
+/** Ao passar a conversa para o assistente: responde já se o contato espera resposta. */
+export function handoffAction(c: { from: string; to: string; awaitingReply: boolean; aiEnabled: boolean }): "responder" | "sem_pendencia" | "assistente_desligado" | null {
+  if (c.to !== "ia" || c.from === "ia") return null;
+  if (!c.aiEnabled) return "assistente_desligado";
+  return c.awaitingReply ? "responder" : "sem_pendencia";
+}
+
 export function needsAiReply(c: { handling: string; awaitingReply: boolean; lastMessageAt: number }, now: number): boolean {
   const age = now - c.lastMessageAt;
   return c.handling === "ia" && c.awaitingReply && age >= 30000 && age <= 600000;

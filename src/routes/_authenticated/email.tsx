@@ -1,17 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Mail, Monitor, Plus, Search, Settings, Smartphone, Workflow } from "lucide-react";
+import { ArrowLeft, Mail, Monitor, Plus, Save, Search, Settings, Smartphone, Sparkles, Workflow } from "lucide-react";
+import { toast } from "sonner";
+import { AudienceForm, CreateEmailWithAI } from "@/components/revenue/email-audience";
 import { Badge, Banner, Page, PageHeading, Section, StatGrid } from "@/components/revenue/page";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
   campaignPreview, requestEmailOptin, sendCampaignTest, cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
-  emailDomainHealth, reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate,
+  emailDomainHealth, reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate, updateEmailCampaign,
 } from "@/lib/email.functions";
 import { getBrand } from "@/lib/brand.functions";
-import { DEFAULT_BRAND, EMAIL_LOGO_PATH, EMAIL_ORIGIN, EMAIL_VARS, pct, renderSimpleEmail, renderVars, sanitizeEmailHtml, type CampaignMetrics, type SimpleEmail } from "@/lib/email-core";
+import { DEFAULT_BRAND, EMAIL_LOGO_PATH, EMAIL_ORIGIN, EMAIL_VARS, pct, renderSimpleEmail, renderVars, sanitizeEmailHtml, normalizeAudience, type CampaignAudience, type CampaignMetrics, type SimpleEmail } from "@/lib/email-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
@@ -45,23 +47,12 @@ function EmailPage() {
   const [tab, setTab] = useState("campanhas");
   const [showSender, setShowSender] = useState(false);
   const [editing, setEditing] = useState<string | "new" | null>(null);
-  const [flow, setFlow] = useState<{ step: "write" | "review"; tplId: string | null; campaignId?: string } | null>(null);
+  const [flow, setFlow] = useState<Flow | null>(null);
   const [search, setSearch] = useState("");
   if (q.isLoading) return <Page><LoadingState /></Page>;
   if (q.error || !q.data) return <Page><ErrorState message={(q.error as Error)?.message ?? "Erro"} /></Page>;
   const d = q.data;
-  if (flow) {
-    const t = flow.tplId ? d.templates.find((x) => x.id === flow.tplId) ?? null : null;
-    return (
-      <Page>
-        <PageHeading title={flow.step === "write" ? "Novo e-mail" : "Revisar e enviar"} subtitle="Escreva, revise e escolha enviar agora ou agendar." actions={<Button variant="outline" size="sm" onClick={() => setFlow(null)}><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Button>} />
-        <Steps step={flow.step === "write" ? 1 : 2} />
-        {flow.step === "write"
-          ? <Editor key={`flow-${flow.tplId ?? "new"}`} tpl={t} forceMarketing onSaved={(id) => setFlow({ step: "write", tplId: id })} onContinue={(id) => setFlow({ step: "review", tplId: id })} />
-          : <CampaignFlow templateId={flow.tplId} campaignId={flow.campaignId} templateName={t?.name ?? ""} onEdit={() => setFlow({ step: "write", tplId: flow.tplId })} onDone={() => { setFlow(null); setTab("campanhas"); }} />}
-      </Page>
-    );
-  }
+  if (flow) return <EmailFlow key={flow.key} initial={flow} templates={d.templates} campaigns={d.campaigns as Camp[]} onExit={(toList) => { setFlow(null); if (toList) setTab("campanhas"); }} />;
   if (editing) {
     const t = d.templates.find((x) => x.id === editing) ?? null;
     return (
@@ -77,16 +68,16 @@ function EmailPage() {
   return (
     <Page>
       <PageHeading title="E-mail" subtitle="Marketing e transacionais com contexto, no mesmo cadastro do lead."
-        actions={<><Button size="sm" variant="outline" onClick={() => setShowSender(!showSender)}><Settings className="mr-1 h-4 w-4" />Configurar Resend</Button><Button size="sm" onClick={() => setFlow({ step: "write", tplId: null })}><Plus className="mr-1 h-4 w-4" />Novo e-mail</Button></>} />
+        actions={<><Button size="sm" variant="outline" onClick={() => setShowSender(!showSender)}><Settings className="mr-1 h-4 w-4" />Configurar Resend</Button><Button size="sm" onClick={() => setFlow(newFlow("write", null))}><Plus className="mr-1 h-4 w-4" />Novo e-mail</Button></>} />
       <Banner icon={Mail} title={d.sender.verified ? "Envios liberados" : "Modo teste"} text={d.sender.verified ? "Marketing só para quem aceitou; descadastro incluído em todo e-mail." : "Até verificar o domínio no Resend, só o destinatário de teste recebe. Os demais ficam bloqueados com o motivo."} action={<Button size="sm" variant="ghost" onClick={() => run(now({ data: { tenantId: tenant.id } }), (r) => `${r.processed} envios processados`)}>Processar fila</Button>} />
       {showSender && <SenderCard sender={d.sender} />}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList><TabsTrigger value="campanhas">Campanhas</TabsTrigger><TabsTrigger value="modelos">Modelos</TabsTrigger><TabsTrigger value="transacionais">Transacionais</TabsTrigger><TabsTrigger value="envios">Envios</TabsTrigger></TabsList>
         <TabsContent value="campanhas" className="space-y-4 pt-4">
           <div className="flex items-center gap-3"><div className="relative w-72"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Buscar campanha…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar campanhas" /></div><span className="text-xs text-muted-foreground">{camps.length} comunicações</span></div>
-          <Campaigns webhook={d.sender.webhook} campaigns={camps} onContinue={(c) => setFlow({ step: "review", tplId: c.template_id, campaignId: c.id })} onNew={() => setFlow({ step: "write", tplId: null })} />
+          <Campaigns webhook={d.sender.webhook} campaigns={camps} onContinue={(c) => setFlow(newFlow("review", c.template_id, c.id))} onNew={() => setFlow(newFlow("write", null))} />
         </TabsContent>
-        <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={(id) => setFlow({ step: "write", tplId: id })} onEdit={setEditing} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
+        <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={(id) => setFlow(newFlow("write", id))} onEdit={setEditing} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
         <TabsContent value="transacionais" className="pt-4"><OpsTemplates list={ops} onOpen={setEditing} /></TabsContent>
         <TabsContent value="envios" className="pt-4">
           <StatGrid items={[{ label: "Descadastrados", value: d.suppressions.descadastro ?? 0, icon: Mail }, { label: "Devolvidos", value: d.suppressions.devolucao ?? 0, icon: Mail }, { label: "Reclamações", value: d.suppressions.reclamacao ?? 0, icon: Mail }, { label: "Últimos envios", value: d.recipients.length, icon: Mail }]} />
@@ -192,7 +183,8 @@ function SenderCard({ sender }: { sender: { from: string | null; replyTo?: strin
 }
 
 type Tpl = { id: string; name: string; kind: string; purpose: string | null; current_version: number; versions: { version: number; mode: string; subject: string; preheader: string | null; blocks: unknown; html: string | null; created_at: string }[] };
-function Editor({ tpl, onSaved, onContinue, forceMarketing }: { tpl: Tpl | null; onSaved: (id: string) => void; onContinue?: (id: string) => void; forceMarketing?: boolean }) {
+type FlowHooks = { register: (save: () => Promise<string | null>) => void; onNext: () => void };
+function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSaved: (id: string) => void; flow?: FlowHooks; forceMarketing?: boolean }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailTemplate);
   const qc = useQueryClient();
@@ -206,6 +198,20 @@ function Editor({ tpl, onSaved, onContinue, forceMarketing }: { tpl: Tpl | null;
   const [b, setB] = useState<SimpleEmail>((v?.blocks as SimpleEmail) ?? { label: "Comunicado Azify", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: "Você recebe este e-mail porque autorizou comunicações da Azify." });
   const [html, setHtml] = useState(v?.html ?? "");
   const [device, setDevice] = useState<"desk" | "mob">("desk");
+  const [ai, setAi] = useState(false);
+  // salva só quando algo mudou: navegar entre etapas não cria versões vazias
+  const snap = JSON.stringify([name, kind, mode, subject, preheader, b, html]);
+  const saved = useRef(tpl ? snap : "");
+  const doSave = async (): Promise<string | null> => {
+    if (tpl && saved.current === snap) return tpl.id;
+    if (!subject.trim()) { toast.error("Escreva o assunto antes de continuar"); return null; }
+    const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name: name || subject || "E-mail", kind: forceMarketing ? "marketing" : kind, mode, subject, preheader, blocks: b, html } }));
+    if (!r) return null;
+    saved.current = snap;
+    await qc.invalidateQueries({ queryKey: ["email"] });
+    return r.id;
+  };
+  flow?.register(doSave);
   const brandFn = useServerFn(getBrand);
   const brandQ = useQuery({ queryKey: ["brand", tenant.id], queryFn: () => brandFn({ data: { tenantId: tenant.id } }), staleTime: 60_000 });
   const brand = brandQ.data?.brand;
@@ -214,7 +220,8 @@ function Editor({ tpl, onSaved, onContinue, forceMarketing }: { tpl: Tpl | null;
   const set = (k: keyof SimpleEmail) => (e: { target: { value: string } }) => setB({ ...b, [k]: e.target.value });
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <Card title={tpl ? `Editar · v${tpl.current_version}` : "Novo modelo"}>
+      <CreateEmailWithAI open={ai} onOpenChange={setAi} onApply={(r) => { setMode("simple"); setSubject(r.subject); setPreheader(r.preheader); setB({ ...b, ...Object.fromEntries(Object.entries(r.blocks).filter(([, v]) => v)) }); if (!name) setName(r.subject); toast.success("Rascunho criado pela IA. Revise antes de enviar."); }} />
+      <Card title={tpl ? `Editar · v${tpl.current_version}` : "Novo e-mail"} actions={<Button size="sm" variant="outline" onClick={() => setAi(true)}><Sparkles className="mr-1 h-4 w-4 text-primary" />Criar com IA</Button>}>
         <div className="grid gap-2 text-sm">
           <Input placeholder="Nome interno" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome interno" />
           <div className="flex gap-2">
@@ -239,8 +246,8 @@ function Editor({ tpl, onSaved, onContinue, forceMarketing }: { tpl: Tpl | null;
           ) : <Textarea rows={14} className="font-mono text-xs" value={html} onChange={(e) => setHtml(e.target.value)} placeholder="<table>…</table>" aria-label="HTML" />}
           <p className="text-xs text-muted-foreground">Variáveis permitidas: {EMAIL_VARS.map((x) => `{{${x}}}`).join(", ")}. Scripts, formulários e iframes são removidos.</p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant={onContinue ? "outline" : "default"} onClick={async () => { const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name: name || subject || "E-mail", kind: forceMarketing ? "marketing" : kind, mode, subject, preheader, blocks: b, html } }), (x) => `Salvo como versão ${x.version}`); if (r) { await qc.invalidateQueries({ queryKey: ["email"] }); onSaved(r.id); } }}>{onContinue ? "Salvar rascunho" : "Salvar nova versão"}</Button>
-            {onContinue && <Button size="sm" disabled={!subject.trim()} onClick={async () => { const r = await run(save({ data: { tenantId: tenant.id, id: tpl?.id, name: name || subject || "E-mail", kind: "marketing", mode, subject, preheader, blocks: b, html } })); if (r) { await qc.invalidateQueries({ queryKey: ["email"] }); onContinue(r.id); } }}>Continuar para revisão →</Button>}
+            {flow ? <Button size="sm" onClick={flow.onNext}>Continuar para revisão →</Button>
+              : <Button size="sm" onClick={async () => { const id = await doSave(); if (id) onSaved(id); }}>Salvar nova versão</Button>}
           </div>
         </div>
       </Card>
@@ -276,115 +283,201 @@ function LeadPicker({ picked, setPicked }: { picked: Lead[]; setPicked: (l: Lead
   );
 }
 
-function Steps({ step }: { step: 1 | 2 | 3 }) {
-  const items = ["Escrever", "Revisar", "Enviar agora ou agendar"];
+type Step = "write" | "review" | "send";
+type Flow = { key: string; step: Step; tplId: string | null; campaignId?: string };
+const newFlow = (step: Step, tplId: string | null, campaignId?: string): Flow => ({ key: `${Date.now()}`, step, tplId, campaignId });
+const STEPS: [Step, string][] = [["write", "Escrever"], ["review", "Revisar"], ["send", "Enviar agora ou agendar"]];
+function Steps({ step, onGo, busy }: { step: Step; onGo: (s: Step) => void; busy: boolean }) {
+  const cur = STEPS.findIndex(([k]) => k === step);
   return (
-    <ol className="mb-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Etapas">
-      {items.map((l, i) => (
-        <li key={l} className="flex items-center gap-2">
-          <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${i + 1 <= step ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
-          <span className={i + 1 === step ? "font-semibold" : "text-muted-foreground"}>{l}</span>
-          {i < items.length - 1 && <span className="mx-1 text-muted-foreground">→</span>}
-        </li>))}
-    </ol>
+    <nav aria-label="Etapas" className="mb-4">
+      <ol className="flex flex-wrap items-center gap-2 text-sm">
+        {STEPS.map(([k, l], i) => (
+          <li key={k} className="flex items-center gap-2">
+            <button type="button" disabled={busy} onClick={() => onGo(k)} aria-current={k === step ? "step" : undefined} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted disabled:opacity-60">
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${i <= cur ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
+              <span className={k === step ? "font-semibold" : "text-muted-foreground"}>{l}</span>
+            </button>
+            {i < STEPS.length - 1 && <span className="text-muted-foreground" aria-hidden>→</span>}
+          </li>))}
+      </ol>
+    </nav>
+  );
+}
+
+/** Escrever → Revisar → Enviar com navegação livre; trocar de etapa salva o que mudou, e "Salvar rascunho" guarda tudo. */
+function EmailFlow({ initial, templates, campaigns, onExit }: { initial: Flow; templates: Tpl[]; campaigns: Camp[]; onExit: (toList: boolean) => void }) {
+  const tenant = useActiveTenant();
+  const create = useServerFn(createEmailCampaign);
+  const update = useServerFn(updateEmailCampaign);
+  const run = useAction();
+  const qc = useQueryClient();
+  const [step, setStep] = useState<Step>(initial.step);
+  const [tplId, setTplId] = useState<string | null>(initial.tplId);
+  const [campaignId, setCampaignId] = useState<string | undefined>(initial.campaignId);
+  const camp = campaigns.find((c) => c.id === campaignId);
+  const tpl = tplId ? templates.find((x) => x.id === tplId) ?? null : null;
+  const [name, setName] = useState(camp?.name ?? tpl?.name ?? "");
+  const [aud, setAud] = useState<CampaignAudience>(() => (camp ? normalizeAudience(camp.audience as CampaignAudience | null) : { mode: "lists", include: [], exclude: [], basis: "consent" }));
+  const [picked, setPicked] = useState<Lead[]>(() => normalizeAudience(camp?.audience as CampaignAudience | null).contactIds.map((id) => ({ id, name: "Lead selecionado", company: "", email: "" })));
+  const [busy, setBusy] = useState(false);
+  const saveTpl = useRef<() => Promise<string | null>>(async () => tplId);
+  const audience = { ...aud, contactIds: aud.mode === "pick" ? picked.map((p) => p.id) : [] };
+  const audKey = JSON.stringify([name, audience]);
+  const savedAud = useRef(camp ? audKey : "");
+  const draftOnly = !camp || camp.status === "rascunho";
+
+  /** Cria ou atualiza a campanha em rascunho com o modelo e os destinatários atuais. */
+  const ensureCampaign = async (t: string): Promise<string | null> => {
+    if (!draftOnly) return campaignId ?? null;
+    if (campaignId && savedAud.current === audKey) return campaignId;
+    const payload = { tenantId: tenant.id, name: name || tpl?.name || "Campanha", templateId: t, audience };
+    const r = campaignId ? await run(update({ data: { ...payload, id: campaignId } })) : await run(create({ data: payload }));
+    if (!r) return null;
+    savedAud.current = audKey;
+    setCampaignId(r.id);
+    qc.invalidateQueries({ queryKey: ["email"] });
+    return r.id;
+  };
+  const persist = async (): Promise<{ t: string; c: string | null } | null> => {
+    const t = step === "write" ? await saveTpl.current() : tplId;
+    if (!t) { if (step !== "write") toast.error("Escreva o e-mail primeiro"); return null; }
+    if (t !== tplId) setTplId(t);
+    const c = step === "write" && !campaignId ? null : await ensureCampaign(t);
+    return { t, c };
+  };
+  const go = async (to: Step) => {
+    if (to === step) return;
+    setBusy(true);
+    try {
+      const r = await persist();
+      if (!r) return;
+      if (to === "send" && !(r.c ?? (await ensureCampaign(r.t)))) return;
+      setStep(to);
+    } finally { setBusy(false); }
+  };
+  const saveDraft = async () => {
+    setBusy(true);
+    try {
+      const r = await persist();
+      if (!r) return;
+      if (!r.c) await ensureCampaign(r.t);
+      toast.success("Rascunho salvo. Ele fica em Campanhas para continuar depois.");
+    } finally { setBusy(false); }
+  };
+  return (
+    <Page>
+      <PageHeading title={step === "write" ? (tpl ? `E-mail · ${tpl.name}` : "Novo e-mail") : step === "review" ? "Revisar destinatários" : "Enviar agora ou agendar"} subtitle="Navegue entre as etapas quando quiser; o que mudou é salvo ao trocar de etapa."
+        actions={<>
+          <Button variant="outline" size="sm" onClick={() => onExit(false)} disabled={busy}><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Button>
+          {draftOnly && <Button variant="outline" size="sm" onClick={saveDraft} disabled={busy}><Save className="mr-1 h-4 w-4" />{busy ? "Salvando…" : "Salvar rascunho"}</Button>}
+        </>} />
+      <Steps step={step} onGo={go} busy={busy} />
+      {step === "write" && <Editor key={`flow-${tplId ?? "new"}`} tpl={tpl} forceMarketing onSaved={setTplId} flow={{ register: (f) => { saveTpl.current = f; }, onNext: () => go("review") }} />}
+      {step === "review" && (
+        <ReviewStep campaignId={campaignId} audKey={audKey} draftOnly={draftOnly} onEdit={() => go("write")} onNext={() => go("send")}
+          ensure={() => (tplId ? ensureCampaign(tplId) : Promise.resolve(null))}
+          form={<>
+            <Input className="mb-5 max-w-sm" placeholder="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome da campanha" disabled={!draftOnly} />
+            <AudienceForm value={aud} onChange={setAud} picker={<LeadPicker picked={picked} setPicked={setPicked} />} />
+          </>} />)}
+      {step === "send" && campaignId && <SendStep id={campaignId} onBack={() => go("review")} onDone={() => onExit(true)} />}
+    </Page>
   );
 }
 
 type Review = { total: number; eligible: number; excluded: Record<string, number> };
-function CampaignFlow({ templateId, campaignId, templateName, onEdit, onDone }: { templateId: string | null; campaignId?: string; templateName: string; onEdit: () => void; onDone: () => void }) {
+function useCampaignReview(id: string | undefined, version: string) {
   const tenant = useActiveTenant();
-  const create = useServerFn(createEmailCampaign);
   const review = useServerFn(reviewEmailCampaign);
   const previewFn = useServerFn(campaignPreview);
-  const confirm = useServerFn(confirmEmailCampaign);
+  return useQuery({ queryKey: ["email-review", id, version], enabled: !!id, queryFn: async () => { const [r, p] = await Promise.all([review({ data: { tenantId: tenant.id, id: id! } }), previewFn({ data: { tenantId: tenant.id, id: id! } })]); return { r: r as Review, p }; } });
+}
+
+function ReviewStep({ campaignId, audKey, draftOnly, ensure, form, onEdit, onNext }: { campaignId?: string; audKey: string; draftOnly: boolean; ensure: () => Promise<string | null>; form: React.ReactNode; onEdit: () => void; onNext: () => void }) {
+  const tenant = useActiveTenant();
   const test = useServerFn(sendCampaignTest);
   const optin = useServerFn(requestEmailOptin);
-  const now = useServerFn(processEmailsNow);
   const run = useAction();
-  const qc = useQueryClient();
-  const [id, setId] = useState<string | undefined>(campaignId);
-  const [name, setName] = useState(templateName);
-  const [mode, setMode] = useState<"seg" | "pick">("seg");
-  const [lifecycle, setLifecycle] = useState("");
-  const [picked, setPicked] = useState<Lead[]>([]);
-  const [when, setWhen] = useState<"agora" | "agendar">("agora");
-  const [at, setAt] = useState("");
-  const rq = useQuery({ queryKey: ["email-review", id], enabled: !!id, queryFn: async () => { const [r, p] = await Promise.all([review({ data: { tenantId: tenant.id, id: id! } }), previewFn({ data: { tenantId: tenant.id, id: id! } })]); return { r: r as Review, p }; } });
+  // contagem ao vivo: salva o rascunho um instante depois de cada mudança nos destinatários
+  const [ver, setVer] = useState(audKey);
+  useEffect(() => { if (!draftOnly) return; const t = setTimeout(() => { ensure().then((id) => id && setVer(audKey)); }, 700); return () => clearTimeout(t); }, [audKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rq = useCampaignReview(campaignId, ver);
   const html = (rq.data?.p.html ?? "").split(EMAIL_ORIGIN + EMAIL_LOGO_PATH).join(EMAIL_LOGO_PATH);
-
-  if (!id) {
-    return (
-      <Card title="Para quem vai este e-mail?">
-        <div className="space-y-3 text-sm">
-          <Input className="max-w-sm" placeholder="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome da campanha" />
-          <div className="inline-flex rounded-lg border p-0.5" role="tablist">
-            {([["seg", "Segmento"], ["pick", "Escolher leads"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`rounded-md px-3 py-1 text-sm ${mode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
-          </div>
-          {mode === "seg" ? (
-            <div className="flex flex-wrap gap-1.5">
-              {[["", "Todos"], ["lead", "Leads"], ["mql", "MQL"], ["sql", "SQL"], ["cliente", "Clientes"]].map(([v, l]) => <button key={v} type="button" aria-pressed={lifecycle === v} onClick={() => setLifecycle(v)} className={`rounded-full border px-3 py-1 text-sm ${lifecycle === v ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
-            </div>
-          ) : <LeadPicker picked={picked} setPicked={setPicked} />}
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={onEdit}><ArrowLeft className="mr-1 h-4 w-4" />Editar e-mail</Button>
-            <Button size="sm" disabled={!templateId || (mode === "pick" && !picked.length)} onClick={async () => { const audience = mode === "pick" ? { contactIds: picked.map((p) => p.id) } : { lifecycle }; const r = await run(create({ data: { tenantId: tenant.id, name: name || "Campanha", templateId: templateId!, audience } })); if (r) { setId(r.id); qc.invalidateQueries({ queryKey: ["email"] }); } }}>Revisar →</Button>
-          </div>
-        </div>
-      </Card>
-    );
-  }
-  if (rq.isLoading || !rq.data) return <LoadingState />;
-  const { r, p } = rq.data;
-  const noConsent = r.excluded["sem aceite de marketing"] ?? 0;
-  const done = p.status !== "rascunho";
+  const r = rq.data?.r;
+  const noConsent = r?.excluded["sem aceite de marketing"] ?? 0;
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div className="space-y-4">
-        <Card title="Revisão">
-          <dl className="grid gap-1.5 text-sm">
-            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Campanha</dt><dd className="font-medium">{p.name}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Assunto</dt><dd className="text-right font-medium">{p.subject}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Remetente</dt><dd>{p.from}</dd></div>
-          </dl>
-          <div className="mt-3 rounded-lg border p-3 text-sm">
-            <p><span className="text-lg font-semibold">{r.eligible}</span> de {r.total} pessoas vão receber.</p>
-            {Object.entries(r.excluded).map(([k, n]) => <p key={k} className="text-xs text-muted-foreground">{n} fora: {k}</p>)}
-            {noConsent > 0 && !done && <Button size="sm" variant="outline" className="mt-2" onClick={() => run(optin({ data: { tenantId: tenant.id, campaignId: id } }), (x) => `${x.sent} pedidos de aceite enviados${Object.keys(x.skipped).length ? ` · ${Object.values(x.skipped).reduce((a, b) => a + b, 0)} pulados` : ""}`)}>Pedir aceite a essas {noConsent} pessoas</Button>}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <Card>{form}</Card>
+        <Card title="Quem vai receber">
+          {!campaignId || rq.isLoading ? <p className="text-sm text-muted-foreground">Calculando…</p> : r && (
+            <div className="text-sm">
+              <p><span className="text-lg font-semibold">{r.eligible}</span> de {r.total} pessoas vão receber.{ver !== audKey && <span className="ml-2 text-xs text-muted-foreground">atualizando…</span>}</p>
+              {Object.entries(r.excluded).map(([k, n]) => <p key={k} className="text-xs text-muted-foreground">{n} fora: {k}</p>)}
+              {noConsent > 0 && draftOnly && <Button size="sm" variant="outline" className="mt-2" onClick={() => run(optin({ data: { tenantId: tenant.id, campaignId } }), (x) => `${x.sent} pedidos de aceite enviados${Object.keys(x.skipped).length ? ` · ${Object.values(x.skipped).reduce((a, b) => a + b, 0)} pulados` : ""}`)}>Pedir aceite a essas {noConsent} pessoas</Button>}
+            </div>)}
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button size="sm" variant="ghost" onClick={onEdit}>Editar e-mail</Button>
-            <Button size="sm" variant="outline" onClick={() => run(test({ data: { tenantId: tenant.id, id } }), (x) => x.status === "aceito" ? `Teste enviado para ${x.to}` : `Teste: ${x.reason ?? x.status}`)}>Enviar teste para mim</Button>
+            {campaignId && <Button size="sm" variant="outline" onClick={() => run(test({ data: { tenantId: tenant.id, id: campaignId } }), (x) => x.status === "aceito" ? `Teste enviado para ${x.to}` : `Teste: ${x.reason ?? x.status}`)}>Enviar teste para mim</Button>}
+            <Button size="sm" onClick={onNext}>Continuar para envio →</Button>
           </div>
         </Card>
-        {!done ? (
-          <Card title="3. Enviar">
-            <div className="space-y-3 text-sm">
-              <div className="grid gap-2 sm:grid-cols-2">
-                {([["agora", "Enviar agora", "Sai assim que você confirmar."], ["agendar", "Agendar", "Escolha dia e hora."]] as const).map(([k, l, h]) => (
-                  <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={`rounded-xl border p-3 text-left ${when === k ? "border-primary bg-primary/5" : ""}`}><span className="block font-semibold">{l}</span><span className="text-xs text-muted-foreground">{h}</span></button>))}
-              </div>
-              {when === "agendar" && <Input type="datetime-local" className="w-60" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Data e hora do envio" />}
-              <Button disabled={!r.eligible || (when === "agendar" && !at)} onClick={async () => {
-                const msg = when === "agora" ? `Enviar agora para ${r.eligible} pessoas?` : `Agendar envio para ${r.eligible} pessoas em ${new Date(at).toLocaleString("pt-BR")}?`;
-                if (!window.confirm(msg)) return;
-                const x = await run(confirm({ data: { tenantId: tenant.id, id, scheduledAt: when === "agendar" ? new Date(at).toISOString() : null } }), (y) => when === "agora" ? `${y.queued} na fila — enviando` : `Agendado · ${y.queued} pessoas`);
-                if (!x) return;
-                if (when === "agora") await now({ data: { tenantId: tenant.id } }).catch(() => null);
-                qc.invalidateQueries({ queryKey: ["email"] });
-                onDone();
-              }}>{when === "agora" ? `Enviar agora para ${r.eligible}` : "Agendar envio"}</Button>
-            </div>
-          </Card>
-        ) : <Banner icon={Mail} title="Campanha já confirmada" text={`Status: ${p.status}.`} />}
       </div>
       <Card className="xl:sticky xl:top-4" title="Prévia final">
-        <iframe title="Prévia final do e-mail" sandbox="" srcDoc={html} className="h-[640px] w-full rounded border bg-card" />
+        {campaignId ? <iframe title="Prévia final do e-mail" sandbox="" srcDoc={html} className="h-[640px] w-full rounded border bg-card" /> : <p className="text-sm text-muted-foreground">A prévia aparece assim que o rascunho for salvo.</p>}
       </Card>
     </div>
   );
 }
 
-type Camp = { id: string; name: string; status: string; scheduled_at: string | null; confirmed_at?: string | null; created_at: string; template_id: string | null; counts: Record<string, number>; metrics: CampaignMetrics | null };
+function SendStep({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
+  const tenant = useActiveTenant();
+  const confirm = useServerFn(confirmEmailCampaign);
+  const now = useServerFn(processEmailsNow);
+  const run = useAction();
+  const qc = useQueryClient();
+  const [when, setWhen] = useState<"agora" | "agendar">("agora");
+  const [at, setAt] = useState("");
+  const rq = useCampaignReview(id, "send");
+  if (rq.isLoading || !rq.data) return <LoadingState />;
+  const { r, p } = rq.data;
+  if (p.status !== "rascunho") return <Banner icon={Mail} title="Campanha já confirmada" text={`Status: ${p.status}.`} />;
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <Card title="Enviar">
+        <dl className="mb-4 grid gap-1.5 text-sm">
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Campanha</dt><dd className="font-medium">{p.name}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Assunto</dt><dd className="text-right font-medium">{p.subject}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Remetente</dt><dd>{p.from}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Destinatários</dt><dd><button type="button" className="font-medium text-primary underline" onClick={onBack}>{r.eligible} de {r.total}</button></dd></div>
+        </dl>
+        <div className="space-y-3 text-sm">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([["agora", "Enviar agora", "Sai assim que você confirmar."], ["agendar", "Agendar", "Escolha dia e hora."]] as const).map(([k, l, h]) => (
+              <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={`rounded-xl border p-3 text-left ${when === k ? "border-primary bg-primary/5" : ""}`}><span className="block font-semibold">{l}</span><span className="text-xs text-muted-foreground">{h}</span></button>))}
+          </div>
+          {when === "agendar" && <Input type="datetime-local" className="w-60" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Data e hora do envio" />}
+          {!r.eligible && <p className="text-xs text-destructive">Ninguém elegível nesta seleção. Volte para Revisar e ajuste as listas ou a base legal.</p>}
+          <Button disabled={!r.eligible || (when === "agendar" && !at)} onClick={async () => {
+            const msg = when === "agora" ? `Enviar agora para ${r.eligible} pessoas?` : `Agendar envio para ${r.eligible} pessoas em ${new Date(at).toLocaleString("pt-BR")}?`;
+            if (!window.confirm(msg)) return;
+            const x = await run(confirm({ data: { tenantId: tenant.id, id, scheduledAt: when === "agendar" ? new Date(at).toISOString() : null } }), (y) => when === "agora" ? `${y.queued} na fila — enviando` : `Agendado · ${y.queued} pessoas`);
+            if (!x) return;
+            if (when === "agora") await now({ data: { tenantId: tenant.id } }).catch(() => null);
+            qc.invalidateQueries({ queryKey: ["email"] });
+            onDone();
+          }}>{when === "agora" ? `Enviar agora para ${r.eligible}` : "Agendar envio"}</Button>
+        </div>
+      </Card>
+      <Card className="xl:sticky xl:top-4" title="Prévia final">
+        <iframe title="Prévia final do e-mail" sandbox="" srcDoc={(p.html ?? "").split(EMAIL_ORIGIN + EMAIL_LOGO_PATH).join(EMAIL_LOGO_PATH)} className="h-[640px] w-full rounded border bg-card" />
+      </Card>
+    </div>
+  );
+}
+
+type Camp = { id: string; name: string; status: string; audience?: unknown; scheduled_at: string | null; confirmed_at?: string | null; created_at: string; template_id: string | null; counts: Record<string, number>; metrics: CampaignMetrics | null };
 const CAMP_LABEL: Record<string, string> = { rascunho: "rascunho", agendada: "agendada", enviando: "enviando", concluida: "concluída", cancelada: "cancelada" };
 function Rate({ n, of, warn }: { n: number; of: number; warn?: boolean }) {
   return <td className="px-3 py-2.5 text-right tabular-nums"><span className={warn && n > 0 ? "font-semibold text-destructive" : ""}>{n}</span><span className="ml-1 text-[11px] text-muted-foreground">{pct(n, of)}</span></td>;
@@ -431,7 +524,7 @@ function Campaigns({ campaigns, onContinue, onNew, webhook }: { webhook: boolean
                     <Rate n={m.unsubscribed} of={m.sent} />
                   </> : <td colSpan={5} className="px-3 py-2.5 text-center text-xs text-muted-foreground">{c.status === "rascunho" ? "Ainda não enviado" : "Aguardando envio"}</td>}
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                    {c.status === "rascunho" && <Button size="sm" onClick={() => onContinue(c)}>Continuar revisão</Button>}
+                    {c.status === "rascunho" && <Button size="sm" onClick={() => onContinue(c)}>Continuar rascunho</Button>}
                     {(c.status === "agendada" || c.status === "enviando") && <Button size="sm" variant="ghost" onClick={async () => { await run(cancel({ data: { tenantId: tenant.id, id: c.id } }), "Campanha cancelada"); qc.invalidateQueries({ queryKey: ["email"] }); }}>Cancelar pendentes</Button>}
                   </td>
                 </tr>);
