@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Bot, Mail, RefreshCw, Search, Tag } from "lucide-react";
+import { Bot, Megaphone, RefreshCw, Search, Tag } from "lucide-react";
 import { getGeneralPlaybook } from "@/lib/support.functions";
 import {supportGroupActivity} from '@/lib/native-group-support.functions';
 import { SupportInsightsPanel } from "@/components/revenue/support-overview";
@@ -20,6 +20,11 @@ import { GroupPlaybookPanel } from "@/components/group-playbook-panel";
 import { TicketPanel, TicketFromGroup } from "@/components/revenue/ticket-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { sendUrgentNotice, urgentNoticeStatus } from "@/lib/support.functions";
+import { uid } from "@/components/revenue/kit";
 
 const META = { title: "Suporte — Azify Revenue", description: "Grupos de suporte, insights e playbook de problemas em um só lugar." };
 export const Route = createFileRoute("/_authenticated/suporte")({
@@ -43,6 +48,7 @@ function useSupportGroups() {
 function Support() {
   const [tab, setTab] = useState<Tab>("grupos");
   const [classify, setClassify] = useState(false);
+  const [urgent, setUrgent] = useState(false);
   const groups = useSupportGroups();
   return (
     <Page>
@@ -50,9 +56,10 @@ function Support() {
         actions={<>
           <Button variant="outline" onClick={() => setClassify(!classify)}><Tag className="h-4 w-4" />Classificar grupo</Button>
           <Button variant="outline" asChild><Link to="/assistente" search={{} as never}><Bot className="h-4 w-4" />Automação da Gabi</Link></Button>
-          <Button asChild><Link to="/email"><Mail className="h-4 w-4" />Comunicado urgente</Link></Button>
+          <Button onClick={() => setUrgent(true)}><Megaphone className="h-4 w-4" />Comunicado urgente</Button>
         </>} />
       {classify && <ClassifyCard all={groups.all} onDone={() => setClassify(false)} />}
+      <UrgentNoticeDialog open={urgent} onOpenChange={setUrgent} groups={groups.support} />
       <nav className="mb-4 flex gap-6 border-b" aria-label="Áreas de suporte">
         {([["grupos", "Grupos"], ["relatorios", "Relatórios"], ["playbook", "Playbook de problemas"]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`-mb-px border-b-2 pb-3 text-[13px] ${tab === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}>{l}</button>))}
@@ -147,5 +154,73 @@ function GeneralPlaybook() {
       {q.isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : !items.length ? <p className="text-sm text-muted-foreground">Os grupos ainda não têm problemas aprendidos.</p> :
         <ul className="divide-y text-sm">{items.map((p) => <li key={p.text} className="py-3"><div className="flex items-center justify-between gap-3"><p className="font-semibold">{p.text}</p><Badge tone={p.groups > 1 ? "blue" : "muted"}>{p.groups} grupo(s)</Badge></div>{p.detail && <p className="mt-1 text-[12px] text-muted-foreground">{p.detail}</p>}</li>)}</ul>}
     </Section>
+  );
+}
+
+/** Comunicado urgente: mensagem editável para todos os grupos de suporte (dá para desmarcar), com confirmação e progresso. */
+function UrgentNoticeDialog({ open, onOpenChange, groups }: { open: boolean; onOpenChange: (v: boolean) => void; groups: G[] }) {
+  const tenant = useActiveTenant();
+  const send = useServerFn(sendUrgentNotice);
+  const status = useServerFn(urgentNoticeStatus);
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [batch, setBatch] = useState<string | null>(null);
+  const sel = picked ?? new Set(groups.map((g) => g.chat_key as string));
+  const progress = useQuery({ queryKey: ["urgent", batch], enabled: !!batch, queryFn: () => status({ data: { tenantId: tenant.id, batch: batch! } }), refetchInterval: (q) => (q.state.data && q.state.data.pending === 0 ? false : 4000) });
+  const reset = () => { setText(""); setPicked(null); setConfirm(false); setBatch(null); };
+  const close = (v: boolean) => { if (!v && busy) return; onOpenChange(v); if (!v && (!batch || progress.data?.pending === 0)) reset(); };
+  const toggle = (k: string) => { const n = new Set(sel); if (n.has(k)) n.delete(k); else n.add(k); setPicked(n); };
+  const p = progress.data;
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Comunicado urgente</DialogTitle>
+          <DialogDescription>Mensagem enviada a cada grupo de suporte selecionado, pelo número central, com alguns segundos entre um grupo e outro.</DialogDescription>
+        </DialogHeader>
+        {batch ? (
+          <div className="space-y-3 text-sm" role="status" aria-live="polite">
+            {!p ? <p className="text-muted-foreground">Colocando na fila…</p> : <>
+              <div className="h-2 overflow-hidden rounded bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${p.total ? Math.round(((p.sent + p.failed) / p.total) * 100) : 0}%` }} /></div>
+              <p>{p.sent} de {p.total} enviados{p.pending ? ` · ${p.pending} na fila` : ""}{p.failed ? ` · ${p.failed} com problema` : ""}</p>
+              {p.errors.length > 0 && <p className="text-xs text-destructive">{p.errors.join(" · ")}</p>}
+              {p.pending > 0 && <p className="text-xs text-muted-foreground">Pode fechar esta janela: o envio continua na fila.</p>}
+            </>}
+          </div>
+        ) : !groups.length ? (
+          <p className="text-sm text-muted-foreground">Nenhum grupo de suporte. Use “Classificar grupo” para trazer grupos da Comunidade.</p>
+        ) : (
+          <div className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium">Mensagem
+              <Textarea rows={6} maxLength={4000} value={text} onChange={(e) => { setText(e.target.value); setConfirm(false); }} placeholder="Ex.: Estamos com instabilidade no Pix desde 14h. Nosso time já está atuando e avisaremos aqui assim que normalizar." autoFocus />
+              <span className="text-right text-xs font-normal text-muted-foreground">{text.length}/4000</span>
+            </label>
+            <fieldset>
+              <div className="mb-2 flex items-center justify-between"><legend className="text-sm font-medium">Grupos ({sel.size} de {groups.length})</legend>
+                <button type="button" className="text-xs text-primary underline" onClick={() => { setPicked(sel.size === groups.length ? new Set() : null); setConfirm(false); }}>{sel.size === groups.length ? "Desmarcar todos" : "Marcar todos"}</button></div>
+              <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2">
+                {groups.map((g) => <li key={g.chat_key}><label className="flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted/50"><Checkbox checked={sel.has(g.chat_key)} onCheckedChange={() => { toggle(g.chat_key); setConfirm(false); }} />{g.name}</label></li>)}
+              </ul>
+            </fieldset>
+            {confirm && <p className="rounded-lg bg-warning/15 p-3 text-sm">Confirma o envio para {sel.size} grupo(s)? Depois de enviado, o comunicado não pode ser apagado pelo app.</p>}
+          </div>
+        )}
+        <DialogFooter>
+          {batch ? <Button onClick={() => { onOpenChange(false); reset(); }}>Fechar</Button> : groups.length > 0 && <>
+            <Button variant="ghost" onClick={() => close(false)} disabled={busy}>Cancelar</Button>
+            <Button disabled={busy || !text.trim() || sel.size === 0} onClick={async () => {
+              if (!confirm) return setConfirm(true);
+              setBusy(true);
+              const key = uid();
+              try { const r = await send({ data: { tenantId: tenant.id, chatKeys: [...sel], text, batch: key } }); setBatch(key); if (r.skipped) toast.warning(`${r.skipped} grupo(s) ignorados: não são mais de suporte`); }
+              catch (e) { toast.error((e as Error).message); }
+              finally { setBusy(false); }
+            }}><Megaphone className="h-4 w-4" />{busy ? "Enviando…" : confirm ? `Confirmar envio (${sel.size})` : `Enviar para ${sel.size} grupo(s)`}</Button>
+          </>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

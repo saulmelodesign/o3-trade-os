@@ -98,20 +98,50 @@ export const SOCIAL_LINKS = [
 ] as const;
 const F = "Arial,Helvetica,sans-serif";
 const GAP = '<tr><td style="height:12px;font-size:1px;line-height:12px">&nbsp;</td></tr>';
-/** Layout "Comunicado Azify": cabeçalho azul com logo, card de texto, ajuda, assinatura e rodapé com redes. */
-export function renderSimpleEmail(b: SimpleEmail, preheader = "", opts: { logoUrl?: string } = {}): string {
-  const logo = opts.logoUrl ?? EMAIL_ORIGIN + EMAIL_LOGO_PATH;
+/** Marca usada nos e-mails (Configurações → Marca). Campos vazios usam o padrão Azify. */
+export type EmailBrand = { companyName: string; logoUrl: string; primaryColor: string; darkColor: string; accentColor: string; siteUrl: string; signature: string; tagline: string; social: { label: string; url: string }[] };
+export const DEFAULT_BRAND: EmailBrand = {
+  companyName: "Azify", logoUrl: EMAIL_ORIGIN + EMAIL_LOGO_PATH, primaryColor: "#2859eb", darkColor: "#10214a", accentColor: "#eaf0ff",
+  siteUrl: "https://azify.com/", signature: "Equipe Azify", tagline: "Uma empresa do grupo Azimut", social: SOCIAL_LINKS.map((l) => ({ ...l })),
+};
+const HEX = /^#[0-9a-f]{6}$/i;
+const httpsUrl = (v: unknown, max = 500) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/i.test(v.trim()) ? v.trim().slice(0, max) : "");
+const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+/** Normaliza a marca salva: cores só em #RRGGBB, links só https, textos curtos. Inválido → padrão. */
+export function cleanBrand(v: unknown): EmailBrand {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const color = (k: "primaryColor" | "darkColor" | "accentColor") => (typeof o[k] === "string" && HEX.test(o[k] as string) ? (o[k] as string).toLowerCase() : DEFAULT_BRAND[k]);
+  const social = Array.isArray(o.social) ? (o.social as Record<string, unknown>[]).map((x) => ({ label: txt(x?.label, 30), url: httpsUrl(x?.url) })).filter((x) => x.label && x.url).slice(0, 6) : DEFAULT_BRAND.social;
+  return {
+    companyName: txt(o.companyName, 80) || DEFAULT_BRAND.companyName, logoUrl: httpsUrl(o.logoUrl) || DEFAULT_BRAND.logoUrl,
+    primaryColor: color("primaryColor"), darkColor: color("darkColor"), accentColor: color("accentColor"),
+    siteUrl: httpsUrl(o.siteUrl) || DEFAULT_BRAND.siteUrl, signature: txt(o.signature, 80) || DEFAULT_BRAND.signature,
+    tagline: typeof o.tagline === "string" ? txt(o.tagline, 120) : DEFAULT_BRAND.tagline, social,
+  };
+}
+/** Contraste WCAG entre duas cores #RRGGBB (para avisar texto branco ilegível no botão/cabeçalho). */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (h: string) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100;
+}
+
+/** Layout "Comunicado": cabeçalho na cor da marca com logo, card de texto, ajuda, assinatura e rodapé com redes. */
+export function renderSimpleEmail(b: SimpleEmail, preheader = "", opts: { logoUrl?: string; brand?: EmailBrand } = {}): string {
+  const br = opts.brand ?? DEFAULT_BRAND;
+  const logo = opts.logoUrl ?? br.logoUrl;
+  const name = escapeHtml(br.companyName), site = escapeHtml(br.siteUrl), P = br.primaryColor, D = br.darkColor, A = br.accentColor;
   const img = b.headerImage && /^https:\/\//i.test(b.headerImage) ? `<tr><td style="padding:0 0 12px"><img src="${escapeHtml(b.headerImage)}" alt="${escapeHtml(b.headerAlt ?? "")}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:20px"></td></tr>` : "";
-  const btn = b.buttonLabel && b.buttonUrl && /^https:\/\//i.test(b.buttonUrl) ? `<p style="margin:24px 0 4px"><a href="${escapeHtml(b.buttonUrl)}" style="background:#2859eb;color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:12px;font:700 14px/1 ${F};display:inline-block">${escapeHtml(b.buttonLabel)}</a></p>` : "";
+  const btn = b.buttonLabel && b.buttonUrl && /^https:\/\//i.test(b.buttonUrl) ? `<p style="margin:24px 0 4px"><a href="${escapeHtml(b.buttonUrl)}" style="background:${P};color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:12px;font:700 14px/1 ${F};display:inline-block">${escapeHtml(b.buttonLabel)}</a></p>` : "";
   const paras = (b.text ?? "").split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p style="margin:0 0 18px;font:14px/1.85 ${F};color:#263958">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
   const help = b.help || "Responda a este e-mail para falar com a nossa equipe. Estamos por aqui para ajudar com os próximos passos.";
-  const social = SOCIAL_LINKS.map((l) => `<a href="${l.url}" style="font:12px/1.5 ${F};color:#d7e5ff;text-decoration:underline;margin:0 7px">${l.label}</a>`).join("");
+  const social = br.social.map((l) => `<a href="${escapeHtml(l.url)}" style="font:12px/1.5 ${F};color:#d7e5ff;text-decoration:underline;margin:0 7px">${escapeHtml(l.label)}</a>`).join("");
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;width:100%;background:#f4f6fc"><div style="display:none;font-size:1px;color:#f4f6fc;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">${escapeHtml(preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6fc"><tr><td align="center" style="padding:20px 12px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">`
-    + `<tr><td bgcolor="#2859eb" style="padding:30px 32px 28px;border-radius:22px"><div style="margin:0 0 24px"><a href="https://azify.com/" target="_blank" style="display:inline-block"><img src="${escapeHtml(logo)}" alt="Azify" width="111" height="33" style="display:block;border:0;width:111px;height:auto"></a></div><div style="font:700 10px/1.5 ${F};letter-spacing:1.6px;color:#d5e2ff;margin-bottom:10px">${escapeHtml((b.label || "Comunicado Azify").toUpperCase())}</div>${b.title ? `<h1 style="margin:0;font:700 25px/1.4 ${F};letter-spacing:-.6px;color:#ffffff">${escapeHtml(b.title)}</h1>` : ""}</td></tr>${GAP}${img}`
+    + `<tr><td bgcolor="${P}" style="padding:30px 32px 28px;border-radius:22px"><div style="margin:0 0 24px"><a href="${site}" target="_blank" style="display:inline-block"><img src="${escapeHtml(logo)}" alt="${name}" width="111" height="33" style="display:block;border:0;width:111px;height:auto"></a></div><div style="font:700 10px/1.5 ${F};letter-spacing:1.6px;color:#d5e2ff;margin-bottom:10px">${escapeHtml((b.label || `Comunicado ${br.companyName}`).toUpperCase())}</div>${b.title ? `<h1 style="margin:0;font:700 25px/1.4 ${F};letter-spacing:-.6px;color:#ffffff">${escapeHtml(b.title)}</h1>` : ""}</td></tr>${GAP}${img}`
     + `<tr><td bgcolor="#ffffff" style="padding:32px;border-radius:20px">${paras}${btn}</td></tr>${GAP}`
-    + `<tr><td bgcolor="#eaf0ff" style="padding:28px 32px;border-radius:20px"><h2 style="margin:0 0 12px;font:700 16px/1.5 ${F};color:#183c8e">Precisa de ajuda?</h2><p style="margin:0;font:14px/1.85 ${F};color:#263958">${escapeHtml(help)}</p></td></tr>${GAP}`
-    + `<tr><td bgcolor="#ffffff" style="padding:26px 32px;border-radius:20px"><p style="margin:0;font:14px/1.9 ${F};color:#263958">Abraços,<br><strong>Equipe Azify</strong></p></td></tr>${GAP}`
-    + `<tr><td align="center" bgcolor="#10214a" style="padding:30px 22px;border-radius:22px"><a href="https://azify.com/" target="_blank" style="display:inline-block"><img src="${escapeHtml(logo)}" alt="Azify" width="96" style="display:inline-block;border:0;width:96px;height:auto"></a><p style="font:12px/1.8 ${F};color:#c4d4f2;margin:14px 0 16px">Uma empresa do grupo Azimut</p><div>${social}</div>${b.footer ? `<p style="font:11px/1.7 ${F};color:#8fa3c9;margin:16px 0 0">${escapeHtml(b.footer)}</p>` : ""}</td></tr>`
+    + `<tr><td bgcolor="${A}" style="padding:28px 32px;border-radius:20px"><h2 style="margin:0 0 12px;font:700 16px/1.5 ${F};color:#183c8e">Precisa de ajuda?</h2><p style="margin:0;font:14px/1.85 ${F};color:#263958">${escapeHtml(help)}</p></td></tr>${GAP}`
+    + `<tr><td bgcolor="#ffffff" style="padding:26px 32px;border-radius:20px"><p style="margin:0;font:14px/1.9 ${F};color:#263958">Abraços,<br><strong>${escapeHtml(br.signature)}</strong></p></td></tr>${GAP}`
+    + `<tr><td align="center" bgcolor="${D}" style="padding:30px 22px;border-radius:22px"><a href="${site}" target="_blank" style="display:inline-block"><img src="${escapeHtml(logo)}" alt="${name}" width="96" style="display:inline-block;border:0;width:96px;height:auto"></a>${br.tagline ? `<p style="font:12px/1.8 ${F};color:#c4d4f2;margin:14px 0 16px">${escapeHtml(br.tagline)}</p>` : `<div style="height:14px"></div>`}<div>${social}</div>${b.footer ? `<p style="font:11px/1.7 ${F};color:#8fa3c9;margin:16px 0 0">${escapeHtml(b.footer)}</p>` : ""}</td></tr>`
     + `</table></td></tr></table></body></html>`;
 }
 
@@ -152,6 +182,29 @@ export function mapResendEvent(type: string): { status: string | null; suppress:
   }
 }
 const STATUS_RANK: Record<string, number> = { rascunho: 0, pendente: 1, enviando: 2, aceito: 3, falhou: 3, entregue: 4, devolvido: 5, reclamacao: 6 };
+export type CampaignRecipientRow = { campaign_id: string | null; status: string; opened_at?: string | null; clicked_at?: string | null; unsubscribed_at?: string | null };
+export type CampaignMetrics = { recipients: number; sent: number; opened: number; clicked: number; bounced: number; spam: number; unsubscribed: number; skipped: number };
+const NOT_SENT = new Set(["rascunho", "suprimido", "bloqueado", "cancelado"]);
+/** Métricas por campanha: destinatários = público final; taxas usam só os que saíram para o provedor. */
+export function campaignMetrics(rows: CampaignRecipientRow[]): Record<string, CampaignMetrics> {
+  const out: Record<string, CampaignMetrics> = {};
+  for (const r of rows) {
+    if (!r.campaign_id || r.status === "rascunho") continue;
+    const m = (out[r.campaign_id] ??= { recipients: 0, sent: 0, opened: 0, clicked: 0, bounced: 0, spam: 0, unsubscribed: 0, skipped: 0 });
+    m.recipients++;
+    if (NOT_SENT.has(r.status)) { m.skipped++; continue; }
+    if (["aceito", "entregue", "devolvido", "reclamacao"].includes(r.status)) m.sent++;
+    // um clique prova que o e-mail foi aberto, mesmo com imagens bloqueadas
+    if (r.opened_at || r.clicked_at) m.opened++;
+    if (r.clicked_at) m.clicked++;
+    if (r.status === "devolvido") m.bounced++;
+    if (r.status === "reclamacao") m.spam++;
+    if (r.unsubscribed_at) m.unsubscribed++;
+  }
+  return out;
+}
+export function pct(n: number, d: number) { return d ? `${Math.round((n / d) * 1000) / 10}%` : "—"; }
+
 /** Status nunca regride (ex.: "entregue" não volta para "aceito"). */
 export function nextEmailStatus(current: string, incoming: string) {
   return (STATUS_RANK[incoming] ?? 0) > (STATUS_RANK[current] ?? 0) ? incoming : current;
@@ -192,3 +245,41 @@ export const TRANSACTIONAL_PRESETS: { purpose: string; name: string; subject: st
   { purpose: "ticket_atualizado", name: "Atualização de ticket", subject: "Atualização do seu atendimento", title: "Seu atendimento foi atualizado", text: "Olá, {{primeiro_nome}}.\n\nHá uma atualização no seu atendimento." },
   { purpose: "ticket_resolvido", name: "Ticket resolvido", subject: "Atendimento resolvido", title: "Seu atendimento foi resolvido", text: "Olá, {{primeiro_nome}}.\n\nMarcamos seu atendimento como resolvido. Se algo continuar, é só responder." },
 ];
+
+// ---------- Entregabilidade: autenticação do domínio ----------
+export type DnsCheck = { key: "spf" | "dkim" | "dmarc" | "bounce"; label: string; state: "ok" | "warn" | "fail"; detail: string; fix?: string };
+/** Avalia SPF, DKIM (Resend), DMARC e domínio de retorno a partir dos TXT/MX consultados. Puro e testado. */
+export function evaluateEmailDns(domain: string, r: { rootTxt: string[]; sendTxt: string[]; sendMx: string[]; dkimTxt: string[]; dmarcTxt: string[] }): DnsCheck[] {
+  const d = domain.toLowerCase();
+  const out: DnsCheck[] = [];
+  const spfRoot = r.rootTxt.filter((t) => /^v=spf1\b/i.test(t));
+  const spfSend = r.sendTxt.filter((t) => /^v=spf1\b/i.test(t));
+  if (spfRoot.length > 1) out.push({ key: "spf", label: "SPF", state: "fail", detail: `${d} tem ${spfRoot.length} registros SPF; só pode haver um`, fix: "Junte todos os include: em um único registro TXT v=spf1 … ~all" });
+  else if (spfSend.some((t) => /include:amazonses\.com/i.test(t))) out.push({ key: "spf", label: "SPF", state: "ok", detail: `send.${d} autoriza o Resend` });
+  else out.push({ key: "spf", label: "SPF", state: "fail", detail: `send.${d} sem SPF do Resend`, fix: `TXT em send.${d}: v=spf1 include:amazonses.com ~all (copie o valor exato do painel do Resend → Domains)` });
+  if (r.sendMx.some((m) => /amazonses\.com/i.test(m))) out.push({ key: "bounce", label: "Retorno (MX)", state: "ok", detail: `send.${d} recebe as devoluções` });
+  else out.push({ key: "bounce", label: "Retorno (MX)", state: "fail", detail: `send.${d} sem MX do Resend`, fix: `MX em send.${d} apontando para feedback-smtp.<região>.amazonses.com (valor no painel do Resend)` });
+  if (r.dkimTxt.some((t) => /^p=|;\s*p=|k=rsa/i.test(t))) out.push({ key: "dkim", label: "DKIM", state: "ok", detail: "Assinatura do Resend publicada" });
+  else out.push({ key: "dkim", label: "DKIM", state: "fail", detail: `resend._domainkey.${d} não encontrado`, fix: `TXT em resend._domainkey.${d} com a chave mostrada no painel do Resend` });
+  const dmarc = r.dmarcTxt.find((t) => /^v=DMARC1/i.test(t));
+  if (!dmarc) out.push({ key: "dmarc", label: "DMARC", state: "fail", detail: "Sem política DMARC: Gmail e Yahoo exigem para quem envia em volume", fix: `TXT em _dmarc.${d}: v=DMARC1; p=none; rua=mailto:dmarc@${d} (depois de 2–4 semanas sem falhas, suba para p=quarantine)` });
+  else {
+    const p = dmarc.match(/;\s*p=(\w+)/i)?.[1]?.toLowerCase();
+    out.push(p === "none"
+      ? { key: "dmarc", label: "DMARC", state: "warn", detail: "DMARC em p=none: monitora, mas não protege a marca", fix: "Quando os relatórios mostrarem só envios legítimos, mude para p=quarantine" }
+      : { key: "dmarc", label: "DMARC", state: "ok", detail: `Política p=${p ?? "?"}` });
+  }
+  return out;
+}
+/** Domínio do remetente ("Nome <x@dominio>" ou "x@dominio"). */
+export function senderDomain(from: string | null | undefined): string | null {
+  const m = (from ?? "").match(/@([a-z0-9.-]+\.[a-z]{2,})>?\s*$/i);
+  return m ? m[1].toLowerCase() : null;
+}
+/** Cabeçalhos por envio: id único evita o Gmail agrupar e-mails diferentes no mesmo fio;
+ * descadastro em um clique só no marketing (transacional não pode ser "descadastrado"). */
+export function deliverabilityHeaders(kind: string, rowId: string, unsubUrl: string): Record<string, string> {
+  const h: Record<string, string> = { "X-Entity-Ref-ID": rowId };
+  if (kind === "marketing") { h["List-Unsubscribe"] = `<${unsubUrl}>`; h["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"; }
+  return h;
+}

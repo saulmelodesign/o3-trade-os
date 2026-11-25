@@ -14,7 +14,7 @@ import { VirtualList } from "@/components/revenue/virtual";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { WARMUP_BUTTONS, WARMUP_SUGGESTIONS, fillFirstName, visibleFormFields } from "@/lib/revenue-core";
+import { WARMUP_BUTTONS, WARMUP_SUGGESTIONS, cleanChatButtons, fillFirstName, visibleFormFields } from "@/lib/revenue-core";
 import { isSellerRole } from "@/lib/seller-access";
 import { MyWhatsapp } from "@/components/revenue/my-whatsapp";
 import { InvitePanel } from "@/components/revenue/invite-panel";
@@ -60,7 +60,7 @@ function Inbox() {
               );
             }} />}
         </Card>
-        {current ? <Thread conv={current} /> : <Card className="flex items-center justify-center text-sm text-muted-foreground">Selecione uma conversa</Card>}
+        {current ? <Thread conv={current} central={!!integ.data?.is_central && (!current.integration_id || current.integration_id === integ.data.id)} /> : <Card className="flex items-center justify-center text-sm text-muted-foreground">Selecione uma conversa</Card>}
         {current ? <ContextPanel conv={current} /> : <Card><p className="text-sm text-muted-foreground">Contexto do contato e do negócio aparece aqui.</p></Card>}
       </div>
     </div>
@@ -101,7 +101,7 @@ function SimulateButton() {
   );
 }
 
-function Thread({ conv }: { conv: Record<string, any> }) {
+function Thread({ conv, central }: { conv: Record<string, any>; central: boolean }) {
   const tenant = useActiveTenant();
   const msgs = useRows({ table: "messages", eq: { conversation_id: conv.id }, order: "sent_at", asc: true, limit: 300 });
   const send = useServerFn(sendConversationMessage);
@@ -111,7 +111,7 @@ function Thread({ conv }: { conv: Record<string, any> }) {
   const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
-  const [withButtons, setWithButtons] = useState(false);
+  const [buttons, setButtons] = useState<{ id: string; label: string }[] | null>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView(); }, [msgs.data?.rows.length, conv.id]);
   const kick = useServerFn(kickConversation);
@@ -134,6 +134,7 @@ function Thread({ conv }: { conv: Record<string, any> }) {
           <div key={m.id} className={cn("max-w-[75%] rounded-xl px-3 py-2 text-sm", m.internal_note ? "mx-auto border border-dashed bg-accent/40" : m.from_me ? "ml-auto bg-primary text-primary-foreground" : "bg-muted")}>
             {!m.from_me && conv.is_group && <p className="text-xs font-semibold">{m.sender_name ?? m.sender_phone ?? m.sender_lid}</p>}
             <p className="whitespace-pre-wrap break-words">{m.body}</p>
+            {Array.isArray(m.buttons) && m.buttons.length > 0 && <div className="mt-2 grid gap-1">{(m.buttons as { id: string; label: string }[]).map((b) => <span key={b.id} className={cn("rounded-md px-2 py-1 text-center text-xs font-medium", m.from_me ? "bg-primary-foreground/15" : "border bg-card text-primary")}>{b.label}</span>)}</div>}
             <p className="mt-1 text-[10px] opacity-70">{fmtDT(m.sent_at)} {m.sent_by && `· ${m.sent_by}`} {STATUS_LABEL[m.status] ?? m.status} {m.edited_at && "· editada"}
               {m.from_me && m.status === "falhou" && <button type="button" className="ml-1 underline" onClick={async () => { await run(kick({ data: { tenantId: tenant.id, conversationId: conv.id, messageId: m.id } })); msgs.refetch(); }}>Reenviar</button>}</p>
           </div>
@@ -142,8 +143,8 @@ function Thread({ conv }: { conv: Record<string, any> }) {
       </div>
       <form className="space-y-2 border-t p-3" onSubmit={async (e) => {
         e.preventDefault(); if (!text.trim()) return; setBusy(true);
-        const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid(), buttons: withButtons && !internal ? [...WARMUP_BUTTONS] : undefined } }));
-        if (r) { setText(""); setWithButtons(false); if (r.status === "falhou" || r.status === "incerto" || r.status === "suprimido") setInfo(`Status do envio: ${STATUS_LABEL[r.status]}`); else if (r.status === "enviado") setInfo("Aceito pelo provedor. Aguarde o status entregue; confira o número do destinatário se ele não chegar."); else setInfo(null); }
+        const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid(), buttons: buttons?.length && !internal ? cleanChatButtons(buttons) : undefined } }));
+        if (r) { setText(""); setButtons(null); if (r.status === "falhou" || r.status === "incerto" || r.status === "suprimido") setInfo(`Status do envio: ${STATUS_LABEL[r.status]}`); else if (r.status === "enviado") setInfo("Aceito pelo provedor. Aguarde o status entregue; confira o número do destinatário se ele não chegar."); else setInfo(null); }
         setBusy(false);
       }}>
         {info && <p className="text-xs text-muted-foreground" role="status">{info}</p>}
@@ -151,16 +152,28 @@ function Thread({ conv }: { conv: Record<string, any> }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Sparkles className="h-3.5 w-3.5" />Sugestões</span>
             {WARMUP_SUGGESTIONS.map((sg) => (
-              <button key={sg.key} type="button" className="rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] hover:bg-accent" onClick={() => { setText(fillFirstName(sg.text, conv.contact?.name)); setWithButtons(sg.buttons); }}>{sg.label}</button>))}
+              <button key={sg.key} type="button" className="rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] hover:bg-accent" onClick={() => { setText(fillFirstName(sg.text, conv.contact?.name)); setButtons(sg.buttons ? WARMUP_BUTTONS.map((b) => ({ ...b })) : null); }}>{sg.label}</button>))}
           </div>
         )}
         <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={internal ? "Nota interna (não vai para o cliente)" : "Escreva a resposta…"} />
-        {withButtons && !internal && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-[11px]">
-            <span className="text-muted-foreground">Botões:</span>{WARMUP_BUTTONS.map((b) => <span key={b.id} className="rounded-md border bg-card px-2 py-1 font-medium text-primary">{b.label}</span>)}
-            <button type="button" className="ml-auto text-muted-foreground underline" onClick={() => setWithButtons(false)}>remover botões</button>
-          </div>
+        {buttons && !internal && (
+          <fieldset className="space-y-2 rounded-lg border border-dashed p-2 text-[11px]">
+            <legend className="px-1 text-muted-foreground">Botões que vão junto com a mensagem</legend>
+            {buttons.map((b, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <Input value={b.label} maxLength={20} aria-label={`Texto do botão ${i + 1}`} placeholder={`Botão ${i + 1}`} className="h-8 text-xs" onChange={(e) => setButtons(buttons.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
+                <span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">{b.label.length}/20</span>
+                <Button type="button" size="sm" variant="ghost" className="h-8 px-2" aria-label={`Remover botão ${i + 1}`} onClick={() => { const next = buttons.filter((_, j) => j !== i); setButtons(next.length ? next : null); }}>Remover</Button>
+              </div>
+            ))}
+            <div className="flex flex-wrap items-center gap-2">
+              {buttons.length < 3 && <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => setButtons([...buttons, { id: `btn_${buttons.length + 1}`, label: "" }])}><Plus className="mr-1 h-3 w-3" />Adicionar botão</Button>}
+              <button type="button" className="ml-auto text-muted-foreground underline" onClick={() => setButtons(null)}>remover botões</button>
+            </div>
+            {!central && <p className="text-muted-foreground">Esta conversa usa o WhatsApp de um vendedor: os botões chegam como opções numeradas (1, 2, 3). Botões clicáveis só no número central.</p>}
+          </fieldset>
         )}
+        {!buttons && !internal && !conv.is_group && <button type="button" className="text-[11px] text-primary underline" onClick={() => setButtons([{ id: "btn_1", label: "" }])}>+ Adicionar botões à mensagem</button>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" size="sm" disabled={busy}><Send className="mr-1 h-4 w-4" />{internal ? "Salvar nota" : "Enviar"}</Button>
           <Button type="button" size="sm" variant={internal ? "secondary" : "outline"} onClick={() => setInternal(!internal)}><StickyNote className="mr-1 h-4 w-4" />Nota interna</Button>

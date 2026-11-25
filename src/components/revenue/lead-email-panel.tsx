@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
+const COOKIE_LABEL: Record<string, string> = { accepted: "aceitou", rejected: "recusou", pending: "sem resposta", disabled: "aviso desligado" };
 const PREF = [["email", "marketing", "E-mail · marketing"], ["whatsapp", "marketing", "WhatsApp · marketing"]] as const;
 
 /** Preferências, sugestões (com motivo e origem) e histórico de e-mail do lead. Sugestão só gera rascunho. */
@@ -35,7 +36,7 @@ export function LeadEmailPanel({ contactId }: { contactId: string }) {
           const cur = p.prefs.find((x) => x.channel === channel && x.purpose === purpose);
           return (
             <li key={label} className="flex flex-wrap items-center justify-between gap-2">
-              <span>{label} {cur ? <Pill tone={cur.status === "opt_in" ? "ok" : "danger"}>{cur.status === "opt_in" ? "aceitou" : "recusou"}</Pill> : <Pill>sem registro</Pill>}{cur && <span className="ml-1 text-xs text-muted-foreground">{cur.source} · {fmtDT(cur.evidence_at)}</span>}</span>
+              <span>{label} {cur ? <Pill tone={cur.status === "opt_in" ? "ok" : "danger"}>{cur.status !== "opt_in" ? "não autorizado" : cur.legal_basis === "legitimate_interest" ? "legítimo interesse" : "autorizado"}</Pill> : <Pill>sem registro</Pill>}{cur && <span className="ml-1 text-xs text-muted-foreground">{cur.source} · {fmtDT(cur.evidence_at)}</span>}</span>
               <span className="flex gap-1">
                 {channel === "email" && purpose === "marketing" && cur?.status !== "opt_in" && <Button size="sm" variant="outline" onClick={async () => { await run(optin({ data: { tenantId: tenant.id, contactIds: [contactId] } }), (r) => r.sent ? "Pedido de aceite enviado por e-mail" : `Não enviado: ${Object.keys(r.skipped)[0] ?? "sem motivo"}`); reload(); }}>Pedir aceite por e-mail</Button>}
                 <Button size="sm" variant="ghost" onClick={async () => { const ev = window.prompt("Como a pessoa autorizou? (ex.: formulário, reunião, WhatsApp, evento) e quando:", `pediu em ${new Date().toLocaleDateString("pt-BR")} via `); if (!ev) return; await run(pref({ data: { tenantId: tenant.id, contactId, channel, purpose, status: "opt_in", source: ev } }), "Aceite registrado"); reload(); }}>Registrar aceite</Button>
@@ -45,6 +46,20 @@ export function LeadEmailPanel({ contactId }: { contactId: string }) {
           );
         })}
       </ul>
+      {p.privacy.length > 0 && (
+        <details className="mb-4 rounded-lg border p-3 text-xs">
+          <summary className="cursor-pointer font-medium">Evidências de privacidade ({p.privacy.length})</summary>
+          <ul className="mt-2 space-y-2">
+            {p.privacy.map((e, i) => (
+              <li key={i} className="border-t pt-2 first:border-t-0 first:pt-0">
+                <p><span className="font-medium">{fmtDT(e.occurred_at)}</span> · {e.legal_basis === "legitimate_interest" ? "legítimo interesse" : e.legal_basis === "consent" ? (e.marketing_opt_in ? "marcou o aceite de e-mail" : "não marcou o aceite de e-mail") : "sem campo de proteção"} · cookies: {COOKIE_LABEL[e.cookie_consent] ?? e.cookie_consent}</p>
+                {e.page_url && <p className="truncate text-muted-foreground">{e.page_url}</p>}
+                {e.displayed_text && <p className="text-muted-foreground">Texto exibido: “{e.displayed_text}”</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sugestões</h3>
       {!p.suggestions.length ? <p className="mb-4 text-sm text-muted-foreground">Nenhuma sugestão agora.</p> : (
         <ul className="mb-4 space-y-2">{p.suggestions.map((s, i) => (

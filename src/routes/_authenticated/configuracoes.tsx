@@ -1,5 +1,7 @@
 import { AssistantSettings } from "./assistente";
 import { AccountSettings } from "@/components/revenue/account-settings";
+import { PrivacySettingsSection } from "@/components/revenue/privacy-settings";
+import { BrandSettingsSection } from "@/components/revenue/brand-settings";
 import { SellerConnectionsSection } from "@/components/revenue/seller-connections";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -37,7 +39,7 @@ function Settings() {
   return (
     <div className="p-6 lg:px-8">
       <PageTitle title="Configurações" subtitle={`Integrações, equipe e regras da ${tenant.name}.`} />
-      <nav aria-label="Seções de configurações" className="mb-6 flex flex-wrap gap-2 border-b pb-4">{[['geral','Geral'],['equipe','Usuários'],['whatsapp','WhatsApp'],['assistente','Assistente inteligente'],['email','E-mail'],['operacao','Operação'],['pipeline','Pipeline'],['conta','Minha conta']].map(([id,label])=><Button key={id} variant={section===id?'default':'ghost'} onClick={()=>setSection(id)}>{label}</Button>)}</nav>
+      <nav aria-label="Seções de configurações" className="mb-6 flex flex-wrap gap-2 border-b pb-4">{[['geral','Geral'],['privacidade','Privacidade e LGPD'],['marca','Marca'],['equipe','Usuários'],['whatsapp','WhatsApp'],['assistente','Assistente inteligente'],['email','E-mail'],['operacao','Operação'],['pipeline','Pipeline'],['conta','Minha conta']].map(([id,label])=><Button key={id} variant={section===id?'default':'ghost'} onClick={()=>setSection(id)}>{label}</Button>)}</nav>
       {section==='assistente'&&<AssistantSettings/>}
       {section==='conta'&&<AccountSettings/>}
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
@@ -54,6 +56,8 @@ function Settings() {
           {section==='equipe'&&<div className="lg:col-span-2"><TeamSection members={q.data.members} /></div>}
           {section==='whatsapp'&&<><WhatsAppSection/><SellerConnectionsSection/></>}
           {section==='geral'&&<SiteFormsSection/>}
+          {section==='privacidade'&&<PrivacySettingsSection/>}
+          {section==='marca'&&<BrandSettingsSection/>}
           {section==='email'&&<div className="lg:col-span-2"><SenderSettings/></div>}
           {section==='operacao'&&<OpsSection/>}
           {section==='pipeline'&&<section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">

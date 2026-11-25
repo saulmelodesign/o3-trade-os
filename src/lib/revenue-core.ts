@@ -239,6 +239,26 @@ export function siteFormSource(page: string | null | undefined, form?: string | 
   return `site:${where}${utmSource ? `:${utmSource.slice(0, 30)}` : ""}`;
 }
 
+export type MetaAttribution = { platform: "Facebook" | "Instagram" | "Messenger" | "Audience Network" | "Meta"; paid: boolean; campaign: string | null; adset: string | null; ad: string | null; placement: string | null; campaignId: string | null; clickId: boolean };
+const META_SOURCES: Record<string, MetaAttribution["platform"]> = { facebook: "Facebook", fb: "Facebook", "facebook.com": "Facebook", "m.facebook.com": "Facebook", "l.facebook.com": "Facebook", instagram: "Instagram", ig: "Instagram", "instagram.com": "Instagram", "l.instagram.com": "Instagram", msg: "Messenger", messenger: "Messenger", an: "Audience Network", meta: "Meta", "meta ads": "Meta", metaads: "Meta" };
+/** Origem Meta de uma conversão a partir das UTMs, do fbclid e do referrer.
+ * Convenção de UTMs da Meta: campaign = campanha, term = conjunto, content = anúncio, medium = posicionamento/tipo. */
+export function metaAttribution(utm: Record<string, unknown> | null | undefined, referrer?: string | null): MetaAttribution | null {
+  const u = Object.fromEntries(Object.entries(utm ?? {}).map(([k, v]) => [k, typeof v === "string" ? v.trim() : ""])) as Record<string, string>;
+  const src = (u.utm_source ?? "").toLowerCase();
+  let host = "";
+  try { host = referrer ? new URL(referrer.includes("://") ? referrer : `https://${referrer}`).hostname.replace(/^www\./, "") : ""; } catch { host = ""; }
+  const platform = META_SOURCES[src] ?? META_SOURCES[host] ?? (u.fbclid ? "Meta" : null);
+  if (!platform) return null;
+  const medium = (u.utm_medium ?? "").toLowerCase();
+  const generic = /^(cpc|ppc|paid|paid_?social|social|ads?|pago|trafego[_ ]?pago|organic|organico|orgânico)$/.test(medium);
+  return {
+    platform, paid: !!u.fbclid || /cpc|ppc|paid|ads?|pago/.test(medium) || !!u.utm_campaign && !/organic|org[aâ]nico/.test(medium),
+    campaign: u.utm_campaign || null, adset: u.utm_term || null, ad: u.utm_content || null, placement: medium && !generic ? u.utm_medium : null,
+    campaignId: u.utm_id || null, clickId: !!u.fbclid,
+  };
+}
+
 /** Variantes de celular brasileiro (com/sem o 9 extra) para casar o mesmo número. */
 export function phoneVariants(phone: string | null | undefined): string[] {
   if (!phone) return [];
@@ -360,6 +380,32 @@ export function warmupButtonAction(buttonId: string | null | undefined, text?: s
   if (id === "warm_stop" || t === "parar mensagens") return "optout";
   if (id === "warm_info" || t === "receber informações" || t === "receber informacoes") return "interest";
   return null;
+}
+export type ChatButton = { id: string; label: string };
+/** Botões editáveis da resposta: até 3, rótulo de 1 a 20 caracteres (limite do WhatsApp), sem repetidos.
+ * Botão de aquecimento editado mantém o id fixo (o clique continua valendo como interesse/parar). */
+export function cleanChatButtons(list: { id?: string; label: string }[] | null | undefined): ChatButton[] {
+  const out: ChatButton[] = [];
+  const seen = new Set<string>();
+  for (const b of list ?? []) {
+    const label = (b.label ?? "").replace(/\s+/g, " ").trim().slice(0, 20);
+    if (!label || seen.has(label.toLowerCase())) continue;
+    seen.add(label.toLowerCase());
+    const preset = WARMUP_BUTTONS.find((w) => w.label.toLowerCase() === label.toLowerCase())?.id;
+    const given = b.id && /^[\w-]{1,40}$/.test(b.id) ? b.id : null;
+    let id = preset ?? given ?? `btn_${out.length + 1}`;
+    if (out.some((o) => o.id === id)) id = `btn_${out.length + 1}`;
+    out.push({ id, label });
+    if (out.length === 3) break;
+  }
+  return out;
+}
+/** Texto que o WhatsApp devolve na cópia de uma mensagem com botões (para não duplicar no histórico). */
+export function buttonEchoText(p: Record<string, unknown>): string | null {
+  const bm = (p.buttonsMessage ?? p.buttonsMessages ?? p.buttonList ?? null) as Record<string, unknown> | null;
+  if (!bm || typeof bm !== "object") return null;
+  const t = bm.message ?? bm.text ?? bm.contentText;
+  return typeof t === "string" && t.trim() ? t : null;
 }
 /** Preenche {nome} com o primeiro nome (ou "tudo bem" sem nome). */
 export function fillFirstName(text: string, name?: string | null): string {

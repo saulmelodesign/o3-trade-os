@@ -2,7 +2,7 @@
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import {
   EMAIL_DEFAULT_FROM, EMAIL_TEST_FROM, TRANSACTIONAL_PRESETS, emailEligibility, htmlToText, renderSimpleEmail, renderVars, sanitizeEmailHtml,
-  sendBlockReason, transactionalPromoError, type EmailKind, type SimpleEmail,
+  sendBlockReason, transactionalPromoError, cleanBrand, deliverabilityHeaders, evaluateEmailDns, senderDomain, type EmailBrand, type EmailKind, type SimpleEmail,
 } from "./email-core";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/resend";
@@ -19,7 +19,7 @@ async function gw(path: string, init: RequestInit = {}) {
   return fetch(`${GATEWAY}${path}`, { ...init, headers: { "Content-Type": "application/json", Authorization: `Bearer ${k.lovable}`, "X-Connection-Api-Key": k.resend, ...(init.headers ?? {}) } });
 }
 
-type EmailSettings = { from?: string; sendConfirmedFrom?: string };
+type EmailSettings = { from?: string; sendConfirmedFrom?: string; replyTo?: string };
 export async function tenantEmailSettings(tenantId: string): Promise<EmailSettings> {
   const { data } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
   const e = ((data?.settings as { email?: EmailSettings } | null)?.email ?? {}) as EmailSettings;
@@ -73,10 +73,16 @@ export async function eligibilityFor(tenantId: string, contactId: string | null,
   return emailEligibility({ kind, email, prefs: (prefs.data ?? []) as { channel: string; purpose: string; status: string }[], suppressed: (sup.data as { reason: string } | null)?.reason ?? null, contactOptedOut: kind === "marketing" && !!(ct.data as { opted_out_at: string | null } | null)?.opted_out_at });
 }
 
+/** Marca da empresa para os e-mails (Configurações → Marca); sem configuração, padrão Azify. */
+export async function tenantBrand(tenantId: string): Promise<EmailBrand> {
+  const { data } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
+  return cleanBrand((data?.settings as { brand?: unknown } | null)?.brand);
+}
+
 export type RenderInput = { mode: "simple" | "html"; subject: string; preheader?: string | null; blocks?: SimpleEmail | null; html?: string | null };
-export function renderEmail(v: RenderInput, vars: { nome?: string; empresa?: string }) {
+export function renderEmail(v: RenderInput, vars: { nome?: string; empresa?: string }, brand?: EmailBrand) {
   const first = (vars.nome ?? "").split(/\s+/)[0] ?? "";
-  const base = v.mode === "html" ? sanitizeEmailHtml(v.html ?? "") : renderSimpleEmail(v.blocks ?? {}, v.preheader ?? "");
+  const base = v.mode === "html" ? sanitizeEmailHtml(v.html ?? "") : renderSimpleEmail(v.blocks ?? {}, v.preheader ?? "", { brand });
   const html = renderVars(base, { nome: vars.nome ?? "", primeiro_nome: first, empresa: vars.empresa ?? "" }, true);
   return { subject: renderVars(v.subject, { nome: vars.nome ?? "", primeiro_nome: first, empresa: vars.empresa ?? "" }, false), html };
 }
@@ -99,7 +105,7 @@ export async function enqueueTransactional(o: { tenantId: string; contactId: str
   const email = await contactEmail(o.tenantId, o.contactId);
   const { data: c } = await db.from("contacts").select("name,company:companies(name)").eq("id", o.contactId).maybeSingle();
   const withBtn = o.button && tpl.mode === "simple" ? { ...tpl, blocks: { ...(tpl.blocks ?? {}), buttonLabel: o.button.label, buttonUrl: o.button.url } } : tpl;
-  const r = renderEmail(withBtn, { nome: c?.name ?? "", empresa: (c?.company as { name: string } | null)?.name ?? "" });
+  const r = renderEmail(withBtn, { nome: c?.name ?? "", empresa: (c?.company as { name: string } | null)?.name ?? "" }, await tenantBrand(o.tenantId));
   const elig = await eligibilityFor(o.tenantId, o.contactId, email, "transacional");
   const promo = transactionalPromoError(r.subject, htmlToText(r.html));
   const { error } = await db.from("email_recipients").insert({
@@ -120,7 +126,7 @@ export async function processEmailQueue(limit = 20, onlyIds?: string[]) {
   if (onlyIds?.length) q = q.in("id", onlyIds);
   const { data: ids } = await q;
   const results: { id: string; status: string }[] = [];
-  const domainCache = new Map<string, { from: string; verified: boolean }>();
+  const domainCache = new Map<string, { from: string; verified: boolean; replyTo?: string }>();
   for (const { id } of ids ?? []) {
     // reivindica com lease (evita envio duplo entre execuções concorrentes)
     const { data: claimed } = await db.from("email_recipients").update({ status: "enviando", lease_until: new Date(Date.now() + 120_000).toISOString(), updated_at: now })
@@ -133,7 +139,7 @@ export async function processEmailQueue(limit = 20, onlyIds?: string[]) {
     if (!domainCache.has(row.tenant_id)) {
       const s = await tenantEmailSettings(row.tenant_id);
       const d = await domainStatus(s.from, s.sendConfirmedFrom);
-      domainCache.set(row.tenant_id, { from: d.verified && s.from ? s.from : EMAIL_TEST_FROM, verified: d.verified });
+      domainCache.set(row.tenant_id, { from: d.verified && s.from ? s.from : EMAIL_TEST_FROM, verified: d.verified, replyTo: d.verified ? s.replyTo : undefined });
     }
     const dom = domainCache.get(row.tenant_id)!;
     const block = sendBlockReason({ domainVerified: dom.verified, to: row.email });
@@ -146,7 +152,10 @@ export async function processEmailQueue(limit = 20, onlyIds?: string[]) {
         headers: { "Idempotency-Key": row.idempotency_key.slice(0, 256) },
         body: JSON.stringify({
           from: dom.from, to: [row.email], subject: row.subject ?? "", html, text: (row.text_body ?? "") + (row.kind === "marketing" ? `\n\nDescadastrar: ${unsub}` : ""),
-          headers: row.kind === "marketing" ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
+          // resposta vai para uma caixa real (noreply derruba engajamento e reputação)
+          ...(dom.replyTo ? { reply_to: dom.replyTo } : {}),
+          headers: deliverabilityHeaders(row.kind, row.id, unsub),
+          tags: [{ name: "tipo", value: row.kind === "marketing" ? "marketing" : "transacional" }],
         }),
       });
       const body = await res.text();
@@ -192,4 +201,26 @@ export async function sendAccountEmail(tenantId: string, to: string, subject: st
   const response = await gw('/emails', {method:'POST', body:JSON.stringify({from:settings.from,to:[to],subject,text:message,html:renderAccountEmail(subject,message)})});
   if (!response.ok) throw new Error('O provedor não aceitou o e-mail de acesso ('+response.status+'). Confira o remetente em Configurações.');
   return {emailSent:true};
+}
+
+/** Consulta SPF/DKIM/DMARC/MX do domínio do remetente por DNS sobre HTTPS (sem dependência do Resend). */
+async function dnsQuery(name: string, type: "TXT" | "MX"): Promise<string[]> {
+  try {
+    const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return [];
+    const j = (await r.json()) as { Answer?: { type: number; data: string }[] };
+    // TXT longos vêm em pedaços entre aspas: "v=DKIM1; " "p=MIG..."
+    return (j.Answer ?? []).filter((a) => a.type === (type === "TXT" ? 16 : 15)).map((a) => a.data.replace(/"\s*"/g, "").replace(/^"|"$/g, "").trim());
+  } catch { return []; }
+}
+export async function domainHealth(from: string | undefined) {
+  const domain = senderDomain(from);
+  if (!domain) return { domain: null, checks: [] };
+  const [rootTxt, sendTxt, sendMx, dkimTxt, dmarcTxt] = await Promise.all([
+    dnsQuery(domain, "TXT"), dnsQuery(`send.${domain}`, "TXT"), dnsQuery(`send.${domain}`, "MX"), dnsQuery(`resend._domainkey.${domain}`, "TXT"), dnsQuery(`_dmarc.${domain}`, "TXT"),
+  ]);
+  // DMARC pode estar só no domínio principal (ex.: remetente em os.azify.com herda de azify.com)
+  const parent = domain.split(".").slice(-2).join(".");
+  const dmarc = dmarcTxt.length || parent === domain ? dmarcTxt : await dnsQuery(`_dmarc.${parent}`, "TXT");
+  return { domain, checks: evaluateEmailDns(domain, { rootTxt, sendTxt, sendMx, dkimTxt, dmarcTxt: dmarc }) };
 }

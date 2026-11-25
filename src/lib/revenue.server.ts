@@ -5,7 +5,7 @@ import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 import {
   addBusinessDays, asksForHuman, budgetLevel, estimateCost, isOptOut, mapZapiStatus, scoreLead, suppressionReason, type Fact,
   deviceMessageMeansHuman, stuckOutboxAction,
-  autoHandling, warmupButtonAction,
+  autoHandling, warmupButtonAction, buttonEchoText,
   withGabiHeart,
 } from "./revenue-core";
 
@@ -237,7 +237,8 @@ async function applyMessage(db: DB, integ: J, p: J, messageId: string, isEdit: b
   const tenantId = integ.tenant_id as string;
   const isGroup = !!p.isGroup || String(p.phone ?? "").includes("-group") || String(p.phone ?? "").includes("@g.us");
   const chatKey = String(p.phone ?? "").replace(/@.*/, "");
-  const text = (p.text as J)?.message ?? (p.image as J)?.caption ?? (p.buttonsResponseMessage as J)?.message ?? (p.listResponseMessage as J)?.title ?? null;
+  // cópia de mensagem com botões traz o texto em buttonsMessage: sem isso virava "[mensagem]" duplicada "do aparelho"
+  const text = (p.text as J)?.message ?? (p.image as J)?.caption ?? (p.buttonsResponseMessage as J)?.message ?? (p.listResponseMessage as J)?.title ?? buttonEchoText(p) ?? null;
   const body = typeof text === "string" ? text : p.image ? "[imagem]" : p.audio ? "[áudio]" : p.document ? "[documento]" : p.video ? "[vídeo]" : "[mensagem]";
   const fromMe = !!p.fromMe;
   // conversa

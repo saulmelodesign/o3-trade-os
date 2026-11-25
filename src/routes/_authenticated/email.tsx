@@ -8,9 +8,10 @@ import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
 import {
   campaignPreview, requestEmailOptin, sendCampaignTest, cancelEmailCampaign, searchEmailLeads, confirmEmailCampaign, createEmailCampaign, emailOverview, installEmailPresets, processEmailsNow,
-  reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate,
+  emailDomainHealth, reviewEmailCampaign, saveEmailSender, testEmailSender, saveEmailTemplate,
 } from "@/lib/email.functions";
-import { EMAIL_LOGO_PATH, EMAIL_ORIGIN, EMAIL_VARS, renderSimpleEmail, renderVars, sanitizeEmailHtml, type SimpleEmail } from "@/lib/email-core";
+import { getBrand } from "@/lib/brand.functions";
+import { DEFAULT_BRAND, EMAIL_LOGO_PATH, EMAIL_ORIGIN, EMAIL_VARS, pct, renderSimpleEmail, renderVars, sanitizeEmailHtml, type CampaignMetrics, type SimpleEmail } from "@/lib/email-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ function EmailPage() {
         <TabsList><TabsTrigger value="campanhas">Campanhas</TabsTrigger><TabsTrigger value="modelos">Modelos</TabsTrigger><TabsTrigger value="transacionais">Transacionais</TabsTrigger><TabsTrigger value="envios">Envios</TabsTrigger></TabsList>
         <TabsContent value="campanhas" className="space-y-4 pt-4">
           <div className="flex items-center gap-3"><div className="relative w-72"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Buscar campanha…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar campanhas" /></div><span className="text-xs text-muted-foreground">{camps.length} comunicações</span></div>
-          <Campaigns campaigns={camps} onContinue={(c) => setFlow({ step: "review", tplId: c.template_id, campaignId: c.id })} onNew={() => setFlow({ step: "write", tplId: null })} />
+          <Campaigns webhook={d.sender.webhook} campaigns={camps} onContinue={(c) => setFlow({ step: "review", tplId: c.template_id, campaignId: c.id })} onNew={() => setFlow({ step: "write", tplId: null })} />
         </TabsContent>
         <TabsContent value="modelos" className="pt-4"><TemplateGrid list={marketing} onOpen={(id) => setFlow({ step: "write", tplId: id })} onEdit={setEditing} empty="Nenhum modelo salvo. Crie um e-mail e salve como modelo." /></TabsContent>
         <TabsContent value="transacionais" className="pt-4"><OpsTemplates list={ops} onOpen={setEditing} /></TabsContent>
@@ -148,20 +149,38 @@ export function SenderSettings(){
  const q=useQuery({queryKey:['email-overview',t.id],queryFn:()=>fn({data:{tenantId:t.id}})});
  return q.data?<SenderCard sender={q.data.sender}/>:q.error?<p role="alert">Não foi possível consultar o remetente.</p>:<LoadingState/>;
 }
-function SenderCard({ sender }: { sender: { from: string | null; verified: boolean; state: string; detail: string; configured: boolean; webhook: boolean } }) {
+function SenderCard({ sender }: { sender: { from: string | null; replyTo?: string | null; verified: boolean; state: string; detail: string; configured: boolean; webhook: boolean } }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveEmailSender);
   const test = useServerFn(testEmailSender);
+  const healthFn = useServerFn(emailDomainHealth);
   const run = useAction();
   const [from, setFrom] = useState(sender.from ?? "");
+  const [replyTo, setReplyTo] = useState(sender.replyTo ?? "");
+  const health = useQuery({ queryKey: ["email-dns", tenant.id, sender.from], queryFn: () => healthFn({ data: { tenantId: tenant.id } }), staleTime: 5 * 60_000 });
+  const admin = tenant.role === "admin";
+  const DOT = { ok: "bg-success", warn: "bg-warning", fail: "bg-destructive" } as const;
   return (
-    <Card title="Remetente" actions={<Pill tone={sender.verified ? "ok" : sender.state === "no_permission" ? "warn" : "danger"}>{sender.verified ? "envio liberado" : sender.state === "no_permission" ? "verificação não consultada" : "modo teste"}</Pill>}>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Input className="max-w-sm" placeholder="Azify <contato@azify.com>" value={from} onChange={(e) => setFrom(e.target.value)} disabled={tenant.role !== "admin"} aria-label="Remetente" />
-        {tenant.role === "admin" && <Button size="sm" variant="outline" onClick={() => run(save({ data: { tenantId: tenant.id, from } }), (r) => r.detail)}>Salvar</Button>}
-        {tenant.role === "admin" && <Button size="sm" variant="ghost" onClick={() => run(test({ data: { tenantId: tenant.id } }), (r) => r.detail)}>Testar remetente</Button>}
+    <Card title="Remetente e entregabilidade" actions={<Pill tone={sender.verified ? "ok" : sender.state === "no_permission" ? "warn" : "danger"}>{sender.verified ? "envio liberado" : sender.state === "no_permission" ? "verificação não consultada" : "modo teste"}</Pill>}>
+      <div className="grid gap-3 text-sm sm:grid-cols-2">
+        <label className="grid gap-1 text-xs font-medium">Remetente<Input placeholder="Azify <contato@azify.com>" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!admin} /></label>
+        <label className="grid gap-1 text-xs font-medium">Responder para (caixa real)<Input type="email" placeholder="contato@azify.com" value={replyTo} onChange={(e) => setReplyTo(e.target.value)} disabled={!admin} /></label>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{sender.detail}. {sender.verified ? "Envios a clientes liberados." : "Até confirmar o remetente, só o destinatário de teste recebe; os demais ficam “bloqueados” com o motivo. “Testar remetente” envia um e-mail só para azifymarketing@gmail.com."} {sender.configured ? "" : "Conexão Resend ausente. "}{sender.webhook ? "Status de entrega ativo." : "Status de entrega (webhook) ainda não configurado."}</p>
+      {admin && <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => run(save({ data: { tenantId: tenant.id, from, replyTo } }), (r) => r.detail)}>Salvar</Button>
+        <Button size="sm" variant="ghost" onClick={() => run(test({ data: { tenantId: tenant.id } }), (r) => r.detail)}>Testar remetente</Button>
+      </div>}
+      <p className="mt-2 text-xs text-muted-foreground">{sender.detail}. {sender.verified ? "Envios a clientes liberados." : "Até confirmar o remetente, só o destinatário de teste recebe; os demais ficam “bloqueados” com o motivo."} Use um “responder para” que alguém lê: endereços noreply sem resposta pioram a reputação.</p>
+      <div className="mt-4 border-t pt-3">
+        <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Autenticação do domínio {health.data?.domain && <span className="font-normal text-muted-foreground">· {health.data.domain}</span>}</h3>
+          <Button size="sm" variant="ghost" onClick={() => health.refetch()} disabled={health.isFetching}>{health.isFetching ? "Verificando…" : "Verificar de novo"}</Button></div>
+        {health.isLoading ? <p className="text-xs text-muted-foreground">Consultando DNS…</p> : !health.data?.checks.length ? <p className="text-xs text-muted-foreground">Configure o remetente para verificar o domínio.</p> : (
+          <ul className="space-y-2">{health.data.checks.map((c) => (
+            <li key={c.key} className="text-xs"><p className="flex items-center gap-2"><span aria-hidden className={`h-2 w-2 rounded-full ${DOT[c.state]}`} /><span className="font-medium">{c.label}</span><span className="sr-only">{c.state === "ok" ? "ok" : c.state === "warn" ? "atenção" : "falta"}</span><span className="text-muted-foreground">{c.detail}</span></p>
+              {c.fix && <p className="ml-4 mt-0.5 font-mono text-[11px] text-foreground/80">{c.fix}</p>}</li>))}</ul>
+        )}
+        <p className="mt-3 text-[11px] text-muted-foreground">Sem SPF, DKIM e DMARC o Gmail e o Outlook mandam para o spam ou recusam. Dica: envie transacionais e marketing por subdomínios diferentes (ex.: avisos.azify.com e news.azify.com) para uma campanha não derrubar a entrega das confirmações; e desligue o rastreamento de cliques no domínio dos transacionais no Resend.</p>
+      </div>
     </Card>
   );
 }
@@ -181,7 +200,11 @@ function Editor({ tpl, onSaved, onContinue, forceMarketing }: { tpl: Tpl | null;
   const [b, setB] = useState<SimpleEmail>((v?.blocks as SimpleEmail) ?? { label: "Comunicado Azify", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: "Você recebe este e-mail porque autorizou comunicações da Azify." });
   const [html, setHtml] = useState(v?.html ?? "");
   const [device, setDevice] = useState<"desk" | "mob">("desk");
-  const preview = useMemo(() => renderVars(mode === "html" ? sanitizeEmailHtml(html) : renderSimpleEmail(b, preheader, { logoUrl: EMAIL_LOGO_PATH }), { nome: "Ana Souza", primeiro_nome: "Ana", empresa: "Empresa Exemplo", link_descadastro: "#" }), [mode, html, b, preheader]);
+  const brandFn = useServerFn(getBrand);
+  const brandQ = useQuery({ queryKey: ["brand", tenant.id], queryFn: () => brandFn({ data: { tenantId: tenant.id } }), staleTime: 60_000 });
+  const brand = brandQ.data?.brand;
+  // logo padrão vem do próprio app na prévia; logo enviado já é URL pública
+  const preview = useMemo(() => renderVars(mode === "html" ? sanitizeEmailHtml(html) : renderSimpleEmail(b, preheader, { brand, logoUrl: !brand || brand.logoUrl === DEFAULT_BRAND.logoUrl ? EMAIL_LOGO_PATH : brand.logoUrl }), { nome: "Ana Souza", primeiro_nome: "Ana", empresa: "Empresa Exemplo", link_descadastro: "#" }), [mode, html, b, preheader, brand]);
   const set = (k: keyof SimpleEmail) => (e: { target: { value: string } }) => setB({ ...b, [k]: e.target.value });
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -192,7 +215,7 @@ function Editor({ tpl, onSaved, onContinue, forceMarketing }: { tpl: Tpl | null;
             <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)} disabled={!!tpl?.purpose || forceMarketing} aria-label="Tipo"><option value="marketing">Marketing (exige aceite)</option><option value="transacional">Operação (sem promoção)</option></NativeSelect>
             <div className="flex rounded-lg border p-0.5 text-xs">
               <button type="button" className={`rounded-md px-3 py-1.5 ${mode === "simple" ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setMode("simple")}>Editor simples</button>
-              <button type="button" className="rounded-md px-3 py-1.5" onClick={() => { setHtml(renderSimpleEmail(b, preheader)); setMode("html"); }}>Gerar HTML</button>
+              <button type="button" className="rounded-md px-3 py-1.5" onClick={() => { setHtml(renderSimpleEmail(b, preheader, { brand })); setMode("html"); }}>Gerar HTML</button>
               <button type="button" className={`rounded-md px-3 py-1.5 ${mode === "html" ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setMode("html")}>Editar HTML</button>
             </div>
           </div>
@@ -355,28 +378,62 @@ function CampaignFlow({ templateId, campaignId, templateName, onEdit, onDone }: 
   );
 }
 
-type Camp = { id: string; name: string; status: string; scheduled_at: string | null; created_at: string; template_id: string | null; counts: Record<string, number> };
+type Camp = { id: string; name: string; status: string; scheduled_at: string | null; confirmed_at?: string | null; created_at: string; template_id: string | null; counts: Record<string, number>; metrics: CampaignMetrics | null };
 const CAMP_LABEL: Record<string, string> = { rascunho: "rascunho", agendada: "agendada", enviando: "enviando", concluida: "concluída", cancelada: "cancelada" };
-function Campaigns({ campaigns, onContinue, onNew }: { campaigns: Camp[]; onContinue: (c: Camp) => void; onNew: () => void }) {
+function Rate({ n, of, warn }: { n: number; of: number; warn?: boolean }) {
+  return <td className="px-3 py-2.5 text-right tabular-nums"><span className={warn && n > 0 ? "font-semibold text-destructive" : ""}>{n}</span><span className="ml-1 text-[11px] text-muted-foreground">{pct(n, of)}</span></td>;
+}
+function Campaigns({ campaigns, onContinue, onNew, webhook }: { webhook: boolean; campaigns: Camp[]; onContinue: (c: Camp) => void; onNew: () => void }) {
   const tenant = useActiveTenant();
   const cancel = useServerFn(cancelEmailCampaign);
   const run = useAction();
   const qc = useQueryClient();
   if (!campaigns.length) return <Section><p className="text-sm text-muted-foreground">Nenhuma campanha ainda.</p><Button size="sm" className="mt-3" onClick={onNew}><Plus className="mr-1 h-4 w-4" />Novo e-mail</Button></Section>;
   return (
-    <div className="space-y-3">
-      {campaigns.map((c) => (
-        <Card key={c.id} title={c.name} actions={<Pill tone={c.status === "concluida" ? "ok" : c.status === "cancelada" ? "danger" : "primary"}>{CAMP_LABEL[c.status] ?? c.status}</Pill>}>
-          {c.status === "rascunho" ? (
-            <div className="flex items-center justify-between gap-2 text-sm"><span className="text-xs text-muted-foreground">Criada em {fmtDT(c.created_at)} · falta revisar e enviar</span><Button size="sm" onClick={() => onContinue(c)}>Continuar revisão</Button></div>
-          ) : (
-            <div className="space-y-2 text-sm">
-              {c.scheduled_at && <p className="text-xs text-muted-foreground">Envio a partir de {fmtDT(c.scheduled_at)}</p>}
-              <div className="flex flex-wrap gap-1">{Object.entries(c.counts).map(([s, n]) => <Pill key={s} tone={tone(s)}>{STATUS_LABEL[s] ?? s}: {n}</Pill>)}</div>
-              {(c.status === "agendada" || c.status === "enviando") && <Button size="sm" variant="ghost" onClick={async () => { await run(cancel({ data: { tenantId: tenant.id, id: c.id } }), "Campanha cancelada"); qc.invalidateQueries({ queryKey: ["email"] }); }}>Cancelar pendentes</Button>}
-            </div>
-          )}
-        </Card>))}
-    </div>
+    <Section>
+      {!webhook && <p role="status" className="mb-3 rounded-lg bg-warning/15 p-3 text-xs">Abertura, cliques, bounces e spam chegam pelo webhook do Resend, que ainda não está configurado no servidor (RESEND_WEBHOOK_SECRET). Até lá essas colunas ficam zeradas.</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] text-sm">
+          <caption className="sr-only">Campanhas de e-mail e resultados</caption>
+          <thead className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-3 py-2 font-medium">E-mail</th>
+              <th scope="col" className="px-3 py-2 font-medium">Envio</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Destinatários</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium" title="Pixel de abertura pode ser bloqueado: o número real tende a ser maior">Abertura</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Cliques</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Bounces</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Spam</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Descadastros</th>
+              <th scope="col" className="px-3 py-2"><span className="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {campaigns.map((c) => {
+              const m = c.metrics;
+              const when = c.scheduled_at ?? c.confirmed_at ?? null;
+              return (
+                <tr key={c.id} className="align-middle hover:bg-muted/40">
+                  <td className="px-3 py-2.5"><p className="font-medium">{c.name}</p><Pill tone={c.status === "concluida" ? "ok" : c.status === "cancelada" ? "danger" : c.status === "rascunho" ? "muted" : "primary"}>{CAMP_LABEL[c.status] ?? c.status}</Pill></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{c.status === "rascunho" ? "—" : when ? fmtDT(when) : "—"}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{m ? m.recipients : 0}{m && m.skipped > 0 && <span className="block text-[11px] text-muted-foreground">{m.skipped} fora</span>}</td>
+                  {m && m.sent > 0 ? <>
+                    <Rate n={m.opened} of={m.sent} />
+                    <Rate n={m.clicked} of={m.sent} />
+                    <Rate n={m.bounced} of={m.sent} warn />
+                    <Rate n={m.spam} of={m.sent} warn />
+                    <Rate n={m.unsubscribed} of={m.sent} />
+                  </> : <td colSpan={5} className="px-3 py-2.5 text-center text-xs text-muted-foreground">{c.status === "rascunho" ? "Ainda não enviado" : "Aguardando envio"}</td>}
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                    {c.status === "rascunho" && <Button size="sm" onClick={() => onContinue(c)}>Continuar revisão</Button>}
+                    {(c.status === "agendada" || c.status === "enviando") && <Button size="sm" variant="ghost" onClick={async () => { await run(cancel({ data: { tenantId: tenant.id, id: c.id } }), "Campanha cancelada"); qc.invalidateQueries({ queryKey: ["email"] }); }}>Cancelar pendentes</Button>}
+                  </td>
+                </tr>);
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">Taxas calculadas sobre os e-mails aceitos pelo provedor. “Fora” = sem permissão de marketing, descadastrado ou bloqueado. Abertura depende do pixel e pode ficar abaixo do real.</p>
+    </Section>
   );
 }

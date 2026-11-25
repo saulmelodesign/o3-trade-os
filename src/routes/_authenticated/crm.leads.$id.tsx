@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Building2, Mail, Phone, Plus } from "lucide-react";
 import { createDeal, findMergeCandidates, getLead, mergeLeads, updateLead } from "@/lib/crm.functions";
 import { crmOwners } from "@/lib/company.functions";
-import { visibleFormFields } from "@/lib/revenue-core";
+import { metaAttribution, visibleFormFields } from "@/lib/revenue-core";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { formatBRL } from "@/lib/crm-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
@@ -50,6 +50,7 @@ function LeadPage() {
               {ids.length === 0 && <li className="text-muted-foreground">Sem telefone ou e-mail</li>}
             </ul>
             <p className="mt-3 text-xs text-muted-foreground">Origem: {c.source_first ?? "—"}{c.source_last && c.source_last !== c.source_first ? ` · Última: ${c.source_last}` : ""}</p>
+            <MetaOrigin conversions={c.conversions as { created_at: string; source: unknown }[]} />
             {c.last_conversion_at && <p className="text-xs text-muted-foreground">Última conversão: {new Date(c.last_conversion_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>}
           </section>
           <div className="flex flex-wrap gap-2">
@@ -101,6 +102,7 @@ function LeadPage() {
                     <li key={cv.id} className="rounded-lg border p-3">
                       <div className="flex justify-between gap-2"><span className="font-medium">{dd.form ?? (cv.origin === "site" ? "Formulário do site" : "Página interna")}</span><span className="text-xs text-muted-foreground">{new Date(cv.created_at).toLocaleString("pt-BR")}</span></div>
                       {src.page && <p className="truncate text-xs text-muted-foreground">{src.page}</p>}
+                      {metaAttribution(src.utm, (src as { referrer?: string | null }).referrer) && <span className="mr-1 inline-block rounded bg-[#1877f2]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#1459c7]">Meta Ads</span>}
                       {utm && <p className="text-xs text-muted-foreground">{utm}</p>}
                       {fields.length > 0 && (
                         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
@@ -207,5 +209,27 @@ function MergeLead({ id, name }: { id: string; name: string }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Origem Meta (Facebook/Instagram): primeira e última conversão atribuídas, com campanha, conjunto e anúncio das UTMs. */
+function MetaOrigin({ conversions }: { conversions: { created_at: string; source: unknown }[] }) {
+  const hits = conversions
+    .map((cv) => { const s = (cv.source ?? {}) as { utm?: Record<string, unknown>; referrer?: string | null }; return { at: cv.created_at, m: metaAttribution(s.utm, s.referrer) }; })
+    .filter((x): x is { at: string; m: NonNullable<ReturnType<typeof metaAttribution>> } => !!x.m)
+    .sort((a, b) => a.at.localeCompare(b.at));
+  if (!hits.length) return null;
+  const last = hits[hits.length - 1];
+  const rows: [string, string | null][] = [["Campanha", last.m.campaign], ["Conjunto", last.m.adset], ["Anúncio", last.m.ad], ["Posicionamento", last.m.placement], ["ID da campanha", last.m.campaignId]];
+  return (
+    <div className="mt-3 rounded-lg border border-[#1877f2]/30 bg-[#1877f2]/5 p-3 text-xs">
+      <p className="mb-1.5 flex flex-wrap items-center gap-1.5 font-semibold text-[#1459c7]">Meta · {last.m.platform} <span className="rounded bg-background px-1.5 py-0.5 font-medium text-foreground">{last.m.paid ? "anúncio pago" : "orgânico"}</span>{hits.length > 1 && <span className="font-normal text-muted-foreground">{hits.length} conversões vindas da Meta</span>}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+        {rows.filter(([, v]) => v).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>)}
+        <dt className="text-muted-foreground">Última conversão</dt><dd>{new Date(last.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</dd>
+        {hits.length > 1 && <><dt className="text-muted-foreground">Primeira</dt><dd>{hits[0].m.campaign ?? hits[0].m.platform} · {new Date(hits[0].at).toLocaleDateString("pt-BR")}</dd></>}
+      </dl>
+      {!last.m.campaign && last.m.clickId && <p className="mt-1.5 text-muted-foreground">Veio de anúncio da Meta, mas o link não tem UTMs. Configure os parâmetros de URL no Gerenciador de Anúncios para ver campanha, conjunto e anúncio.</p>}
+    </div>
   );
 }

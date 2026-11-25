@@ -58,7 +58,7 @@
   function startTracking() {
     if (!allowed()) return;
     var qs = new URLSearchParams(location.search);
-    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid'].forEach(function (k) { var v = qs.get(k); if (v) utm[k] = v.slice(0, 200); });
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'gclid', 'fbclid'].forEach(function (k) { var v = qs.get(k); if (v) utm[k] = v.slice(0, 200); });
     try {
       if (Object.keys(utm).length) localStorage.setItem('az_utm', JSON.stringify(utm)); else utm = JSON.parse(localStorage.getItem('az_utm') || '{}');
       visitor = localStorage.getItem('az_vid');
@@ -95,7 +95,7 @@
   }
   function wording() { var p = config.data_protection; return (p.legalBasis === 'consent' ? p.consentText : p.interestText).replace(/\{(?:nome da empresa|empresa)\}/g, config.companyName); }
   function inject(form) {
-    if (!config || !config.data_protection.enabled || form.hasAttribute('data-azify-ignore') || form.hasAttribute('data-azify-protected')) return;
+    if (!config || isPublic || !config.data_protection.enabled || form.hasAttribute('data-azify-ignore') || form.hasAttribute('data-azify-protected')) return;
     form.setAttribute('data-azify-protected', '');
     var p = config.data_protection, existing = form.querySelector('[data-azify-consent-field]');
     var box = element('div'); box.setAttribute('data-azify-protection', ''); box.style.cssText = 'font:inherit;font-size:0.85em;line-height:1.5;margin:12px 0;';

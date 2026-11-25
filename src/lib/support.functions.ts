@@ -99,7 +99,8 @@ export const replyTicket = createServerFn({ method: "POST" })
       const { transactionalPromoError, renderSimpleEmail } = await import("./email-core");
       const promo = transactionalPromoError(t.subject, data.body);
       if (promo) throw new Error(promo);
-      const html = renderSimpleEmail({ title: t.subject, text: data.body, footer: "Resposta ao seu atendimento." });
+      const { tenantBrand } = await import("./email.server");
+      const html = renderSimpleEmail({ title: t.subject, text: data.body, footer: "Resposta ao seu atendimento." }, "", { brand: await tenantBrand(data.tenantId) });
       await supabaseAdmin.from("email_recipients").insert({ tenant_id: data.tenantId, kind: "transacional", purpose: "ticket_atualizado", contact_id: t.contact_id, email: data.ref, idempotency_key: `ticket-${data.key}`, subject: `Re: ${t.subject}`, html, text_body: data.body, related: { ticket_id: t.id }, created_by: context.userId });
       const { data: rec } = await supabaseAdmin.from("email_recipients").select("id").eq("tenant_id", data.tenantId).eq("idempotency_key", `ticket-${data.key}`).single();
       const { processEmailQueue } = await import("./email.server");
@@ -245,4 +246,64 @@ export const getGeneralPlaybook = createServerFn({ method: "POST" })
     const { mergeCommon } = await import("./mvp-insights");
     const { data: pb } = await supabaseAdmin.from("group_playbook_items").select("group_id,kind,title,content").in("group_id", groups.map((g) => g.chat_key)).neq("status", "descartado").in("kind", ["problema", "faq", "escalar"]).limit(2000);
     return { items: mergeCommon((pb ?? []).map((p) => ({ text: p.title, group: p.group_id, detail: p.content })), 40), groups: groups.length };
+  });
+
+// ---------- Comunicado urgente para os grupos de suporte ----------
+// Vai pela fila (outbox, kind group_post) com envios espaçados; a tela acompanha e destrava a fila.
+async function canBroadcast(sb: DB, tenantId: string) {
+  await access(sb, tenantId);
+  const { data } = await sb.rpc("has_tenant_role", { _tenant: tenantId, _roles: ["admin", "gestor", "atendente"] });
+  if (!data) throw new Error("Seu papel não permite enviar comunicados");
+}
+export const sendUrgentNotice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; chatKeys: string[]; text: string; batch: string }) => {
+    if (!/^[\w-]{8,64}$/.test(i?.batch ?? "")) throw new Error("Envio inválido");
+    return { tenantId: s(i?.tenantId, 64), chatKeys: Array.isArray(i?.chatKeys) ? i.chatKeys.map((k) => s(k, 120)) : [], text: typeof i?.text === "string" ? i.text : "", batch: i.batch };
+  })
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    await canBroadcast(sb, data.tenantId);
+    const { urgentNoticePlan } = await import("./support-core");
+    const plan = urgentNoticePlan(data.chatKeys, data.text);
+    if ("error" in plan) throw new Error(plan.error);
+    // só grupos desta empresa, monitorados e classificados como suporte
+    const { data: groups } = await sb.from("community_groups").select("chat_key,name").eq("tenant_id", data.tenantId).eq("monitored", true).eq("category", "suporte").in("chat_key", plan.sends.map((x) => x.chatKey));
+    const allowed = new Set((groups ?? []).map((g) => g.chat_key));
+    const sends = plan.sends.filter((x) => allowed.has(x.chatKey));
+    if (!sends.length) throw new Error("Nenhum grupo de suporte válido selecionado");
+    const { data: prof } = await sb.from("profiles").select("display_name,email").eq("id", context.userId).maybeSingle();
+    const who = prof?.display_name || prof?.email || "Equipe";
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { enqueue, processOutbox } = await import("./revenue.server");
+    const { data: convs } = await db.from("conversations").select("id,chat_key,integration_id").eq("tenant_id", data.tenantId).eq("is_group", true).in("chat_key", sends.map((x) => x.chatKey));
+    for (const x of sends) {
+      const conv = (convs ?? []).find((c) => c.chat_key === x.chatKey);
+      let messageId: string | undefined;
+      if (conv) {
+        const { data: m } = await db.from("messages").insert({ tenant_id: data.tenantId, conversation_id: conv.id, integration_id: conv.integration_id, from_me: true, sent_by: who, body: plan.text, status: "pendente" }).select("id").single();
+        messageId = m?.id;
+      }
+      await enqueue(db, { tenant_id: data.tenantId, action_key: `urgent:${data.batch}:${x.chatKey}`, kind: "group_post", target: x.chatKey, conversation_id: conv?.id ?? null, run_at: x.runAt, payload: { text: plan.text, ...(messageId ? { messageId } : {}), urgent: true } });
+    }
+    await processOutbox(3);
+    return { queued: sends.length, skipped: plan.sends.length - sends.length };
+  });
+
+export const urgentNoticeStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; batch: string }) => {
+    if (!/^[\w-]{8,64}$/.test(i?.batch ?? "")) throw new Error("Envio inválido");
+    return { tenantId: s(i?.tenantId, 64), batch: i.batch };
+  })
+  .handler(async ({ data, context }) => {
+    await canBroadcast(context.supabase, data.tenantId);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { processOutbox } = await import("./revenue.server");
+    await processOutbox(3); // destrava os envios que já chegaram na hora, mesmo sem a rotina do servidor
+    const { data: rows } = await db.from("outbox").select("status,error").eq("tenant_id", data.tenantId).like("action_key", `urgent:${data.batch}:%`);
+    const by: Record<string, number> = {};
+    for (const r of rows ?? []) by[r.status] = (by[r.status] ?? 0) + 1;
+    const errors = [...new Set((rows ?? []).filter((r) => r.status === "falhou" || r.status === "suprimido").map((r) => r.error).filter(Boolean))].slice(0, 3);
+    return { total: rows?.length ?? 0, sent: by["enviado"] ?? 0, pending: (by["pendente"] ?? 0) + (by["enviando"] ?? 0), failed: (by["falhou"] ?? 0) + (by["suprimido"] ?? 0) + (by["incerto"] ?? 0), errors };
   });

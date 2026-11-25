@@ -57,3 +57,66 @@ describe("suporte", () => {
   it("destino não vinculado é recusado", () => expect(replyTargetError("conversation", "c9", links)).toMatch(/não está vinculado/));
   it("destino vinculado passa", () => expect(replyTargetError("email", "a@b.co", links)).toBeNull());
 });
+
+import { campaignMetrics, pct } from "../email-core";
+describe("métricas de campanha", () => {
+  it("conta abertura por clique, devolução, spam e descadastro; ignora suprimidos nas taxas", () => {
+    const m = campaignMetrics([
+      { campaign_id: "c", status: "entregue", opened_at: "x" },
+      { campaign_id: "c", status: "entregue", clicked_at: "x" },
+      { campaign_id: "c", status: "devolvido" },
+      { campaign_id: "c", status: "reclamacao", opened_at: "x", unsubscribed_at: "x" },
+      { campaign_id: "c", status: "suprimido" },
+      { campaign_id: "c", status: "rascunho" },
+      { campaign_id: null, status: "entregue" },
+    ]).c;
+    expect(m).toEqual({ recipients: 5, sent: 4, opened: 3, clicked: 1, bounced: 1, spam: 1, unsubscribed: 1, skipped: 1 });
+    expect(pct(3, 4)).toBe("75%");
+    expect(pct(0, 0)).toBe("—");
+  });
+});
+
+import { cleanBrand, contrastRatio, renderSimpleEmail, DEFAULT_BRAND } from "../email-core";
+describe("marca nos e-mails", () => {
+  it("sem marca salva mantém o padrão; valores inválidos caem no padrão", () => {
+    expect(cleanBrand(undefined)).toEqual(DEFAULT_BRAND);
+    const b = cleanBrand({ primaryColor: "red", logoUrl: "http://x.com/a.png", siteUrl: "javascript:alert(1)", companyName: "  ACME  ", social: [{ label: "IG", url: "ftp://x" }, { label: "Site", url: "https://acme.com" }] });
+    expect(b.primaryColor).toBe(DEFAULT_BRAND.primaryColor);
+    expect(b.logoUrl).toBe(DEFAULT_BRAND.logoUrl);
+    expect(b.siteUrl).toBe(DEFAULT_BRAND.siteUrl);
+    expect(b.companyName).toBe("ACME");
+    expect(b.social).toEqual([{ label: "Site", url: "https://acme.com" }]);
+  });
+  it("aplica cores e textos da marca e escapa HTML", () => {
+    const h = renderSimpleEmail({ text: "oi" }, "", { brand: cleanBrand({ companyName: "<b>X</b>", primaryColor: "#112233", signature: "Time X", tagline: "" }) });
+    expect(h).toContain('bgcolor="#112233"');
+    expect(h).toContain("&lt;b&gt;X&lt;/b&gt;");
+    expect(h).toContain("Time X");
+    expect(h).not.toContain("grupo Azimut");
+  });
+  it("contraste", () => {
+    expect(contrastRatio("#ffffff", "#000000")).toBe(21);
+    expect(contrastRatio("#ffffff", "#2859eb")).toBeGreaterThan(4.5);
+    expect(contrastRatio("#ffffff", "#ffd400")).toBeLessThan(4.5);
+  });
+});
+
+import { evaluateEmailDns, senderDomain, deliverabilityHeaders } from "../email-core";
+describe("entregabilidade", () => {
+  it("domínio completo fica verde; DMARC p=none vira aviso", () => {
+    const r = evaluateEmailDns("azify.com", { rootTxt: ["v=spf1 include:_spf.google.com ~all"], sendTxt: ["v=spf1 include:amazonses.com ~all"], sendMx: ["10 feedback-smtp.sa-east-1.amazonses.com."], dkimTxt: ["p=MIGfMA0GCSq"], dmarcTxt: ["v=DMARC1; p=none; rua=mailto:x@azify.com"] });
+    expect(r.map((c) => [c.key, c.state])).toEqual([["spf", "ok"], ["bounce", "ok"], ["dkim", "ok"], ["dmarc", "warn"]]);
+  });
+  it("faltando tudo, explica o que criar", () => {
+    const r = evaluateEmailDns("x.com", { rootTxt: ["v=spf1 a ~all", "v=spf1 mx ~all"], sendTxt: [], sendMx: [], dkimTxt: [], dmarcTxt: [] });
+    expect(r.every((c) => c.state === "fail")).toBe(true);
+    expect(r[0].detail).toContain("2 registros SPF");
+    expect(r.find((c) => c.key === "dmarc")?.fix).toContain("_dmarc.x.com");
+  });
+  it("lê o domínio do remetente e monta cabeçalhos", () => {
+    expect(senderDomain("Azify <noreply@os.azify.com>")).toBe("os.azify.com");
+    expect(senderDomain("sem email")).toBeNull();
+    expect(deliverabilityHeaders("transacional", "r1", "https://u")).toEqual({ "X-Entity-Ref-ID": "r1" });
+    expect(deliverabilityHeaders("marketing", "r1", "https://u")["List-Unsubscribe"]).toBe("<https://u>");
+  });
+});

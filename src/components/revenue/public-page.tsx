@@ -4,7 +4,7 @@ import { submitPublicForm, trackPublic } from "@/lib/revenue-public.functions";
 import type { Block } from "@/lib/revenue-core";
 
 type Data = {
-  version?: number; pageId: string; kind: string; content: { title: string; blocks: unknown[]; seo?: { description?: string } | null }; event: { starts_at: string; timezone: string; location: string | null; spotsLeft: number } | null };
+  siteKey?: string | null; version?: number; pageId: string; kind: string; content: { title: string; blocks: unknown[]; seo?: { description?: string } | null }; event: { starts_at: string; timezone: string; location: string | null; spotsLeft: number } | null };
 
 function visitorId() {
   let v = localStorage.getItem("azv");
@@ -19,6 +19,14 @@ export function PublicPage({ data }: { data: Data | null }) {
   const [err, setErr] = useState<string | null>(null);
   const [key] = useState(() => (typeof crypto !== "undefined" ? crypto.randomUUID() : "k"));
   const ref = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null;
+  // Aviso de cookies (mesmo script do site, em modo página pública: não capta formulários daqui).
+  useEffect(() => {
+    if (!data?.siteKey || document.querySelector("script[data-azify-public]")) return;
+    const sc = document.createElement("script");
+    sc.src = `${window.location.origin}/api/public/revenue/track.js`;
+    sc.async = true; sc.setAttribute("data-key", data.siteKey); sc.setAttribute("data-azify-public", "");
+    document.body.appendChild(sc);
+  }, [data?.siteKey]);
   useEffect(() => { if (data) track({ data: { pageId: data.pageId, kind: "visita", visitor: visitorId(), ref } }).catch(() => {}); }, [data?.pageId]);
   if (!data) return <main className="flex min-h-screen items-center justify-center p-6 text-muted-foreground">Página não encontrada.</main>;
   const blocks = data.content.blocks as Block[];

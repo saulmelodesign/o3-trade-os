@@ -2084,6 +2084,8 @@ export type Database = {
       }
       email_recipients: {
         Row: {
+          unsubscribed_at: string | null
+          opened_at: string | null
           attempts: number
           campaign_id: string | null
           clicked_at: string | null
@@ -2109,6 +2111,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          unsubscribed_at?: string | null
+          opened_at?: string | null
           attempts?: number
           campaign_id?: string | null
           clicked_at?: string | null
@@ -2134,6 +2138,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          unsubscribed_at?: string | null
+          opened_at?: string | null
           attempts?: number
           campaign_id?: string | null
           clicked_at?: string | null
@@ -3211,6 +3217,7 @@ export type Database = {
       }
       messages: {
         Row: {
+          buttons: Json | null
           attachment_path: string | null
           body: string | null
           conversation_id: string
@@ -3232,6 +3239,7 @@ export type Database = {
           tenant_id: string
         }
         Insert: {
+          buttons?: Json | null
           attachment_path?: string | null
           body?: string | null
           conversation_id: string
@@ -3253,6 +3261,7 @@ export type Database = {
           tenant_id: string
         }
         Update: {
+          buttons?: Json | null
           attachment_path?: string | null
           body?: string | null
           conversation_id?: string

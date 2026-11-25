@@ -144,3 +144,19 @@ describe("aviso de conversão para grupo", () => {
     expect(normalizeNotifyPhones(["120363419034872636@g.us"])).toEqual(["120363419034872636-group"]);
   });
 });
+
+import { metaAttribution } from "../revenue-core";
+describe("origem Meta no CRM", () => {
+  it("lê campanha, conjunto e anúncio pelas UTMs da Meta", () => {
+    expect(metaAttribution({ utm_source: "ig", utm_medium: "Instagram_Stories", utm_campaign: "Black Friday", utm_term: "Lookalike 1%", utm_content: "Video 02", utm_id: "1202" })).toEqual({ platform: "Instagram", paid: true, campaign: "Black Friday", adset: "Lookalike 1%", ad: "Video 02", placement: "Instagram_Stories", campaignId: "1202", clickId: false });
+  });
+  it("fbclid sem UTM ainda é Meta pago; referrer orgânico do Instagram é orgânico", () => {
+    expect(metaAttribution({ fbclid: "abc" })).toMatchObject({ platform: "Meta", paid: true, clickId: true });
+    expect(metaAttribution({}, "https://l.instagram.com/")).toMatchObject({ platform: "Instagram", paid: false });
+    expect(metaAttribution({ utm_source: "facebook", utm_medium: "organic" })).toMatchObject({ platform: "Facebook", paid: false, placement: null });
+  });
+  it("Google ou direto não é Meta", () => {
+    expect(metaAttribution({ utm_source: "google", gclid: "x" })).toBeNull();
+    expect(metaAttribution(null, null)).toBeNull();
+  });
+});

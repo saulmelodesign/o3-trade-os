@@ -21,7 +21,7 @@ export function PrivacySettingsSection() {
   const tenant = useActiveTenant();
   const get = useServerFn(getPrivacySettings);
   const q = useQuery({ queryKey: ["privacy-settings", tenant.id], queryFn: () => get({ data: { tenantId: tenant.id } }) });
-  return <section className="lg:col-span-2 border-t pt-6"><header className="mb-5 flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-primary" /><div><h2 className="text-lg font-semibold">Privacidade e LGPD</h2><p className="text-sm text-muted-foreground">Cookies e preferências de comunicação nos seus sites e páginas.</p></div></header>{q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data ? <PrivacyEditor key={`${tenant.id}:${q.dataUpdatedAt}`} initial={q.data} canEdit={tenant.role === "admin" || tenant.role === "gestor"} /> : null}</section>;
+  return <section className="lg:col-span-2"><header className="mb-5 flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-primary" /><div><h2 className="text-lg font-semibold">Privacidade e LGPD</h2><p className="text-sm text-muted-foreground">Cookies e preferências de comunicação nos seus sites e páginas.</p></div></header>{q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data ? <PrivacyEditor key={`${tenant.id}:${q.dataUpdatedAt}`} initial={q.data} canEdit={tenant.role === "admin" || tenant.role === "gestor"} /> : null}</section>;
 }
 function PrivacyEditor({ initial, canEdit }: { initial: PublicPrivacyConfig; canEdit: boolean }) {
   const tenant = useActiveTenant(), qc = useQueryClient(), save = useServerFn(savePrivacySettings);

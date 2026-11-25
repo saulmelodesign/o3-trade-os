@@ -15,14 +15,17 @@ export const Route = createFileRoute("/api/public/email/webhook")({
         try { evt = JSON.parse(body); } catch { return new Response("bad json", { status: 400 }); }
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
         const providerId = evt.data?.email_id ?? null;
-        const { data: rec } = providerId ? await db.from("email_recipients").select("id,tenant_id,status,email").eq("provider_id", providerId).maybeSingle() : { data: null };
+        const { data: rec } = providerId ? await db.from("email_recipients").select("id,tenant_id,status,email,opened_at,clicked_at").eq("provider_id", providerId).maybeSingle() : { data: null };
         const ins = await db.from("email_events").insert({ provider_event_id: h.id!, type: String(evt.type ?? "desconhecido").slice(0, 60), provider_id: providerId, email: rec?.email ?? evt.data?.to?.[0] ?? null, tenant_id: rec?.tenant_id ?? null, payload: { type: evt.type } });
         if (ins.error) return new Response("ok", { status: 200 }); // repetido (único por id) → sem efeito
         if (rec) {
           const m = mapResendEvent(String(evt.type));
           const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
           if (m.status) patch.status = nextEmailStatus(rec.status, m.status);
-          if (evt.type === "email.clicked") patch.clicked_at = new Date().toISOString(); // sinal, não prova de leitura
+          const now = new Date().toISOString();
+          // abertura e clique são sinais (pixel pode ser bloqueado); guardamos o primeiro de cada
+          if (evt.type === "email.opened" && !rec.opened_at) patch.opened_at = now;
+          if (evt.type === "email.clicked") { if (!rec.clicked_at) patch.clicked_at = now; if (!rec.opened_at) patch.opened_at = now; }
           await db.from("email_recipients").update(patch as never).eq("id", rec.id);
           if (m.suppress) await db.from("email_suppressions").upsert({ tenant_id: rec.tenant_id, email: rec.email.toLowerCase(), reason: m.suppress, source: "resend" }, { onConflict: "tenant_id,email" });
           await db.from("email_events").update({ processed_at: new Date().toISOString() }).eq("provider_event_id", h.id!);

@@ -30,3 +30,13 @@ describe("indicadores de suporte", () => {
     expect(r[0]).toMatchObject({ groups: 2, count: 2 });
   });
 });
+
+import { urgentNoticePlan } from "../support-core";
+describe("comunicado urgente", () => {
+  it("valida texto e grupos e espaça os envios", () => {
+    expect(urgentNoticePlan(["a"], "  ")).toEqual({ error: "Escreva a mensagem do comunicado" });
+    expect(urgentNoticePlan([], "oi")).toEqual({ error: "Selecione pelo menos um grupo" });
+    const r = urgentNoticePlan(["g1", "g2", "g1"], " Instabilidade no Pix ", 0);
+    expect(r).toEqual({ text: "Instabilidade no Pix", sends: [{ chatKey: "g1", runAt: new Date(0).toISOString() }, { chatKey: "g2", runAt: new Date(8000).toISOString() }] });
+  });
+});

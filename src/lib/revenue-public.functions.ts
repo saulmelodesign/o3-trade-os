@@ -26,7 +26,9 @@ export const getPublishedPage = createServerFn({ method: "GET" })
     // O arquivo do material só é entregue depois do formulário.
     const raw = (v?.content ?? { title: "", blocks: [] }) as { title: string; blocks: Record<string, string>[]; seo?: { description?: string } | null };
     const content = { ...raw, blocks: (raw.blocks ?? []).map((b) => (b.type === "material" ? { ...b, url: "", available: b.url ? "1" : "" } : b)) };
-    return { pageId: page.id, kind: page.kind, version: v?.version, content: content as { title: string; blocks: Record<string, string>[]; seo?: { description?: string } | null }, event };
+    // Chave pública do rastreamento (a mesma do snippet do site): liga o aviso de cookies na página.
+    const { data: t } = await supabaseAdmin.from("tenants").select("site_form_key").eq("id", page.tenant_id).maybeSingle();
+    return { siteKey: (t?.site_form_key as string | null) ?? null, pageId: page.id, kind: page.kind, version: v?.version, content: content as { title: string; blocks: Record<string, string>[]; seo?: { description?: string } | null }, event };
   });
 
 export const trackPublic = createServerFn({ method: "POST" })
