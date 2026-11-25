@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { mapSiteFormFields, shouldOpenDealForConversion, siteFormSource, phoneVariants, conversionNotice } from "@/lib/revenue-core";
 import { normalizeEmail, normalizePhone } from "@/lib/crm-core";
+import { ConversionPrivacy, conversionEvidence, publicPrivacyConfig, safeNavigation } from "@/lib/privacy-core";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
 const Body = z.object({
@@ -11,6 +12,7 @@ const Body = z.object({
   visitor: z.string().max(64).optional(),
   submissionId: z.string().regex(/^[\w-]{8,64}$/),
   utm: z.record(z.string().max(40), z.string().max(200)).optional(),
+  privacy: ConversionPrivacy.optional(),
   fields: z.record(z.string().max(80), z.union([z.string().max(2000), z.number()])).refine((f) => Object.keys(f).length <= 60),
 });
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
@@ -24,10 +26,15 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
         let parsed;
         try { parsed = Body.safeParse(JSON.parse(await request.text())); } catch { return json({ ok: false }, 400); }
         if (!parsed.success) return json({ ok: false }, 400);
-        const d = parsed.data;
+        let d = parsed.data;
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-        const { data: tenant } = await db.from("tenants").select("id").eq("site_form_key", params.key).maybeSingle();
+        const { data: tenant } = await db.from("tenants").select("id,name,settings").eq("site_form_key", params.key).maybeSingle();
         if (!tenant) return json({ ok: false }, 404);
+        const config = publicPrivacyConfig(tenant.settings, tenant.name);
+        let evidence;
+        try { evidence = conversionEvidence(config, d.privacy, d.page ?? ""); } catch (e) { return json({ ok: false, error: (e as Error).message }, 400); }
+        const nav = safeNavigation(config, d.privacy, { visitor: d.visitor, utm: d.utm, referrer: d.referrer });
+        d = { ...d, visitor: nav.visitor, utm: nav.utm as Record<string, string> | undefined, referrer: nav.referrer ?? undefined };
         const tenantId = tenant.id;
         const { data: dup } = await db.from("form_submissions").select("id").eq("tenant_id", tenantId).eq("idempotency_key", d.submissionId).maybeSingle();
         if (dup) return json({ ok: true });
@@ -78,10 +85,14 @@ export const Route = createFileRoute("/api/public/revenue/forms/$key")({
         }
         const { error } = await db.from("form_submissions").insert({
           tenant_id: tenantId, page_id: null, origin: "site", idempotency_key: d.submissionId, contact_id: contactId,
-          data: { form: d.form ?? null, lead, fields: d.fields },
+          data: { form: d.form ?? null, lead, fields: d.fields, privacy: evidence },
           source: { page: d.page ?? null, referrer: d.referrer ?? null, visitor: d.visitor ?? null, utm: d.utm ?? {} },
         });
         if (error && error.code !== "23505") return json({ ok: false }, 500);
+        if (contactId) {
+          const { error: privacyError } = await db.from("contact_privacy_events").upsert({ tenant_id: tenantId, contact_id: contactId, submission_key: d.submissionId, ...evidence }, { onConflict: "tenant_id,submission_key", ignoreDuplicates: true });
+          if (privacyError) return json({ ok: false }, 500);
+        }
         if (!error) await notifyConversion(db, tenantId, d.submissionId, conversionNotice({ name: lead.name ?? lead.email, form: d.form, page: d.page, source, fields: d.fields, utm: d.utm }));
         return json({ ok: true });
       },

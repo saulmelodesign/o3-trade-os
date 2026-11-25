@@ -1463,6 +1463,7 @@ export type Database = {
           contact_id: string
           evidence_at: string
           id: string
+          legal_basis: string | null
           purpose: string
           source: string | null
           status: string
@@ -1474,6 +1475,7 @@ export type Database = {
           contact_id: string
           evidence_at?: string
           id?: string
+          legal_basis?: string | null
           purpose: string
           source?: string | null
           status: string
@@ -1485,6 +1487,7 @@ export type Database = {
           contact_id?: string
           evidence_at?: string
           id?: string
+          legal_basis?: string | null
           purpose?: string
           source?: string | null
           status?: string
@@ -1501,6 +1504,69 @@ export type Database = {
           },
           {
             foreignKeyName: "contact_preferences_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contact_privacy_events: {
+        Row: {
+          contact_id: string
+          cookie_consent: string
+          created_at: string
+          displayed_text: string
+          id: string
+          legal_basis: string | null
+          marketing_opt_in: boolean | null
+          occurred_at: string
+          page_url: string
+          policy_url: string
+          privacy_text: string
+          submission_key: string
+          tenant_id: string
+        }
+        Insert: {
+          contact_id: string
+          cookie_consent?: string
+          created_at?: string
+          displayed_text?: string
+          id?: string
+          legal_basis?: string | null
+          marketing_opt_in?: boolean | null
+          occurred_at?: string
+          page_url?: string
+          policy_url?: string
+          privacy_text?: string
+          submission_key: string
+          tenant_id: string
+        }
+        Update: {
+          contact_id?: string
+          cookie_consent?: string
+          created_at?: string
+          displayed_text?: string
+          id?: string
+          legal_basis?: string | null
+          marketing_opt_in?: boolean | null
+          occurred_at?: string
+          page_url?: string
+          policy_url?: string
+          privacy_text?: string
+          submission_key?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_privacy_events_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "contact_privacy_events_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -5514,6 +5580,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_site_privacy: { Args: { _key: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["user_role"]
@@ -5574,6 +5641,10 @@ export type Database = {
       reserve_access_email: {
         Args: { _email: string; _ip: string }
         Returns: boolean
+      }
+      save_site_privacy: {
+        Args: { _config: Json; _tenant: string }
+        Returns: undefined
       }
       seed_process_definitions: {
         Args: { _tenant: string }

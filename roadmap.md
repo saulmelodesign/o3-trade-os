@@ -25,3 +25,9 @@
 - [x] E-mail: destinatários por segmento ou leads escolhidos; remetente noreply@os.azify.com
 - [x] E-mail: visual Azify com logo e redes, pedido de aceite por e-mail, fluxo Escrever → Revisar → Enviar agora/Agendar
 - [x] Canto curvo da área de conteúdo
+
+## Privacidade no mesmo snippet (25/11)
+- [ ] Configurações privadas e leitura pública limitada
+- [ ] Banner e campos no site e páginas públicas sem trocar snippet
+- [ ] Histórico de bases legais, consentimento e elegibilidade de marketing
+- [ ] Testes de regras, navegador e persistência

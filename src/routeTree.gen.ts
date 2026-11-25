@@ -54,6 +54,8 @@ import { Route as ApiPublicHooksSyncProfilePhotosRouteImport } from './routes/ap
 import { Route as ApiPublicRevenueTrackDotjsRouteImport } from './routes/api/public/revenue/track[.]js'
 import { Route as ApiPublicEmailOptinTokenRouteImport } from './routes/api/public/email/optin/$token'
 import { Route as ApiPublicEmailUnsubscribeTokenRouteImport } from './routes/api/public/email/unsubscribe/$token'
+import { Route as ApiPublicRevenueConfigKeyRouteImport } from './routes/api/public/revenue/config/$key'
+import { Route as ApiPublicRevenueEventsKeyRouteImport } from './routes/api/public/revenue/events/$key'
 import { Route as ApiPublicRevenueFormsKeyRouteImport } from './routes/api/public/revenue/forms/$key'
 import { Route as ApiPublicRevenueWebhookSecretRouteImport } from './routes/api/public/revenue/webhook/$secret'
 
@@ -299,6 +301,18 @@ const ApiPublicEmailUnsubscribeTokenRoute =
     path: '/api/public/email/unsubscribe/$token',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicRevenueConfigKeyRoute =
+  ApiPublicRevenueConfigKeyRouteImport.update({
+    id: '/api/public/revenue/config/$key',
+    path: '/api/public/revenue/config/$key',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicRevenueEventsKeyRoute =
+  ApiPublicRevenueEventsKeyRouteImport.update({
+    id: '/api/public/revenue/events/$key',
+    path: '/api/public/revenue/events/$key',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRevenueFormsKeyRoute =
   ApiPublicRevenueFormsKeyRouteImport.update({
     id: '/api/public/revenue/forms/$key',
@@ -357,6 +371,8 @@ export interface FileRoutesByFullPath {
   '/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
   '/api/public/email/optin/$token': typeof ApiPublicEmailOptinTokenRoute
   '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
+  '/api/public/revenue/config/$key': typeof ApiPublicRevenueConfigKeyRoute
+  '/api/public/revenue/events/$key': typeof ApiPublicRevenueEventsKeyRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -404,6 +420,8 @@ export interface FileRoutesByTo {
   '/crm/oportunidades': typeof AuthenticatedCrmOportunidadesIndexRoute
   '/api/public/email/optin/$token': typeof ApiPublicEmailOptinTokenRoute
   '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
+  '/api/public/revenue/config/$key': typeof ApiPublicRevenueConfigKeyRoute
+  '/api/public/revenue/events/$key': typeof ApiPublicRevenueEventsKeyRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -454,6 +472,8 @@ export interface FileRoutesById {
   '/_authenticated/crm/oportunidades/': typeof AuthenticatedCrmOportunidadesIndexRoute
   '/api/public/email/optin/$token': typeof ApiPublicEmailOptinTokenRoute
   '/api/public/email/unsubscribe/$token': typeof ApiPublicEmailUnsubscribeTokenRoute
+  '/api/public/revenue/config/$key': typeof ApiPublicRevenueConfigKeyRoute
+  '/api/public/revenue/events/$key': typeof ApiPublicRevenueEventsKeyRoute
   '/api/public/revenue/forms/$key': typeof ApiPublicRevenueFormsKeyRoute
   '/api/public/revenue/webhook/$secret': typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -504,6 +524,8 @@ export interface FileRouteTypes {
     | '/crm/oportunidades/'
     | '/api/public/email/optin/$token'
     | '/api/public/email/unsubscribe/$token'
+    | '/api/public/revenue/config/$key'
+    | '/api/public/revenue/events/$key'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   fileRoutesByTo: FileRoutesByTo
@@ -551,6 +573,8 @@ export interface FileRouteTypes {
     | '/crm/oportunidades'
     | '/api/public/email/optin/$token'
     | '/api/public/email/unsubscribe/$token'
+    | '/api/public/revenue/config/$key'
+    | '/api/public/revenue/events/$key'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   id:
@@ -600,6 +624,8 @@ export interface FileRouteTypes {
     | '/_authenticated/crm/oportunidades/'
     | '/api/public/email/optin/$token'
     | '/api/public/email/unsubscribe/$token'
+    | '/api/public/revenue/config/$key'
+    | '/api/public/revenue/events/$key'
     | '/api/public/revenue/forms/$key'
     | '/api/public/revenue/webhook/$secret'
   fileRoutesById: FileRoutesById
@@ -626,6 +652,8 @@ export interface RootRouteChildren {
   ApiPublicRevenueTrackDotjsRoute: typeof ApiPublicRevenueTrackDotjsRoute
   ApiPublicEmailOptinTokenRoute: typeof ApiPublicEmailOptinTokenRoute
   ApiPublicEmailUnsubscribeTokenRoute: typeof ApiPublicEmailUnsubscribeTokenRoute
+  ApiPublicRevenueConfigKeyRoute: typeof ApiPublicRevenueConfigKeyRoute
+  ApiPublicRevenueEventsKeyRoute: typeof ApiPublicRevenueEventsKeyRoute
   ApiPublicRevenueFormsKeyRoute: typeof ApiPublicRevenueFormsKeyRoute
   ApiPublicRevenueWebhookSecretRoute: typeof ApiPublicRevenueWebhookSecretRoute
 }
@@ -947,6 +975,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEmailUnsubscribeTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/revenue/config/$key': {
+      id: '/api/public/revenue/config/$key'
+      path: '/api/public/revenue/config/$key'
+      fullPath: '/api/public/revenue/config/$key'
+      preLoaderRoute: typeof ApiPublicRevenueConfigKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/revenue/events/$key': {
+      id: '/api/public/revenue/events/$key'
+      path: '/api/public/revenue/events/$key'
+      fullPath: '/api/public/revenue/events/$key'
+      preLoaderRoute: typeof ApiPublicRevenueEventsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/revenue/forms/$key': {
       id: '/api/public/revenue/forms/$key'
       path: '/api/public/revenue/forms/$key'
@@ -1053,6 +1095,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRevenueTrackDotjsRoute: ApiPublicRevenueTrackDotjsRoute,
   ApiPublicEmailOptinTokenRoute: ApiPublicEmailOptinTokenRoute,
   ApiPublicEmailUnsubscribeTokenRoute: ApiPublicEmailUnsubscribeTokenRoute,
+  ApiPublicRevenueConfigKeyRoute: ApiPublicRevenueConfigKeyRoute,
+  ApiPublicRevenueEventsKeyRoute: ApiPublicRevenueEventsKeyRoute,
   ApiPublicRevenueFormsKeyRoute: ApiPublicRevenueFormsKeyRoute,
   ApiPublicRevenueWebhookSecretRoute: ApiPublicRevenueWebhookSecretRoute,
 }

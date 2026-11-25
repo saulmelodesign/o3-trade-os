@@ -141,6 +141,20 @@
       "when": 1795521600000,
       "tag": "0019_operations_and_report_nulls",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795622700968,
+      "tag": "0020_site_privacy_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795622826343,
+      "tag": "0021_privacy_legitimate_interest_preference",
+      "breakpoints": true
     }
   ]
 }
