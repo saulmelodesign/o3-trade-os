@@ -279,6 +279,27 @@ export type Database = {
           },
         ]
       }
+      access_email_requests: {
+        Row: {
+          created_at: string
+          email_hash: string
+          id: number
+          ip_hash: string
+        }
+        Insert: {
+          created_at?: string
+          email_hash: string
+          id?: never
+          ip_hash: string
+        }
+        Update: {
+          created_at?: string
+          email_hash?: string
+          id?: never
+          ip_hash?: string
+        }
+        Relationships: []
+      }
       activities: {
         Row: {
           actor_id: string | null
@@ -3211,6 +3232,7 @@ export type Database = {
           created_at: string
           deal_id: string | null
           id: string
+          process_case_id: string | null
           tenant_id: string
         }
         Insert: {
@@ -3220,6 +3242,7 @@ export type Database = {
           created_at?: string
           deal_id?: string | null
           id?: string
+          process_case_id?: string | null
           tenant_id: string
         }
         Update: {
@@ -3229,9 +3252,17 @@ export type Database = {
           created_at?: string
           deal_id?: string | null
           id?: string
+          process_case_id?: string | null
           tenant_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "note_process_case_fk"
+            columns: ["tenant_id", "process_case_id"]
+            isOneToOne: false
+            referencedRelation: "process_cases"
+            referencedColumns: ["tenant_id", "id"]
+          },
           {
             foreignKeyName: "notes_tenant_id_contact_id_fkey"
             columns: ["tenant_id", "contact_id"]
@@ -3732,6 +3763,373 @@ export type Database = {
           },
         ]
       }
+      process_case_links: {
+        Row: {
+          created_at: string
+          created_by: string
+          source_id: string
+          target_id: string
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          source_id: string
+          target_id: string
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          source_id?: string
+          target_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "process_case_links_tenant_id_source_id_fkey"
+            columns: ["tenant_id", "source_id"]
+            isOneToOne: false
+            referencedRelation: "process_cases"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_case_links_tenant_id_target_id_fkey"
+            columns: ["tenant_id", "target_id"]
+            isOneToOne: false
+            referencedRelation: "process_cases"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      process_cases: {
+        Row: {
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          definition_id: string
+          due_at: string | null
+          id: string
+          owner_id: string | null
+          priority: string
+          request_key: string
+          stage_key: string
+          status: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          values: Json
+          version: number
+        }
+        Insert: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          definition_id: string
+          due_at?: string | null
+          id?: string
+          owner_id?: string | null
+          priority?: string
+          request_key: string
+          stage_key: string
+          status?: string
+          tenant_id: string
+          title: string
+          updated_at?: string
+          values?: Json
+          version?: number
+        }
+        Update: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          definition_id?: string
+          due_at?: string | null
+          id?: string
+          owner_id?: string | null
+          priority?: string
+          request_key?: string
+          stage_key?: string
+          status?: string
+          tenant_id?: string
+          title?: string
+          updated_at?: string
+          values?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "process_cases_tenant_id_company_id_fkey"
+            columns: ["tenant_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_cases_tenant_id_contact_id_fkey"
+            columns: ["tenant_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_cases_tenant_id_deal_id_fkey"
+            columns: ["tenant_id", "deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_cases_tenant_id_definition_id_fkey"
+            columns: ["tenant_id", "definition_id"]
+            isOneToOne: false
+            referencedRelation: "process_definitions"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_cases_tenant_id_owner_id_fkey"
+            columns: ["tenant_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["tenant_id", "user_id"]
+          },
+        ]
+      }
+      process_definitions: {
+        Row: {
+          id: string
+          kind: string
+          label: string
+          stages: Json
+          tenant_id: string
+          version: number
+        }
+        Insert: {
+          id?: string
+          kind: string
+          label: string
+          stages: Json
+          tenant_id: string
+          version?: number
+        }
+        Update: {
+          id?: string
+          kind?: string
+          label?: string
+          stages?: Json
+          tenant_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "process_definitions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      process_documents: {
+        Row: {
+          case_id: string
+          created_at: string
+          created_by: string
+          field_id: string | null
+          id: string
+          mime: string
+          name: string
+          size: number
+          storage_path: string
+          tenant_id: string
+        }
+        Insert: {
+          case_id: string
+          created_at?: string
+          created_by: string
+          field_id?: string | null
+          id?: string
+          mime: string
+          name: string
+          size: number
+          storage_path: string
+          tenant_id: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          created_by?: string
+          field_id?: string | null
+          id?: string
+          mime?: string
+          name?: string
+          size?: number
+          storage_path?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "process_documents_tenant_id_case_id_fkey"
+            columns: ["tenant_id", "case_id"]
+            isOneToOne: false
+            referencedRelation: "process_cases"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_documents_tenant_id_field_id_fkey"
+            columns: ["tenant_id", "field_id"]
+            isOneToOne: false
+            referencedRelation: "process_fields"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      process_events: {
+        Row: {
+          actor_id: string
+          case_id: string | null
+          created_at: string
+          data: Json
+          definition_id: string
+          description: string
+          id: string
+          kind: string
+          tenant_id: string
+        }
+        Insert: {
+          actor_id: string
+          case_id?: string | null
+          created_at?: string
+          data?: Json
+          definition_id: string
+          description: string
+          id?: string
+          kind: string
+          tenant_id: string
+        }
+        Update: {
+          actor_id?: string
+          case_id?: string | null
+          created_at?: string
+          data?: Json
+          definition_id?: string
+          description?: string
+          id?: string
+          kind?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "process_events_tenant_id_case_id_fkey"
+            columns: ["tenant_id", "case_id"]
+            isOneToOne: false
+            referencedRelation: "process_cases"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_events_tenant_id_definition_id_fkey"
+            columns: ["tenant_id", "definition_id"]
+            isOneToOne: false
+            referencedRelation: "process_definitions"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      process_fields: {
+        Row: {
+          archived: boolean
+          definition_id: string
+          id: string
+          key: string
+          label: string
+          options: Json
+          position: number
+          required_create: boolean
+          required_stages: string[]
+          tenant_id: string
+          type: string
+          validation: Json
+        }
+        Insert: {
+          archived?: boolean
+          definition_id: string
+          id?: string
+          key: string
+          label: string
+          options?: Json
+          position?: number
+          required_create?: boolean
+          required_stages?: string[]
+          tenant_id: string
+          type: string
+          validation?: Json
+        }
+        Update: {
+          archived?: boolean
+          definition_id?: string
+          id?: string
+          key?: string
+          label?: string
+          options?: Json
+          position?: number
+          required_create?: boolean
+          required_stages?: string[]
+          tenant_id?: string
+          type?: string
+          validation?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "process_fields_tenant_id_definition_id_fkey"
+            columns: ["tenant_id", "definition_id"]
+            isOneToOne: false
+            referencedRelation: "process_definitions"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      process_grants: {
+        Row: {
+          can_decide: boolean
+          can_edit: boolean
+          definition_id: string
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          can_decide?: boolean
+          can_edit?: boolean
+          definition_id: string
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          can_decide?: boolean
+          can_edit?: boolean
+          definition_id?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "process_grants_tenant_id_definition_id_fkey"
+            columns: ["tenant_id", "definition_id"]
+            isOneToOne: false
+            referencedRelation: "process_definitions"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "process_grants_tenant_id_user_id_fkey"
+            columns: ["tenant_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["tenant_id", "user_id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -4080,6 +4478,8 @@ export type Database = {
           done: boolean
           due_at: string | null
           id: string
+          process_case_id: string | null
+          required_stages: string[]
           tenant_id: string
           title: string
         }
@@ -4091,6 +4491,8 @@ export type Database = {
           done?: boolean
           due_at?: string | null
           id?: string
+          process_case_id?: string | null
+          required_stages?: string[]
           tenant_id: string
           title: string
         }
@@ -4102,10 +4504,19 @@ export type Database = {
           done?: boolean
           due_at?: string | null
           id?: string
+          process_case_id?: string | null
+          required_stages?: string[]
           tenant_id?: string
           title?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "task_process_case_fk"
+            columns: ["tenant_id", "process_case_id"]
+            isOneToOne: false
+            referencedRelation: "process_cases"
+            referencedColumns: ["tenant_id", "id"]
+          },
           {
             foreignKeyName: "tasks_tenant_id_contact_id_fkey"
             columns: ["tenant_id", "contact_id"]
@@ -5120,9 +5531,68 @@ export type Database = {
       is_seller: { Args: { _tenant: string }; Returns: boolean }
       is_tenant_member: { Args: { _tenant: string }; Returns: boolean }
       my_membership: { Args: { _tenant: string }; Returns: string }
+      operations_manage: {
+        Args: { _action: string; _input: Json; _tenant: string }
+        Returns: Json
+      }
+      process_access: {
+        Args: { _definition: string; _mode?: string; _tenant: string }
+        Returns: boolean
+      }
+      process_case_access: {
+        Args: { _case: string; _mode?: string; _tenant: string }
+        Returns: boolean
+      }
+      process_command: {
+        Args: {
+          _action: string
+          _definition: string
+          _input: Json
+          _tenant: string
+        }
+        Returns: Json
+      }
+      process_field_active: {
+        Args: {
+          _field: Database["public"]["Tables"]["process_fields"]["Row"]
+          _values: Json
+        }
+        Returns: boolean
+      }
+      process_missing: {
+        Args: {
+          _case: Database["public"]["Tables"]["process_cases"]["Row"]
+          _creating?: boolean
+          _stage: string
+        }
+        Returns: string[]
+      }
       register_for_event: {
         Args: { _contact: string; _page: string }
         Returns: string
+      }
+      reserve_access_email: {
+        Args: { _email: string; _ip: string }
+        Returns: boolean
+      }
+      seed_process_definitions: {
+        Args: { _tenant: string }
+        Returns: undefined
+      }
+      support_group_activity: {
+        Args: { _tenant: string }
+        Returns: {
+          chat_key: string
+          id: string
+          last_received_at: string
+          monitored: boolean
+          name: string
+          tenant_id: string
+        }[]
+      }
+      validate_process_values: {
+        Args: { _definition: string; _values: Json }
+        Returns: undefined
       }
     }
     Enums: {
