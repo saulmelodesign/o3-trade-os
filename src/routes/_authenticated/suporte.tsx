@@ -15,7 +15,8 @@ import { Badge, Initials, Page, PageHeading, Section, StatGrid } from "@/compone
 import { EmptyState } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, fmtDT } from "@/components/revenue/kit";
 import { GroupConversation, InsightsRail } from "@/components/revenue/group-panels";
-import { SupportMoodPanel } from "@/components/insights-panels";
+import { SupportHealthStrip } from "@/components/revenue/support-health-strip";
+import { moodIndex, moodTone } from "@/lib/gauge-core";
 import { GroupPlaybookPanel } from "@/components/group-playbook-panel";
 import { TicketPanel, TicketFromGroup } from "@/components/revenue/ticket-panel";
 import { Button } from "@/components/ui/button";
@@ -94,11 +95,12 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
   const qc = useQueryClient();
   const g = groups.find((x) => x.id === sel) ?? groups[0];
   const rows = groups.filter((x) => !term || x.name.toLowerCase().includes(term.toLowerCase()));
+  const convQ = useRows({ table: "conversations", select: "chat_key,last_message_at,unread", eq: { is_group: true }, order: "last_message_at", limit: 500 });
+  const convs = useMemo(() => new Map(((convQ.data?.rows ?? []) as G[]).map((c) => [c.chat_key as string, c])), [convQ.data]);
   if (!loading && !groups.length) return <EmptyState title="Nenhum grupo de suporte"><p className="text-sm text-muted-foreground">Use “Classificar grupo” para trazer um grupo da Comunidade para cá.</p><Button size="sm" onClick={onClassify}>Classificar grupo</Button></EmptyState>;
   return (
     <>
-      {g&&<div className="mb-5"><h2 className="mb-3 text-lg font-semibold">Visão do atendimento · {g.name}</h2><SupportMoodPanel groupId={g.id} tenantId={g.tenant_id}/></div>}
-      <div className="grid min-h-[768px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(120vh-348px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+      <div className="grid min-h-[620px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(100vh-230px)] lg:grid-cols-[260px_minmax(0,1fr)_280px]">
         <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
           <div className="p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-[14px] font-extrabold">Grupos de suporte</h2><Badge tone="blue">{groups.length}</Badge></div>
@@ -106,10 +108,7 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
           </div>
           <div className="max-h-72 min-h-0 flex-1 overflow-y-auto lg:max-h-none">
             {rows.map((x) => (
-              <button key={x.id} onClick={() => setSel(x.id)} className={`flex w-full items-center gap-3 border-t px-4 py-3.5 text-left hover:bg-muted/40 ${g?.id === x.id ? "border-l-[3px] border-l-primary bg-accent/50" : ""}`}>
-                <Initials name={x.name} className="h-9 w-9" />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold">{x.name}</span><span className="block truncate text-[10px] text-muted-foreground">{x.last_received_at?fmtDT(x.last_received_at):'Sem mensagem recebida'}</span><span className="block text-[10px] text-muted-foreground">{x.monitored ? "Monitorando" : "Pausado"}</span></span>
-              </button>))}
+              <GroupItem key={x.id} x={x} active={g?.id === x.id} conv={convs.get(x.chat_key)} onClick={() => setSel(x.id)} />))}
           </div>
         </aside>
         {g ? (
@@ -120,6 +119,7 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
                 <div className="min-w-0 flex-1"><p className="truncate font-display text-[14px] font-extrabold">{g.name}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{g.chat_key} · Suporte</p></div>
                 <Button variant="ghost" size="sm" onClick={async () => { await setCat({ data: { groupId: g.chat_key, category: null } }); qc.invalidateQueries({ queryKey: ["gcats"] }); toast.success("Grupo voltou para a Comunidade"); }}>Devolver à Comunidade</Button>
               </div>
+              <SupportHealthStrip key={`h-${g.id}`} tenantId={g.tenant_id} groupId={g.id} />
               <GroupConversation key={g.id} g={g} tenantId={g.tenant_id} support />
             </section>
             <InsightsRail key={`r-${g.id}`} g={g} support />
@@ -128,6 +128,32 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
       </div>
 
     </>
+  );
+}
+
+/** Item da lista: bolinha de humor (quando o grupo já foi analisado), pendência de resposta e não lidas. */
+function GroupItem({ x, active, conv, onClick }: { x: G; active: boolean; conv?: G; onClick: () => void }) {
+  const qc = useQueryClient();
+  const ins = qc.getQueryData<{ sentiment?: { positive: number; neutral: number; negative: number } | null }>(["support-insights", x.tenant_id, x.id, 7]);
+  const idx = moodIndex(ins?.sentiment);
+  const tone = idx === null ? null : moodTone(idx);
+  // última mensagem do grupo é do cliente → aguardando resposta da equipe
+  const waiting = !!x.last_received_at && !!conv?.last_message_at && Math.abs(new Date(conv.last_message_at).getTime() - new Date(x.last_received_at).getTime()) < 2000;
+  const mins = waiting ? Math.round((Date.now() - new Date(x.last_received_at).getTime()) / 60000) : 0;
+  const ago = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} d`;
+  return (
+    <button onClick={onClick} aria-current={active || undefined} className={`flex w-full items-center gap-3 border-t px-4 py-3 text-left hover:bg-muted/40 ${active ? "border-l-[3px] border-l-primary bg-accent/50" : ""}`}>
+      <span className="relative shrink-0">
+        <Initials name={x.name} className="h-9 w-9" />
+        {tone && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card" style={{ background: tone.color }} title={`Humor ${tone.label.toLowerCase()} (${idx})`} />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2"><span className="flex-1 truncate text-[12px] font-semibold">{x.name}</span>{(conv?.unread ?? 0) > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{conv!.unread}</span>}</span>
+        <span className={`block truncate text-[11px] ${waiting && mins >= 30 ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+          {x.last_received_at ? `${fmtDT(x.last_received_at)}${waiting ? ` · sem resposta há ${ago}` : ""}` : "Sem mensagem recebida"}{!x.monitored && " · pausado"}
+        </span>
+      </span>
+    </button>
   );
 }
 
