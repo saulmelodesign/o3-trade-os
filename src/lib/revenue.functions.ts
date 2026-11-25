@@ -155,11 +155,11 @@ export const sendConversationMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase: sb, userId } = context as Ctx;
     await member(sb, data.tenantId, undefined, { seller: true });
-    const { data: conv } = await sb.from("conversations").select("id,chat_key,handling").eq("tenant_id", data.tenantId).eq("id", data.conversationId).single();
+    const { data: conv } = await sb.from("conversations").select("id,chat_key,handling,integration_id").eq("tenant_id", data.tenantId).eq("id", data.conversationId).single();
     if (!conv) throw new Error("Conversa não encontrada nesta empresa");
     const { data: prof } = await sb.from("profiles").select("display_name,email").eq("id", userId).maybeSingle();
     const who = prof?.display_name || prof?.email || "Equipe";
-    const { data: msg, error } = await sb.from("messages").insert({ tenant_id: data.tenantId, conversation_id: conv.id, from_me: true, internal_note: !!data.internal, sent_by: who, body: data.body.trim(), status: data.internal ? "nota" : "pendente" }).select("id").single();
+    const { data: msg, error } = await sb.from("messages").insert({ tenant_id: data.tenantId, conversation_id: conv.id, integration_id: conv.integration_id, from_me: true, internal_note: !!data.internal, sent_by: who, body: data.body.trim(), status: data.internal ? "nota" : "pendente" }).select("id").single();
     if (error) throw new Error(error.message);
     if (data.internal) return { ok: true, status: "nota" };
     // humano respondendo assume a conversa e invalida geração pendente da IA

@@ -403,8 +403,8 @@ export async function processJobs(limit = 20) {
         // no modo Assistente a IA segue respondendo; transferência sugerida só marca a fila
         if (r.handoff) await db.from("conversations").update({ queue: "humano" }).eq("id", p.conversationId);
         if (r.autoEnabled && r.stillValid && r.handling === "ia" && r.reply) {
-          const { data: conv } = await db.from("conversations").select("chat_key").eq("id", p.conversationId).single();
-          const { data: msg } = await db.from("messages").insert({ tenant_id: j.tenant_id, conversation_id: p.conversationId, from_me: true, sent_by: "assistente", body: r.reply, status: "pendente" }).select("id").single();
+          const { data: conv } = await db.from("conversations").select("chat_key,integration_id").eq("id", p.conversationId).single();
+          const { data: msg } = await db.from("messages").insert({ tenant_id: j.tenant_id, conversation_id: p.conversationId, integration_id: conv.integration_id, from_me: true, sent_by: "assistente", body: r.reply, status: "pendente" }).select("id").single();
           await db.from("conversations").update({ awaiting_reply: false }).eq("id", p.conversationId);
           await enqueue(db, { tenant_id: j.tenant_id, action_key: `ai:${j.exec_key}`, kind: "manual", target: conv.chat_key, conversation_id: String(p.conversationId), payload: { text: r.reply, messageId: msg.id } });
           if (r.appointment) {
