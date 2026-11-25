@@ -53,11 +53,13 @@ type ProcessDB = {
         EventRow & { tenant_id: string; definition_id: string; case_id: string | null }
       >;
       process_grants: T<GrantRow & { tenant_id: string; definition_id: string }>;
+      process_case_links:T<{tenant_id:string;source_id:string;target_id:string;created_by:string;created_at:string}>;
       tasks: T<TaskRow & { tenant_id: string; process_case_id: string }>;
       notes: T<NoteRow & { tenant_id: string; process_case_id: string }>;
     };
     Views: Record<string, never>;
     Functions: {
+      operations_manage:{Args:{_tenant:string;_action:string;_input:Json};Returns:Json};
       process_command: {
         Args: { _tenant: string; _definition: string; _action: string; _input: Json };
         Returns: Json;
@@ -89,6 +91,16 @@ const text = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(
 const check = (error: { message: string } | null) => {
   if (error) throw new Error(error.message);
 };
+export const manageOperations=createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+ .inputValidator((i:{tenantId:string;action:string;input:Record<string,Json>})=>({...i,tenantId:id(i.tenantId)}))
+ .handler(async({data,context})=>{await access(context.supabase,data.tenantId);const r=await pdb(context.supabase).rpc('operations_manage',{_tenant:data.tenantId,_action:data.action,_input:data.input});check(r.error);return r.data;});
+export const linkedProcessCases=createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+ .inputValidator((i:{tenantId:string;caseId:string;q?:string})=>({tenantId:id(i.tenantId),caseId:id(i.caseId),q:text(i.q).replace(/[%_,()]/g,'')}))
+ .handler(async({data,context})=>{const db=pdb(context.supabase);await access(context.supabase,data.tenantId);const own=await db.from('process_cases').select('definition_id').eq('tenant_id',data.tenantId).eq('id',data.caseId).single();check(own.error);await access(context.supabase,data.tenantId,own.data!.definition_id);
+ const r=await db.from('process_case_links').select('*').eq('tenant_id',data.tenantId).or(`source_id.eq.${data.caseId},target_id.eq.${data.caseId}`);check(r.error);const ids=(r.data??[]).map(x=>x.source_id===data.caseId?x.target_id:x.source_id);
+ const linked=ids.length?await db.from('process_cases').select('*').eq('tenant_id',data.tenantId).in('id',ids):{data:[],error:null};check(linked.error);
+ const candidates=data.q.length>=2?await db.from('process_cases').select('*').eq('tenant_id',data.tenantId).neq('id',data.caseId).ilike('title',`%${data.q}%`).order('title').limit(20):{data:[],error:null};check(candidates.error);
+ return {linked:linked.data??[],candidates:(candidates.data??[]).filter(x=>!ids.includes(x.id))};});
 async function access(sb: DB, t: string, definition?: string, mode = "read") {
   const [m, s] = await Promise.all([
     sb.rpc("is_tenant_member", { _tenant: t }),

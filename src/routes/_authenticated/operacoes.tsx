@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import {PipelineManager,CaseAssociations} from '@/components/revenue/operations-management';
+import {OperationsBoard} from '@/components/revenue/operations-board';
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -89,13 +91,14 @@ function Operations() {
     queryKey: ["processes", tenant.id],
     queryFn: () => load({ data: { tenantId: tenant.id } }),
   });
-  const [kind, setKind] = useState("compliance");
+  const [kind, setKind] = useState("");
   const [config, setConfig] = useState(false);
+  const [view,setView]=useState<'list'|'board'>('board');
   const [create, setCreate] = useState(false);
   const [intake, setIntake] = useState<{id:string;title:string}|null>(null);
   const [f, setF] = useState({ q: "", stage: "", owner: "", status: "open", page: 0 });
   const list = useServerFn(listProcessCases);
-  const def = q.data?.definitions.find((d) => d.kind === kind) ?? q.data?.definitions[0];
+  const def = q.data?.definitions.find((d) => d.id === kind) ?? q.data?.definitions.find(d=>d.kind==="compliance") ?? q.data?.definitions[0];
   const rows = useQuery({
     queryKey: ["process-cases", tenant.id, def?.id, f, search.deal],
     enabled: !!def && !search.case,
@@ -152,7 +155,7 @@ function Operations() {
           </>
         }
       />
-      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Processos">
+      {cfg.manage&&<PipelineManager tenantId={tenant.id} current={def} onSelect={setKind}/>}<div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Processos">
         {cfg.definitions.map((d) => (
           <Button
             key={d.id}
@@ -160,7 +163,7 @@ function Operations() {
             aria-selected={d.id === def?.id}
             variant={d.id === def?.id ? "default" : "outline"}
             onClick={() => {
-              setKind(d.kind);
+              setKind(d.id);
               setCreate(false);
               setConfig(false);
               setF({ ...f, stage: "", page: 0 });
@@ -238,7 +241,8 @@ function Operations() {
             </select>
           </div>
           <Section title={def.label} actions={<Badge>{rows.data?.total ?? 0} casos</Badge>}>
-            {rows.isLoading ? (
+            <div className="mb-4 flex gap-2"><Button variant={view==='board'?'default':'outline'} onClick={()=>setView('board')}>Kanban</Button><Button variant={view==='list'?'default':'outline'} onClick={()=>setView('list')}>Lista</Button></div>
+            {view==="board"?<OperationsBoard stages={def.stages} definitionId={def.id} tenantId={tenant.id} filters={{q:f.q,owner:f.owner,status:f.status,dealId:search.deal,stage:f.stage}} editable={edit} onOpen={id=>navigate({search:{case:id,deal:search.deal}})}/> : rows.isLoading ? (
               <LoadingState />
             ) : rows.error ? (
               <ErrorState message={(rows.error as Error).message} />
@@ -299,11 +303,11 @@ function Operations() {
                 </table>
               </div>
             )}
-            <Pagination
+            {view==='list'&&<Pagination
               page={f.page}
               total={rows.data?.total ?? 0}
               onChange={(page) => setF({ ...f, page })}
-            />
+            />}
           </Section>
         </>
       )}
@@ -1140,7 +1144,7 @@ function CaseEditor({
           )}
         </div>
         <aside className="space-y-4">
-          <Section title="Registros associados">
+          <CaseAssociations tenantId={tenant.id} caseId={c.id} definitions={cfg.definitions} editable={edit} onOpen={id=>{window.location.assign("/operacoes?case="+id);}}/><Section title="Registros associados">
             <div className="space-y-3 text-sm">
               {r.company && (
                 <div>
