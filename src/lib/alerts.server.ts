@@ -19,7 +19,8 @@ async function staffEmails(db: DB, tenantId: string): Promise<string[]> {
   const ids = (ms ?? []).map((m) => m.user_id);
   if (!ids.length) return [];
   const { data: ps } = await db.from("profiles").select("email").in("id", ids);
-  return [...new Set((ps ?? []).map((p) => (p.email ?? "").toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
+  // domínios internos/de teste (ex.: usuário do preview) nunca recebem: devolução prejudica a reputação do domínio
+  return [...new Set((ps ?? []).map((p) => (p.email ?? "").toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && !/\.(local|test|invalid|example|localhost)$/.test(e)))];
 }
 
 /** Conversas privadas esperando resposta e grupos de suporte cuja última mensagem é do cliente. */
@@ -44,7 +45,7 @@ async function queueStaffEmail(db: DB, tenantId: string, purpose: string, key: s
   const { renderEmail, tenantBrand, appOrigin } = await import("./email.server");
   const { htmlToText } = await import("./email-core");
   const r = renderEmail({ mode: "simple", subject: content.subject, blocks: { label: "Azify OS", title: content.title, text: content.text, buttonLabel: "Abrir no Azify OS", buttonUrl: `${appOrigin()}${path}`, footer: "Você recebe este aviso por ser admin ou gestor. Ajuste em Configurações → Alertas." } }, {}, await tenantBrand(tenantId));
-  const rows = to.map((email) => ({ tenant_id: tenantId, kind: "transacional", purpose, email, status: "pendente", idempotency_key: `${key}-${email}`, subject: r.subject, html: r.html, text_body: htmlToText(r.html), run_at: new Date().toISOString() }));
+  const rows = to.map((email) => ({ tenant_id: tenantId, kind: "transacional", purpose, email, status: "pendente", idempotency_key: `${key}-${tenantId.slice(0, 8)}-${email}`, /* única entre empresas: a chave vai ao Resend */ subject: r.subject, html: r.html, text_body: htmlToText(r.html), run_at: new Date().toISOString() }));
   const { data } = await db.from("email_recipients").upsert(rows, { onConflict: "tenant_id,idempotency_key", ignoreDuplicates: true }).select("id");
   return data?.length ?? 0;
 }

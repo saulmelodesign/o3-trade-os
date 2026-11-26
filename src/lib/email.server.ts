@@ -150,7 +150,7 @@ export async function processEmailQueue(limit = 20, onlyIds?: string[]) {
     try {
       const res = await gw("/emails", {
         method: "POST",
-        headers: { "Idempotency-Key": row.idempotency_key.slice(0, 256) },
+        headers: { "Idempotency-Key": `${row.tenant_id}:${row.idempotency_key}`.slice(0, 256) }, /* chave do Resend é global: prefixo da empresa evita colisão */
         body: JSON.stringify({
           from: dom.from, to: [row.email], subject: row.subject ?? "", html, text: (row.text_body ?? "") + (row.kind === "marketing" ? `\n\nDescadastrar: ${unsub}` : ""),
           // resposta vai para uma caixa real (noreply derruba engajamento e reputação)
