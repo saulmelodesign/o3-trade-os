@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { cleanAlertSettings } from "./alerts-core";
+import { cleanNotificationSettings } from "./alerts-core";
 
 const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, "Empresa inválida");
 
@@ -28,42 +28,49 @@ export const navCounts = createServerFn({ method: "POST" })
     return { conversas: count ?? 0, suporte };
   });
 
-export const getAlertSettings = createServerFn({ method: "POST" })
+async function manager(context: unknown, tenantId: string) {
+  const { data: ok } = await (context as { supabase: { rpc: (f: string, a: unknown) => Promise<{ data: unknown }> } }).supabase.rpc("has_tenant_role", { _tenant: tenantId, _roles: ["admin", "gestor"] });
+  if (!ok) throw new Error("Somente administradores e gestores");
+}
+
+/** Configuração das notificações + a equipe que pode receber (admins e gestores ativos). */
+export const getNotificationSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ tenantId: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: ok } = await context.supabase.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] });
-    if (!ok) throw new Error("Somente administradores e gestores");
-    const { data: t } = await context.supabase.from("tenants").select("settings").eq("id", data.tenantId).single();
-    return cleanAlertSettings((t?.settings as { alerts?: unknown } | null)?.alerts);
+    await manager(context, data.tenantId);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { staffList } = await import("./alerts.server");
+    const { data: t } = await db.from("tenants").select("settings,timezone").eq("id", data.tenantId).single();
+    return { settings: cleanNotificationSettings(t?.settings), staff: await staffList(db as never, data.tenantId), timezone: t?.timezone || "America/Sao_Paulo" };
   });
 
-export const saveAlertSettings = createServerFn({ method: "POST" })
+export const saveNotificationSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ tenantId: uuid, alerts: z.record(z.string(), z.unknown()) }).parse(i))
+  .inputValidator((i: unknown) => z.object({ tenantId: uuid, notifications: z.record(z.string(), z.unknown()) }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: ok } = await context.supabase.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] });
-    if (!ok) throw new Error("Somente administradores e gestores");
-    const alerts = cleanAlertSettings(data.alerts);
+    await manager(context, data.tenantId);
+    const notifications = cleanNotificationSettings({ notifications: data.notifications });
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: t } = await db.from("tenants").select("settings").eq("id", data.tenantId).single();
-    const { error } = await db.from("tenants").update({ settings: { ...((t?.settings as Record<string, unknown> | null) ?? {}), alerts } as never }).eq("id", data.tenantId);
+    // remove a configuração antiga (SLA a cada 5 min e resumo diário), substituída pelo resumo semanal
+    const { alerts: _old, ...rest } = ((t?.settings as Record<string, unknown> | null) ?? {}) as Record<string, unknown>;
+    void _old;
+    const { error } = await db.from("tenants").update({ settings: { ...rest, notifications } as never }).eq("id", data.tenantId);
     if (error) throw new Error(error.message);
-    return alerts;
+    return notifications;
   });
 
-/** Prévia: manda agora o resumo do dia para admins e gestores (mesmo conteúdo do envio das 8h). */
-export const sendDigestNow = createServerFn({ method: "POST" })
+/** Prévia: manda agora o resumo semanal para os destinatários configurados. */
+export const sendWeeklyNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ tenantId: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: ok } = await context.supabase.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] });
-    if (!ok) throw new Error("Somente administradores e gestores");
+    await manager(context, data.tenantId);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { sendDigest } = await import("./alerts.server");
+    const { sendWeekly } = await import("./alerts.server");
     const { processEmailQueue } = await import("./email.server");
-    // chave com horário: a prévia não bloqueia o envio automático do dia
-    const queued = await sendDigest(db as never, data.tenantId, new Date(), `agora-${Date.now()}`);
-    await processEmailQueue(10).catch(() => null);
+    const queued = await sendWeekly(db as never, data.tenantId, new Date(), `previa-${Date.now()}`);
+    await processEmailQueue(20).catch(() => null);
     return { queued };
   });

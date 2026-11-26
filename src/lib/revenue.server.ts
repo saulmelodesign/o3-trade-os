@@ -439,8 +439,8 @@ export async function processJobs(limit = 20) {
         await runPlaybook(db, j.tenant_id);
       } else if (j.kind === "ab_winner") {
         await (await import("./email.server")).decideAbTest(j.tenant_id, String((j.payload as { campaignId?: string })?.campaignId ?? ""));
-      } else if (j.kind === "digest") {
-        await (await import("./alerts.server")).sendDigest(db as never, j.tenant_id);
+      } else if (j.kind === "weekly_report") {
+        await (await import("./alerts.server")).sendWeekly(db as never, j.tenant_id);
       }
       await db.from("jobs").update({ status: "concluido", lease_until: null }).eq("id", j.id);
       out.push({ id: j.id, kind: j.kind, status: "concluido" });
@@ -457,8 +457,8 @@ export async function processJobs(limit = 20) {
 export async function scheduleDailyPlaybooks() {
   const db = await admin();
   const { data: tenants } = await db.from("tenants").select("id,timezone,settings");
-  // resumo diário por e-mail na hora configurada (job digest:<dia>, uma vez por dia)
-  await (await import("./alerts.server")).scheduleDigests(db as never, tenants ?? []).catch((e: Error) => console.error("digest:", e.message));
+  // resumo semanal por e-mail no dia e hora configurados (job weekly:<data>)
+  await (await import("./alerts.server")).scheduleWeekly(db as never, tenants ?? []).catch((e: Error) => console.error("weekly:", e.message));
   for (const t of tenants ?? []) {
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: t.timezone || "America/Sao_Paulo" }).format(new Date());
     const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: t.timezone || "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
