@@ -1,17 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, Clock3, Eye, FileText, Mail, Plus, Save, Search, ShieldCheck, Workflow } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Clock3, Copy, Eye, LogIn, Mail, MessageCircle, Plus, Save, Search, ShieldCheck, Trash2, Workflow, X } from "lucide-react";
 import { toast } from "sonner";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { Page, PageHeading, Section, Badge, Banner } from "@/components/revenue/page";
 import { LoadingState, ErrorState } from "@/components/revenue/states";
+import { NativeSelect } from "@/components/revenue/kit";
+import { EmailPreviewFrame, SimpleEmailFields, WhatsAppPreview, useEmailRenderer } from "@/components/revenue/email-blocks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { AUTOMATION_MODELS, modelDraft, type AutomationDraft, type AutomationModel } from "@/lib/automations-core";
-import { listAutomationDrafts, saveAutomationDraft } from "@/lib/automations.functions";
+import {
+  AUTOMATION_MODELS, FLOW_LIMITS, FLOW_VARS, TRIGGERS, WAIT_UNITS, blankFlow, blankStep, entryLabel, fillVars, flowProblems, modelFlow, newStepId, sampleVars, stepSummary, triggerDef,
+  type AutomationFlow, type AutomationModel, type EmailStep, type Entry, type FlowStep, type TriggerKey, type WaitUnit,
+} from "@/lib/automations-core";
+import type { SimpleEmail } from "@/lib/email-core";
+import { deleteAutomationDraft, listAutomationDrafts, saveAutomationDraft } from "@/lib/automations.functions";
+import { listSavedLists } from "@/lib/lists.functions";
+import { emailOverview } from "@/lib/email.functions";
 
 export const Route = createFileRoute("/_authenticated/automacoes")({
   head: () => ({ meta: [{ title: "Automações — Azify Revenue" }] }),
@@ -19,38 +27,38 @@ export const Route = createFileRoute("/_authenticated/automacoes")({
 });
 
 type View = "list" | "models" | "preview" | "editor";
+const STEP_META = {
+  wait: { icon: Clock3, label: "Espera", tone: "bg-muted text-muted-foreground" },
+  email: { icon: Mail, label: "E-mail", tone: "bg-primary/10 text-primary" },
+  whatsapp: { icon: MessageCircle, label: "WhatsApp", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
+} as const;
 
 function AutomationsPage() {
   const tenant = useActiveTenant();
   const qc = useQueryClient();
-  const listFn = useServerFn(listAutomationDrafts);
-  const saveFn = useServerFn(saveAutomationDraft);
+  const listFn = useServerFn(listAutomationDrafts), saveFn = useServerFn(saveAutomationDraft), delFn = useServerFn(deleteAutomationDraft);
   const q = useQuery({ queryKey: ["automation-drafts", tenant.id], queryFn: () => listFn({ data: { tenantId: tenant.id } }) });
   const [view, setView] = useState<View>("list");
-  const [key, setKey] = useState("site");
-  const [draft, setDraft] = useState<AutomationDraft | null>(null);
+  const [modelKey, setModelKey] = useState(AUTOMATION_MODELS[0].key);
+  const [flow, setFlow] = useState<AutomationFlow | null>(null);
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
-  const model = AUTOMATION_MODELS.find((m) => m.key === key) ?? AUTOMATION_MODELS[0];
-  const allDrafts = q.data ?? [];
-  const visibleModels = useMemo(() => AUTOMATION_MODELS.filter((m) => `${m.name} ${m.area} ${m.trigger}`.toLowerCase().includes(search.toLowerCase())), [search]);
-  const openPreview = (m: AutomationModel) => { setKey(m.key); setView("preview"); };
-  const useModel = (m: AutomationModel) => {
-    setKey(m.key);
-    const existing = allDrafts.find((d) => d.id === `modelo-${m.key}`);
-    setDraft(existing ?? modelDraft(m));
-    setView("editor");
-  };
-  const save = async (status: AutomationDraft["status"]) => {
-    if (!draft) return;
-    if (!draft.name.trim() || !draft.subject.trim() || !draft.body.trim()) { toast.error("Preencha nome, assunto e mensagem"); return; }
+  const flows = q.data ?? [];
+  const model = AUTOMATION_MODELS.find((m) => m.key === modelKey) ?? AUTOMATION_MODELS[0];
+  const visibleModels = useMemo(() => AUTOMATION_MODELS.filter((m) => `${m.name} ${m.area} ${m.description}`.toLowerCase().includes(search.toLowerCase())), [search]);
+  const open = (f: AutomationFlow) => { setFlow(f); setView("editor"); };
+  const applyModel = (m: AutomationModel) => open(flows.find((d) => d.id === `modelo-${m.key}`) ?? modelFlow(m));
+
+  const save = async (status: AutomationFlow["status"]) => {
+    if (!flow) return;
+    if (status === "em_revisao") { const p = flowProblems(flow); if (p.length) { toast.error(p[0]); return; } }
     setSaving(true);
     try {
-      const saved = await saveFn({ data: { tenantId: tenant.id, draft: { ...draft, status } } });
-      setDraft(saved);
+      const saved = await saveFn({ data: { tenantId: tenant.id, flow: { ...flow, status } } });
+      setFlow(saved);
       await qc.invalidateQueries({ queryKey: ["automation-drafts", tenant.id] });
-      toast.success(status === "em_revisao" ? "Rascunho enviado para revisão" : "Rascunho salvo");
-      setView("list");
+      toast.success(status === "em_revisao" ? "Fluxo enviado para revisão" : "Rascunho salvo");
+      if (status === "em_revisao") setView("list");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível salvar"); }
     finally { setSaving(false); }
   };
@@ -60,74 +68,220 @@ function AutomationsPage() {
 
   return <Page>
     {view === "list" && <>
-      <PageHeading title="Automações" actions={<Button onClick={() => { setSearch(""); setView("models"); }}><Plus className="mr-2 h-4 w-4" />Criar fluxo</Button>} />
-      <Banner icon={ShieldCheck} title="Fluxos em preparação" text="Revise modelos e salve rascunhos. Nenhum fluxo desta área envia mensagens automaticamente." />
-      <div className="mb-4 flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => setView("models")}>Modelos</Button><span className="text-sm text-muted-foreground">{allDrafts.length} rascunhos salvos</span></div>
-      <Section title="Fluxos de comunicação" bodyClassName="p-0">
-        {!allDrafts.length ? <div className="p-6 text-sm text-muted-foreground">Nenhum fluxo salvo. Abra Modelos para visualizar e preparar o primeiro.</div> :
-          <div className="divide-y">{allDrafts.map((d) => {
-            const m = AUTOMATION_MODELS.find((x) => x.key === d.modelKey);
-            return <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <div><p className="font-semibold">{d.name}</p><p className="mt-1 text-xs text-muted-foreground">{m?.trigger} · {d.delay ? `${d.delay} ${d.unit}` : "imediato"}</p></div>
-              <div className="flex items-center gap-2"><Badge tone={d.status === "em_revisao" ? "orange" : "muted"}>{d.status === "em_revisao" ? "Em revisão" : "Rascunho"}</Badge><Button variant="outline" size="sm" onClick={() => { setKey(d.modelKey); setDraft(d); setView("editor"); }}>Editar</Button></div>
-            </div>;
-          })}</div>}
+      <PageHeading title="Automações" actions={<><Button variant="outline" onClick={() => open(blankFlow())}><Plus className="mr-2 h-4 w-4" />Fluxo em branco</Button><Button onClick={() => { setSearch(""); setView("models"); }}><Workflow className="mr-2 h-4 w-4" />Usar modelo</Button></>} />
+      <Banner icon={ShieldCheck} title="Fluxos em preparação" text="Monte entradas e etapas e envie para revisão. Nenhum fluxo envia mensagens sozinho por enquanto." />
+      <Section title={`Fluxos de comunicação · ${flows.length}`} bodyClassName="p-0">
+        {!flows.length ? <div className="p-6 text-sm text-muted-foreground">Nenhum fluxo salvo. Comece por um modelo ou por um fluxo em branco.</div> :
+          <div className="divide-y">{flows.map((d) => (
+            <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <div className="min-w-0">
+                <p className="font-semibold">{d.name}</p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{d.entries.map(entryLabel).join(" ou ") || "Sem entrada"}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1">{d.steps.map((s, i) => { const M = STEP_META[s.type]; return <Fragment key={s.id}>{i > 0 && <span className="text-muted-foreground" aria-hidden>›</span>}<span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] ${M.tone}`} title={stepSummary(s)}><M.icon className="h-3 w-3" />{s.type === "wait" ? `${s.amount} ${s.unit}` : M.label}</span></Fragment>; })}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={d.status === "em_revisao" ? "orange" : "muted"}>{d.status === "em_revisao" ? "Em revisão" : "Rascunho"}</Badge>
+                <Button variant="outline" size="sm" onClick={() => open(d)}>Editar</Button>
+                <Button variant="ghost" size="sm" aria-label={`Excluir ${d.name}`} onClick={async () => { if (!window.confirm(`Excluir o fluxo "${d.name}"?`)) return; try { await delFn({ data: { tenantId: tenant.id, id: d.id } }); await qc.invalidateQueries({ queryKey: ["automation-drafts", tenant.id] }); toast.success("Fluxo excluído"); } catch (e) { toast.error((e as Error).message); } }}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            </div>))}</div>}
       </Section>
     </>}
 
     {view === "models" && <>
       <PageHeading title="Modelos de automação" actions={<Button variant="outline" onClick={() => setView("list")}><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button>} />
       <div className="relative mb-5 max-w-sm"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar modelo" aria-label="Buscar modelo" /></div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visibleModels.map((m) => <Section key={m.key} title={m.name} subtitle={m.area} className="flex flex-col" bodyClassName="flex h-full flex-col justify-between p-5">
-        <div><div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-primary"><Workflow className="h-5 w-5" /></div><p className="text-sm text-muted-foreground">{m.trigger}</p><p className="mt-2 text-xs text-muted-foreground">{m.delay ? `Espera ${m.delay} ${m.unit}` : "Envio imediato"} · {m.kind}</p>{!m.ready && <p className="mt-3 text-xs text-warning">Fonte de dados pendente</p>}</div>
-        <div className="mt-6 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openPreview(m)}><Eye className="mr-1 h-4 w-4" />Visualizar modelo</Button><Button size="sm" onClick={() => useModel(m)}>Usar modelo</Button></div>
-      </Section>)}</div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visibleModels.map((m) => {
+        const f = modelFlow(m), ready = f.entries.every((e) => triggerDef(e.trigger)?.ready);
+        return <Section key={m.key} title={m.name} subtitle={m.area} className="flex flex-col" bodyClassName="flex h-full flex-col justify-between p-5">
+          <div>
+            <p className="text-sm text-muted-foreground">{m.description}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-1">{f.steps.map((s, i) => { const M = STEP_META[s.type]; return <Fragment key={s.id}>{i > 0 && <span className="text-muted-foreground" aria-hidden>›</span>}<span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] ${M.tone}`}><M.icon className="h-3 w-3" />{s.type === "wait" ? `${s.amount} ${s.unit}` : M.label}</span></Fragment>; })}</div>
+            {!ready && <p className="mt-3 text-xs text-warning">Fonte de dados pendente</p>}
+          </div>
+          <div className="mt-6 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setModelKey(m.key); setView("preview"); }}><Eye className="mr-1 h-4 w-4" />Visualizar</Button><Button size="sm" onClick={() => applyModel(m)}>Usar modelo</Button></div>
+        </Section>;
+      })}</div>
     </>}
 
-    {view === "preview" && <>
-      <PageHeading title={model.name} actions={<><Button variant="outline" onClick={() => setView("models")}><ArrowLeft className="mr-2 h-4 w-4" />Modelos</Button><Button onClick={() => useModel(model)}>Usar modelo</Button></>} />
-      <Banner icon={Eye} title="Visualização do modelo" text="Esta é uma prévia. O modelo só vira um rascunho quando você seleciona Usar modelo." />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-        <div className="space-y-4"><Section title="Como o fluxo funciona"><div className="space-y-3 text-sm">
-          <FlowStep icon={Workflow} label="Entrada" text={model.trigger} detail={model.detail} />
-          <FlowStep icon={Clock3} label="Espera" text={model.delay ? `${model.delay} ${model.unit}` : "Imediato"} />
-          <FlowStep icon={Mail} label="Ação" text="Enviar e-mail" detail={model.subject} />
-        </div></Section>
-          <Section title="Condições antes do envio"><p className="text-sm leading-6">{model.guard}</p></Section>
-          <Section title="Quando o fluxo é interrompido"><p className="text-sm leading-6">{model.exit}</p></Section>
-          <p className="text-xs text-muted-foreground">Fonte: {model.source}{!model.ready && " · ainda não conectada"}</p>
-        </div>
-        <EmailPreview subject={model.subject} body={model.body} />
-      </div>
-    </>}
+    {view === "preview" && <ModelPreview model={model} onBack={() => setView("models")} onUse={() => applyModel(model)} />}
 
-    {view === "editor" && draft && <>
-      <PageHeading title="Editar automação" actions={<Button variant="outline" onClick={() => setView("list")}><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button>} />
-      <Banner icon={FileText} title="Rascunho para aprovação" text="Salvar e enviar para revisão não ativa o fluxo nem envia e-mails." />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]">
-        <div className="space-y-4">
-          <Section title="Configuração do fluxo"><div className="space-y-4">
-            <label className="block text-sm font-medium">Nome<Input className="mt-1" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-            <p className="text-sm"><span className="font-medium">Gatilho:</span> {model.trigger}</p>
-            <label className="block max-w-xs text-sm font-medium">Espera ({model.unit})<Input className="mt-1" type="number" min={0} max={365} value={draft.delay} onChange={(e) => setDraft({ ...draft, delay: Number(e.target.value) })} /></label>
-            {model.key === "pix" && <label className="block max-w-xs text-sm font-medium">Meta mensal de Pix aprovados<Input className="mt-1" type="number" min={1} value={draft.threshold ?? 1000} onChange={(e) => setDraft({ ...draft, threshold: Number(e.target.value) })} /></label>}
-          </div></Section>
-          <Section title="E-mail"><div className="space-y-4"><label className="block text-sm font-medium">Assunto<Input className="mt-1" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></label><label className="block text-sm font-medium">Mensagem<Textarea className="mt-1 min-h-56" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label><p className="text-xs text-muted-foreground">Variáveis: {"{{nome}}"}, {"{{empresa}}"}, {"{{limite_pix}}"}. O conteúdo será validado antes da ativação futura.</p></div></Section>
-          <Section title="Proteções"><p className="text-sm leading-6">{model.guard}</p><p className="mt-2 text-xs text-muted-foreground">Saída: {model.exit}</p></Section>
-          {!model.ready && <p className="text-sm text-warning">Este fluxo depende da integração dos eventos Pix e ainda não pode ir para revisão.</p>}
-          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={saving} onClick={() => save("rascunho")}><Save className="mr-2 h-4 w-4" />Salvar rascunho</Button><Button disabled={saving || !model.ready} onClick={() => save("em_revisao")}><Check className="mr-2 h-4 w-4" />Enviar para revisão</Button></div>
-        </div>
-        <EmailPreview subject={draft.subject} body={draft.body} />
-      </div>
-    </>}
+    {view === "editor" && flow && <FlowEditor flow={flow} setFlow={setFlow} saving={saving} onSave={save} onBack={() => setView("list")} />}
   </Page>;
 }
 
-function FlowStep({ icon: Icon, label, text, detail }: { icon: typeof Workflow; label: string; text: string; detail?: string }) {
-  return <div className="flex items-start gap-3 rounded-xl border bg-background p-4"><span className="rounded-lg bg-accent p-2 text-primary"><Icon className="h-4 w-4" /></span><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p><p className="font-semibold">{text}</p>{detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}</div></div>;
+// ---------- Visualização de modelo ----------
+function ModelPreview({ model, onBack, onUse }: { model: AutomationModel; onBack: () => void; onUse: () => void }) {
+  const f = useMemo(() => modelFlow(model), [model]);
+  const render = useEmailRenderer();
+  const vars = sampleVars(f);
+  return <>
+    <PageHeading title={model.name} actions={<><Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Modelos</Button><Button onClick={onUse}>Usar modelo</Button></>} />
+    <Banner icon={Eye} title="Visualização do modelo" text="Prévia com dados ilustrativos. O modelo vira um fluxo editável quando você seleciona Usar modelo." />
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <div className="space-y-4">
+        <Section title="Como o fluxo funciona"><FlowOutline flow={f} /></Section>
+        <Section title="Condições antes do envio"><p className="text-sm leading-6">{model.guard}</p></Section>
+        <Section title="Quando o fluxo é interrompido"><p className="text-sm leading-6">{model.exit}</p></Section>
+      </div>
+      <div className="space-y-4">{f.steps.filter((s) => s.type !== "wait").map((s, i) => (
+        <Section key={s.id} title={`${i + 1}. ${STEP_META[s.type].label}`}>
+          {s.type === "email" ? <EmailPreviewFrame html={render(fillBlocks(s.blocks, vars), fillVars(s.preheader, vars))} subject={fillVars(s.subject, vars)} height={480} />
+            : s.type === "whatsapp" ? <WhatsAppPreview text={fillVars(s.text, vars)} buttons={s.buttons} /> : null}
+        </Section>))}
+      </div>
+    </div>
+  </>;
 }
 
-function EmailPreview({ subject, body }: { subject: string; body: string }) {
-  const sample = (value: string) => value.replaceAll("{{nome}}", "Marina").replaceAll("{{empresa}}", "Empresa Exemplo").replaceAll("{{limite_pix}}", "1.000");
-  return <Section title="Prévia do e-mail" subtitle="Dados ilustrativos, sem envio" className="self-start" bodyClassName="p-0"><div className="border-b bg-primary px-6 py-5 text-lg font-bold text-primary-foreground">azify</div><div className="space-y-4 p-6"><p className="text-xs text-muted-foreground">Assunto</p><p className="font-semibold">{sample(subject)}</p><div className="border-t pt-5 text-sm leading-6 whitespace-pre-wrap">{sample(body)}</div></div><div className="border-t bg-muted/50 px-6 py-3 text-xs text-muted-foreground">Prévia do modelo · Azify</div></Section>;
+function FlowOutline({ flow }: { flow: AutomationFlow }) {
+  return <ol className="space-y-2 text-sm">
+    {flow.entries.map((e, i) => <li key={`e${i}`} className="flex items-start gap-3 rounded-xl border bg-background p-3"><span className="rounded-lg bg-accent p-2 text-primary"><LogIn className="h-4 w-4" /></span><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Entrada</p><p className="font-semibold">{entryLabel(e)}</p><p className="text-xs text-muted-foreground">{triggerDef(e.trigger)?.detail}</p></div></li>)}
+    {flow.steps.map((s) => { const M = STEP_META[s.type]; return <li key={s.id} className="flex items-start gap-3 rounded-xl border bg-background p-3"><span className={`rounded-lg p-2 ${M.tone}`}><M.icon className="h-4 w-4" /></span><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{M.label}</p><p className="truncate font-semibold">{stepSummary(s)}</p></div></li>; })}
+  </ol>;
+}
+
+const fillBlocks = (b: SimpleEmail, vars: Record<string, string>): SimpleEmail => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === "string" && !/url|image/i.test(k) ? fillVars(v, vars) : v])) as SimpleEmail;
+
+// ---------- Editor do fluxo ----------
+function FlowEditor({ flow, setFlow, saving, onSave, onBack }: { flow: AutomationFlow; setFlow: (f: AutomationFlow) => void; saving: boolean; onSave: (s: AutomationFlow["status"]) => void; onBack: () => void }) {
+  const [sel, setSel] = useState<string | null>(flow.steps.find((s) => s.type !== "wait")?.id ?? flow.steps[0]?.id ?? null);
+  const step = flow.steps.find((s) => s.id === sel) ?? null;
+  const problems = flowProblems(flow);
+  const setSteps = (steps: FlowStep[]) => setFlow({ ...flow, steps });
+  const updateStep = (s: FlowStep) => setSteps(flow.steps.map((x) => (x.id === s.id ? s : x)));
+  const insertAt = (i: number, type: FlowStep["type"]) => {
+    if (flow.steps.length >= FLOW_LIMITS.steps) { toast.error(`No máximo ${FLOW_LIMITS.steps} etapas`); return; }
+    const s = blankStep(type); const next = [...flow.steps]; next.splice(i, 0, s); setSteps(next); setSel(s.id);
+  };
+  const move = (i: number, d: -1 | 1) => { const next = [...flow.steps]; const j = i + d; if (j < 0 || j >= next.length) return; [next[i], next[j]] = [next[j], next[i]]; setSteps(next); };
+  return <>
+    <PageHeading title={flow.name || "Fluxo"} actions={<Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button>} />
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="space-y-4">
+        <Section title="Fluxo"><label className="block text-sm font-medium">Nome<Input className="mt-1" value={flow.name} onChange={(e) => setFlow({ ...flow, name: e.target.value })} /></label></Section>
+        <EntriesEditor entries={flow.entries} onChange={(entries) => setFlow({ ...flow, entries })} />
+        <Section title={`Etapas · ${flow.steps.length}`}>
+          <ol className="space-y-1">
+            <InsertBar onAdd={(t) => insertAt(0, t)} />
+            {flow.steps.map((s, i) => { const M = STEP_META[s.type]; const active = s.id === sel; return <Fragment key={s.id}>
+              <li className={`flex items-center gap-2 rounded-xl border p-2 ${active ? "border-primary bg-primary/5" : "bg-background"}`}>
+                <button type="button" onClick={() => setSel(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-current={active || undefined}>
+                  <span className={`rounded-lg p-2 ${M.tone}`}><M.icon className="h-4 w-4" /></span>
+                  <span className="min-w-0"><span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{i + 1}. {M.label}</span><span className="block truncate text-sm font-medium">{stepSummary(s)}</span></span>
+                </button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Subir etapa" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Descer etapa" disabled={i === flow.steps.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Duplicar etapa" onClick={() => { const c = { ...JSON.parse(JSON.stringify(s)), id: newStepId() } as FlowStep; const next = [...flow.steps]; next.splice(i + 1, 0, c); setSteps(next); setSel(c.id); }}><Copy className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Remover etapa" onClick={() => { setSteps(flow.steps.filter((x) => x.id !== s.id)); if (active) setSel(null); }}><Trash2 className="h-4 w-4" /></Button>
+              </li>
+              <InsertBar onAdd={(t) => insertAt(i + 1, t)} />
+            </Fragment>; })}
+          </ol>
+        </Section>
+        <Section title="Proteções e saída">
+          <div className="space-y-3 text-sm">
+            <label className="block font-medium">Condições antes de cada envio<Textarea className="mt-1" rows={2} value={flow.guard} onChange={(e) => setFlow({ ...flow, guard: e.target.value })} placeholder="Ex.: só se a proposta ainda estiver nessa etapa e sem resposta" /></label>
+            <label className="block font-medium">Quando interromper o fluxo<Textarea className="mt-1" rows={2} value={flow.exit} onChange={(e) => setFlow({ ...flow, exit: e.target.value })} placeholder="Ex.: resposta, reunião, ganho ou perda" /></label>
+            <p className="text-xs text-muted-foreground">Sempre valem: descadastro, recusa de contato e, em e-mails de marketing, o aceite do lead.</p>
+          </div>
+        </Section>
+        {problems.length > 0 && <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" role="status"><p className="font-semibold">Antes de enviar para revisão</p><ul className="mt-1 list-disc pl-5">{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={saving} onClick={() => onSave("rascunho")}><Save className="mr-2 h-4 w-4" />Salvar rascunho</Button><Button disabled={saving || problems.length > 0} onClick={() => onSave("em_revisao")}><Check className="mr-2 h-4 w-4" />Enviar para revisão</Button></div>
+      </div>
+      <div className="xl:sticky xl:top-4">
+        {!step ? <Section title="Etapa"><p className="text-sm text-muted-foreground">Selecione uma etapa para editar, ou adicione uma com o botão +.</p></Section>
+          : <StepEditor key={step.id} step={step} flow={flow} onChange={updateStep} />}
+      </div>
+    </div>
+  </>;
+}
+
+function InsertBar({ onAdd }: { onAdd: (t: FlowStep["type"]) => void }) {
+  const [open, setOpen] = useState(false);
+  return <li className="flex items-center justify-center py-0.5">
+    {open ? <div className="flex flex-wrap items-center gap-1 rounded-full border bg-card px-2 py-1 shadow-sm">
+      {(["email", "whatsapp", "wait"] as const).map((t) => { const M = STEP_META[t]; return <Button key={t} size="sm" variant="ghost" className="h-7" onClick={() => { onAdd(t); setOpen(false); }}><M.icon className="mr-1 h-3.5 w-3.5" />{M.label}</Button>; })}
+      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Fechar" onClick={() => setOpen(false)}><X className="h-3.5 w-3.5" /></Button>
+    </div> : <button type="button" onClick={() => setOpen(true)} className="flex h-6 w-6 items-center justify-center rounded-full border bg-card text-muted-foreground hover:border-primary hover:text-primary" aria-label="Adicionar etapa aqui"><Plus className="h-3.5 w-3.5" /></button>}
+  </li>;
+}
+
+function EntriesEditor({ entries, onChange }: { entries: Entry[]; onChange: (e: Entry[]) => void }) {
+  const tenant = useActiveTenant();
+  const listsFn = useServerFn(listSavedLists);
+  const lists = useQuery({ queryKey: ["saved-lists", tenant.id], queryFn: () => listsFn({ data: { tenantId: tenant.id } }), staleTime: 60_000 });
+  const [adding, setAdding] = useState<TriggerKey | "">("");
+  const set = (i: number, e: Entry) => onChange(entries.map((x, k) => (k === i ? e : x)));
+  return <Section title={`Entradas · ${entries.length}`}>
+    <p className="mb-3 text-xs text-muted-foreground">O lead entra no fluxo quando acontece qualquer uma destas entradas.</p>
+    <div className="space-y-2">
+      {entries.map((e, i) => { const t = triggerDef(e.trigger)!; return (
+        <div key={i} className="rounded-xl border p-3 text-sm">
+          <div className="flex items-start gap-2">
+            <LogIn className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <div className="min-w-0 flex-1"><p className="font-semibold">{t.label}</p><p className="text-xs text-muted-foreground">{t.detail} · {t.source}</p>{!t.ready && <p className="text-xs text-warning">Integração pendente</p>}</div>
+            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remover entrada ${t.label}`} onClick={() => onChange(entries.filter((_, k) => k !== i))}><X className="h-4 w-4" /></Button>
+          </div>
+          {t.param && <label className="mt-2 block text-xs font-medium">{t.param.label}
+            {t.param.kind === "list" ? <NativeSelect className="mt-1" value={e.param ?? ""} onChange={(ev) => set(i, { ...e, param: ev.target.value })}><option value="">Escolha uma lista…</option>{(lists.data ?? []).map((l) => <option key={l.id} value={l.name}>{l.name} ({l.count})</option>)}</NativeSelect>
+              : <Input className="mt-1 h-9" type={t.param.kind === "number" ? "number" : "text"} value={e.param ?? ""} placeholder={t.param.placeholder} onChange={(ev) => set(i, { ...e, param: ev.target.value })} />}
+          </label>}
+        </div>); })}
+    </div>
+    {entries.length < FLOW_LIMITS.entries && <div className="mt-3 flex gap-2">
+      <NativeSelect value={adding} onChange={(e) => setAdding(e.target.value as TriggerKey)} aria-label="Nova entrada"><option value="">Adicionar entrada…</option>{TRIGGERS.filter((t) => !entries.some((e) => e.trigger === t.key) || t.param).map((t) => <option key={t.key} value={t.key}>{t.area} · {t.label}{t.ready ? "" : " (pendente)"}</option>)}</NativeSelect>
+      <Button variant="outline" disabled={!adding} onClick={() => { if (!adding) return; onChange([...entries, { trigger: adding, ...(triggerDef(adding)?.param ? { param: "" } : {}) }]); setAdding(""); }}><Plus className="mr-1 h-4 w-4" />Adicionar</Button>
+    </div>}
+  </Section>;
+}
+
+function StepEditor({ step, flow, onChange }: { step: FlowStep; flow: AutomationFlow; onChange: (s: FlowStep) => void }) {
+  const vars = sampleVars(flow);
+  const render = useEmailRenderer();
+  if (step.type === "wait") return <Section title="Espera">
+    <div className="flex flex-wrap items-center gap-2 text-sm">Esperar
+      <Input type="number" min={1} max={365} className="h-9 w-24" value={step.amount} onChange={(e) => onChange({ ...step, amount: Number(e.target.value) })} aria-label="Quantidade" />
+      <NativeSelect value={step.unit} onChange={(e) => onChange({ ...step, unit: e.target.value as WaitUnit })} className="w-auto" aria-label="Unidade">{WAIT_UNITS.map((u) => <option key={u}>{u}</option>)}</NativeSelect>
+      antes da próxima etapa.
+    </div>
+    <p className="mt-2 text-xs text-muted-foreground">Dias úteis contam de segunda a sexta.</p>
+  </Section>;
+  if (step.type === "whatsapp") return <Section title="WhatsApp">
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="space-y-3 text-sm">
+        <label className="block font-medium">Mensagem<Textarea className="mt-1" rows={8} value={step.text} onChange={(e) => onChange({ ...step, text: e.target.value })} /></label>
+        <div><p className="font-medium">Botões de resposta <span className="font-normal text-muted-foreground">(até {FLOW_LIMITS.buttons}, 20 caracteres)</span></p>
+          <div className="mt-1 space-y-1.5">{step.buttons.map((b, i) => <div key={i} className="flex gap-2"><Input maxLength={20} value={b} onChange={(e) => onChange({ ...step, buttons: step.buttons.map((x, k) => (k === i ? e.target.value : x)) })} aria-label={`Botão ${i + 1}`} /><Button size="icon" variant="ghost" aria-label={`Remover botão ${i + 1}`} onClick={() => onChange({ ...step, buttons: step.buttons.filter((_, k) => k !== i) })}><X className="h-4 w-4" /></Button></div>)}</div>
+          {step.buttons.length < FLOW_LIMITS.buttons && <Button size="sm" variant="outline" className="mt-2" onClick={() => onChange({ ...step, buttons: [...step.buttons, ""] })}><Plus className="mr-1 h-4 w-4" />Botão</Button>}
+        </div>
+        <p className="text-xs text-muted-foreground">Variáveis: {FLOW_VARS.map((v) => `{{${v}}}`).join(", ")}. Quando o fluxo for ativado, sai pelo número da empresa; se a Z-API recusar botões, eles vão como opções numeradas.</p>
+      </div>
+      <div><p className="mb-2 text-xs text-muted-foreground">Prévia</p><WhatsAppPreview text={fillVars(step.text, vars)} buttons={step.buttons.filter(Boolean)} /></div>
+    </div>
+  </Section>;
+  return <EmailStepEditor step={step} vars={vars} render={render} onChange={onChange} />;
+}
+
+/** Mesmo editor e layout de E-mail → Transacionais; dá para partir de um modelo de e-mail já salvo. */
+function EmailStepEditor({ step, vars, render, onChange }: { step: EmailStep; vars: Record<string, string>; render: (b: SimpleEmail, pre?: string) => string; onChange: (s: FlowStep) => void }) {
+  const tenant = useActiveTenant();
+  const overview = useServerFn(emailOverview);
+  const tpls = useQuery({ queryKey: ["email", tenant.id], queryFn: () => overview({ data: { tenantId: tenant.id } }), staleTime: 60_000 });
+  const simple = ((tpls.data?.templates ?? []) as { id: string; name: string; kind: string; current_version: number; versions: { version: number; mode: string; subject: string; preheader: string | null; blocks: unknown }[] }[])
+    .map((t) => ({ t, v: t.versions.find((x) => x.version === t.current_version) })).filter((x) => x.v?.mode === "simple");
+  const html = render(fillBlocks(step.blocks, vars), fillVars(step.preheader, vars));
+  return <Section title="E-mail" subtitle="Mesmo modelo dos e-mails transacionais">
+    <div className="space-y-3 text-sm">
+      <div className="flex flex-wrap gap-2">
+        <NativeSelect value={step.kind} onChange={(e) => onChange({ ...step, kind: e.target.value as EmailStep["kind"] })} className="w-auto" aria-label="Tipo"><option value="transacional">Operação (sem promoção)</option><option value="marketing">Marketing (exige aceite)</option></NativeSelect>
+        {simple.length > 0 && <NativeSelect value="" onChange={(e) => { const x = simple.find((s) => s.t.id === e.target.value); if (x?.v) { onChange({ ...step, subject: x.v.subject, preheader: x.v.preheader ?? "", blocks: (x.v.blocks as SimpleEmail) ?? {} }); toast.success(`Conteúdo de "${x.t.name}" copiado`); } }} className="w-auto" aria-label="Partir de um modelo salvo"><option value="">Partir de um modelo salvo…</option>{simple.map((s) => <option key={s.t.id} value={s.t.id}>{s.t.kind === "transacional" ? "Transacional" : "Marketing"} · {s.t.name}</option>)}</NativeSelect>}
+      </div>
+      <Input placeholder="Assunto" value={step.subject} onChange={(e) => onChange({ ...step, subject: e.target.value })} aria-label="Assunto" />
+      <Input placeholder="Pré-cabeçalho (texto de prévia)" value={step.preheader} onChange={(e) => onChange({ ...step, preheader: e.target.value })} aria-label="Pré-cabeçalho" />
+      <SimpleEmailFields value={step.blocks} onChange={(blocks) => onChange({ ...step, blocks })} />
+      <p className="text-xs text-muted-foreground">Variáveis: {FLOW_VARS.map((v) => `{{${v}}}`).join(", ")}. A prévia usa dados ilustrativos e a marca de Configurações → Marca.</p>
+      <EmailPreviewFrame html={html} subject={fillVars(step.subject, vars)} height={520} />
+    </div>
+  </Section>;
 }
