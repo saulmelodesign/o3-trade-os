@@ -4,6 +4,7 @@ import { PrivacySettingsSection } from "@/components/revenue/privacy-settings";
 import { BrandSettingsSection } from "@/components/revenue/brand-settings";
 import { QuarterGoalsSection } from "@/components/revenue/quarter-goals";
 import { SellerConnectionsSection } from "@/components/revenue/seller-connections";
+import { CentralWhatsappQrSection } from "@/components/revenue/central-whatsapp-qr";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,7 +57,7 @@ function Settings() {
             </dl>
           </section>}
           {section==='equipe'&&<div className="lg:col-span-2"><TeamSection members={q.data.members} /></div>}
-          {section==='whatsapp'&&<><WhatsAppSection/><SellerConnectionsSection/></>}
+          {section==='whatsapp'&&<><WhatsAppSection/><CentralWhatsappQrSection/><SellerConnectionsSection/></>}
           {section==='geral'&&<SiteFormsSection/>}
           {section==='privacidade'&&<PrivacySettingsSection/>}
           {section==='marca'&&<BrandSettingsSection/>}

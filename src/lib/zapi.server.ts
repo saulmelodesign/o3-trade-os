@@ -98,6 +98,14 @@ export async function getInstanceStatus() {
   return zapiGET<{ connected: boolean; smartphoneConnected?: boolean }>("/status");
 }
 
+export async function getInstanceQr() {
+  return zapiGET<{ value?: string; connected?: boolean; error?: string }>("/qr-code/image");
+}
+
+export async function getInstanceDevice() {
+  return zapiGET<{ phone?: string }>("/device");
+}
+
 // GET /me — instance metadata, including the currently configured webhook URLs.
 export type ZInstanceInfo = {
   connected?: boolean;
