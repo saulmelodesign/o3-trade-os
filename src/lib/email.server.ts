@@ -188,7 +188,7 @@ export async function promoteScheduledCampaigns() {
   await db.from("email_campaigns").update({ status: "enviando", updated_at: now }).eq("status", "agendada").lte("scheduled_at", now);
   const { data: sending } = await db.from("email_campaigns").select("id").eq("status", "enviando").limit(50);
   for (const c of sending ?? []) {
-    const { count } = await db.from("email_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).in("status", ["pendente", "enviando"]);
+    const { count } = await db.from("email_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).in("status", ["pendente", "enviando", "rascunho"]); // resto do A/B (rascunho) segura a campanha aberta
     if (!count) await db.from("email_campaigns").update({ status: "concluida", updated_at: now }).eq("id", c.id);
   }
 }
@@ -236,4 +236,28 @@ export async function domainHealth(from: string | undefined) {
   const parent = domain.split(".").slice(-2).join(".");
   const dmarc = dmarcTxt.length || parent === domain ? dmarcTxt : await dnsQuery(`_dmarc.${parent}`, "TXT");
   return { domain, checks: evaluateEmailDns(domain, { rootTxt, sendTxt, sendMx, sendCname, rsendCname, dkimTxt, dmarcTxt: dmarc }) };
+}
+
+
+/** Decide o teste A/B: compara aberturas (ou cliques) de A e B e libera o resto da lista com o assunto vencedor. */
+export async function decideAbTest(tenantId: string, campaignId: string) {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { abWinner, cleanAb } = await import("./engagement-core");
+  const { data: c } = await db.from("email_campaigns").select("id,status,audience").eq("tenant_id", tenantId).eq("id", campaignId).maybeSingle();
+  if (!c || c.status === "cancelada") return { skipped: true };
+  const aud = (c.audience ?? {}) as Record<string, unknown> & { ab?: Record<string, unknown> };
+  const cfg = cleanAb(aud.ab);
+  if (!cfg || aud.ab?.winner) return { skipped: true };
+  const { data: rows } = await db.from("email_recipients").select("status,opened_at,clicked_at,related").eq("tenant_id", tenantId).eq("campaign_id", campaignId).in("related->>ab", ["A", "B"]);
+  const stat = (v: string) => {
+    const rs = (rows ?? []).filter((r) => (r.related as { ab?: string } | null)?.ab === v && !["suprimido", "falhou", "cancelado", "bloqueado"].includes(r.status));
+    return { sent: rs.length, opened: rs.filter((r) => r.opened_at || r.clicked_at).length, clicked: rs.filter((r) => r.clicked_at).length };
+  };
+  const A = stat("A"), B = stat("B");
+  const w = abWinner(A, B, cfg.metric);
+  const patch: Record<string, unknown> = { status: "pendente", run_at: new Date().toISOString(), related: { ab: "rest", winner: w.winner } };
+  if (w.winner === "B") patch.subject = cfg.subjectB;
+  await db.from("email_recipients").update(patch as never).eq("tenant_id", tenantId).eq("campaign_id", campaignId).eq("status", "rascunho").eq("related->>ab", "rest");
+  await db.from("email_campaigns").update({ audience: { ...aud, ab: { ...aud.ab, winner: w.winner, reason: w.reason, rateA: w.rateA, rateB: w.rateB, statsA: A, statsB: B, decidedAt: new Date().toISOString() } } as never, updated_at: new Date().toISOString() }).eq("id", campaignId);
+  return { winner: w.winner, reason: w.reason };
 }

@@ -13,6 +13,7 @@ import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { AddressForm } from "@/components/revenue/address-form";
 import { NotesBox, TasksBox } from "@/components/revenue/notes-tasks";
 import { LeadEmailPanel } from "@/components/revenue/lead-email-panel";
+import { LeadEngagementCard } from "@/components/revenue/lead-engagement";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,6 +116,7 @@ function LeadPage() {
               </ul>
             </section>
           )}
+          <LeadEngagementCard contactId={c.id} />
           <LeadEmailPanel contactId={c.id} />
           <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Tarefas</h2><TasksBox tasks={c.tasks} target={{ contactId: c.id }} /></section>
           <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Anotações</h2><NotesBox notes={c.notes} target={{ contactId: c.id }} /></section>

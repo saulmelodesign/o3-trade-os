@@ -437,6 +437,8 @@ export async function processJobs(limit = 20) {
         if (post?.status === "agendado") await enqueue(db, { tenant_id: j.tenant_id, action_key: `post:${post.id}`, kind: "group_post", target: post.group.chat_key, payload: { text: post.body, postId: post.id } });
       } else if (j.kind === "playbook") {
         await runPlaybook(db, j.tenant_id);
+      } else if (j.kind === "ab_winner") {
+        await (await import("./email.server")).decideAbTest(j.tenant_id, String((j.payload as { campaignId?: string })?.campaignId ?? ""));
       } else if (j.kind === "digest") {
         await (await import("./alerts.server")).sendDigest(db as never, j.tenant_id);
       }

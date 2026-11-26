@@ -2,6 +2,7 @@ import {SortSelect} from '@/components/revenue/sort-select';
 import {archiveLead} from '@/lib/lead-archive.functions';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { EngagementBadge, useLeadEngagement } from "@/components/revenue/lead-engagement";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Download } from "lucide-react";
@@ -43,6 +44,7 @@ function Leads() {
   const [open, setOpen] = useState(false);const [sort,setSort]=useState("newest");const [archived,setArchived]=useState(false);const archive=useServerFn(archiveLead);const listQc=useQueryClient();
   const q = useQuery({ queryKey: ["leads", tenant.id, search,sort,archived], queryFn: () => fn({ data: { tenantId: tenant.id, ...search,sort,archived } }) });
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
+  const eng = useLeadEngagement((q.data?.rows ?? []).map((c) => c.id));
 
   return (
     <div className="px-4 py-6 md:px-8 md:py-8">
@@ -62,7 +64,7 @@ function Leads() {
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           <p className="border-b px-4 py-2 text-xs text-muted-foreground" data-testid="list-total">{q.data.total} leads</p>
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2">Nome</th><th className="px-4 py-2">Empresa</th><th className="px-4 py-2">Cargo</th><th className="px-4 py-2">Origem</th><th className="px-4 py-2 text-right">Score</th><th className="px-4 py-2">Ações</th></tr></thead>
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2">Nome</th><th className="px-4 py-2">Empresa</th><th className="px-4 py-2">Cargo</th><th className="px-4 py-2">Origem</th><th className="px-4 py-2 text-right">Score</th><th className="px-4 py-2">Engajamento</th><th className="px-4 py-2">Ações</th></tr></thead>
             <tbody>
               {q.data.rows.map((c) => {
                 const co = c.company as { name: string } | null;
@@ -72,7 +74,7 @@ function Leads() {
                     <td className="px-4 py-2">{co?.name ?? "—"}</td>
                     <td className="px-4 py-2">{c.role ?? "—"}</td>
                     <td className="px-4 py-2">{c.source_last ?? "—"}</td>
-                    <td className="px-4 py-2 text-right">{c.score}</td><td className="px-4 py-2"><Button size="sm" variant="ghost" onClick={async()=>{if(!window.confirm(archived?"Restaurar este lead?":"Excluir este lead da base ativa? O histórico será preservado e você poderá restaurá-lo em Excluídos."))return;try{await archive({data:{tenantId:tenant.id,id:c.id,restore:archived}});await listQc.invalidateQueries();toast.success(archived?"Lead restaurado":"Lead excluído da base ativa");}catch(e){toast.error((e as Error).message);}}}>{archived?"Restaurar":"Excluir lead"}</Button></td>
+                    <td className="px-4 py-2 text-right">{c.score}</td><td className="px-4 py-2">{eng.data?.[c.id] ? <EngagementBadge score={eng.data[c.id].score} label={eng.data[c.id].label} tone={eng.data[c.id].tone} /> : <span className="text-xs text-muted-foreground">{eng.isLoading ? "…" : "—"}</span>}</td><td className="px-4 py-2"><Button size="sm" variant="ghost" onClick={async()=>{if(!window.confirm(archived?"Restaurar este lead?":"Excluir este lead da base ativa? O histórico será preservado e você poderá restaurá-lo em Excluídos."))return;try{await archive({data:{tenantId:tenant.id,id:c.id,restore:archived}});await listQc.invalidateQueries();toast.success(archived?"Lead restaurado":"Lead excluído da base ativa");}catch(e){toast.error((e as Error).message);}}}>{archived?"Restaurar":"Excluir lead"}</Button></td>
                   </tr>
                 );
               })}

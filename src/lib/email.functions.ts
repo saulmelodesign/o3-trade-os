@@ -87,6 +87,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
 // ================= E-mail nativo: modelos, campanhas, lead =================
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { abSplit, cleanAb } from "./engagement-core";
 import { TRANSACTIONAL_PRESETS, htmlToText, sanitizeEmailHtml, suggestEmails, transactionalPromoError, filterAudience, normalizeAudience, parseAiEmail, type CampaignAudience, type LeadSignal, type SimpleEmail } from "./email-core";
 
 type DB = SupabaseClient<Database>;
@@ -245,7 +246,7 @@ export const installEmailPresets = createServerFn({ method: "POST" })
   });
 
 type Audience = CampaignAudience;
-const LIST_RE = /^(lifecycle|source|segment):.{1,80}$/;
+const LIST_RE = /^(lifecycle|source|segment|saved):.{1,80}$/;
 function cleanAudience(v: unknown): CampaignAudience {
   const o = (v ?? {}) as Record<string, unknown>;
   const lists = (x: unknown) => (Array.isArray(x) ? x.filter((r): r is string => typeof r === "string" && LIST_RE.test(r)).slice(0, 50) : []);
@@ -260,7 +261,15 @@ async function audienceContacts(tenantId: string, a: Audience) {
   if (n.mode === "pick") q = q.in("id", n.contactIds.slice(0, 200));
   if (a.companyId) q = q.eq("company_id", a.companyId);
   const { data: raw } = await q;
-  const cs = filterAudience((raw ?? []).map((c) => ({ ...c, source: c.source_last, segment: (c.company as { segment: string | null } | null)?.segment ?? null })), n);
+  // listas salvas usadas na seleção: membros calculados agora (engajamento, formulários, páginas...)
+  const savedIds = [...new Set([...n.include, ...n.exclude].filter((r) => r.startsWith("saved:")).map((r) => r.slice(6)))];
+  const savedOf = new Map<string, string[]>();
+  if (savedIds.length) {
+    const { tenantSavedLists, savedListMembers } = await import("./engagement.server");
+    const members = await savedListMembers(tenantId, (await tenantSavedLists(db, tenantId)).filter((l) => savedIds.includes(l.id)));
+    for (const [lid, set] of members) for (const cid of set) savedOf.set(cid, [...(savedOf.get(cid) ?? []), lid]);
+  }
+  const cs = filterAudience((raw ?? []).map((c) => ({ ...c, source: c.source_last, segment: (c.company as { segment: string | null } | null)?.segment ?? null, saved: savedOf.get(c.id) })), n);
   const ids = cs.map((c) => c.id);
   const [{ data: idn }, { data: prefs }, { data: sup }] = await Promise.all([
     ids.length ? db.from("contact_identities").select("contact_id,normalized_value").eq("tenant_id", tenantId).eq("channel", "email").in("contact_id", ids) : Promise.resolve({ data: [] as { contact_id: string; normalized_value: string }[] }),
@@ -292,7 +301,11 @@ export const emailLists = createServerFn({ method: "POST" })
     const GROUP: Record<string, string> = { lifecycle: "Etapa do funil", source: "Origem", segment: "Segmento da empresa" };
     const lists = Object.entries(count).map(([ref, n]) => { const [k, ...rest] = ref.split(":"); const v = rest.join(":"); return { ref, group: GROUP[k], label: k === "lifecycle" ? LIFE[v] ?? v : v, count: n }; })
       .sort((x, y) => x.group.localeCompare(y.group) || y.count - x.count).slice(0, 200);
-    return { total: (cs ?? []).length, lists };
+    const { tenantSavedLists, savedListMembers } = await import("./engagement.server");
+    const saved = await tenantSavedLists(db, data.tenantId);
+    const members = saved.length ? await savedListMembers(data.tenantId, saved) : new Map<string, Set<string>>();
+    const savedItems = saved.map((l) => ({ ref: `saved:${l.id}`, group: "Listas salvas", label: l.name, count: members.get(l.id)?.size ?? 0 }));
+    return { total: (cs ?? []).length, lists: [...savedItems, ...lists] };
   });
 
 export const createEmailCampaign = createServerFn({ method: "POST" })
@@ -338,7 +351,7 @@ export const reviewEmailCampaign = createServerFn({ method: "POST" })
 
 export const confirmEmailCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { tenantId: string; id: string; scheduledAt?: string | null }) => ({ tenantId: str(i?.tenantId, 64), id: str(i?.id, 64), scheduledAt: i?.scheduledAt ? new Date(i.scheduledAt).toISOString() : null }))
+  .inputValidator((i: { tenantId: string; id: string; scheduledAt?: string | null; ab?: unknown }) => ({ tenantId: str(i?.tenantId, 64), id: str(i?.id, 64), scheduledAt: i?.scheduledAt ? new Date(i.scheduledAt).toISOString() : null, ab: cleanAb(i?.ab) }))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     await access(sb, data.tenantId, true);
@@ -354,6 +367,25 @@ export const confirmEmailCampaign = createServerFn({ method: "POST" })
       const r = renderEmail(v as never, { nome: x.name, empresa: x.company }, brand);
       return { tenant_id: data.tenantId, campaign_id: c.id, kind: "marketing", contact_id: x.id, email: x.email ?? "sem-email", status: x.elig.ok ? "pendente" : "suprimido", reason: x.elig.ok ? null : x.elig.reason, idempotency_key: `camp-${c.id}-${x.id}`, subject: r.subject, html: r.html, text_body: htmlToText(r.html), run_at: runAt, created_by: context.userId };
     });
+    // teste A/B: parte da lista recebe A, parte B; o resto espera o vencedor (status rascunho + related.ab "rest")
+    let abInfo: Record<string, unknown> | null = null;
+    if (data.ab) {
+      const ok = rows.map((r, i) => ({ r, i, x: list[i] })).filter((o) => o.r.status === "pendente");
+      // ordem embaralhada estável por campanha + lead
+      const h = (t: string) => { let k = 0; for (const ch of t) k = (k * 31 + ch.charCodeAt(0)) | 0; return k; };
+      ok.sort((p, q) => h(c.id + p.x.id) - h(c.id + q.x.id));
+      const sp = abSplit(ok.length, data.ab.testPct);
+      if (sp.b > 0) {
+        const vB = { ...(v as object), subject: data.ab.subjectB };
+        ok.forEach((o, k) => {
+          const row = o.r as Record<string, unknown>;
+          if (k < sp.a) row.related = { ab: "A" };
+          else if (k < sp.a + sp.b) { const rb = renderEmail(vB as never, { nome: o.x.name, empresa: o.x.company }, brand); Object.assign(row, { subject: rb.subject, html: rb.html, text_body: htmlToText(rb.html), related: { ab: "B" } }); }
+          else Object.assign(row, { status: "rascunho", related: { ab: "rest" } }); // a fila só envia "pendente"
+        });
+        abInfo = { ...data.ab, split: sp, decideAt: new Date(new Date(runAt).getTime() + data.ab.waitHours * 3600000).toISOString() };
+      }
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     for (let i = 0; i < rows.length; i += 500) {
       const { error } = await supabaseAdmin.from("email_recipients").upsert(rows.slice(i, i + 500), { onConflict: "tenant_id,idempotency_key", ignoreDuplicates: true });
@@ -365,6 +397,10 @@ export const confirmEmailCampaign = createServerFn({ method: "POST" })
       const fresh = list.filter((x) => x.elig.ok && !x.hasMarketingPref).map((x) => ({ tenant_id: data.tenantId, contact_id: x.id, channel: "email", purpose: "marketing", status: "opt_in", legal_basis: basis, source: `campanha:${c.id}`, evidence_at: new Date().toISOString() }));
       for (let i = 0; i < fresh.length; i += 500) await supabaseAdmin.from("contact_preferences").insert(fresh.slice(i, i + 500));
     }
+    if (abInfo) {
+      await sb.from("email_campaigns").update({ audience: { ...((c.audience ?? {}) as object), ab: abInfo } as never }).eq("id", c.id);
+      if ((abInfo.split as { rest: number }).rest > 0) await supabaseAdmin.from("jobs").upsert({ tenant_id: data.tenantId, kind: "ab_winner", exec_key: `ab:${c.id}`, payload: { campaignId: c.id }, run_at: abInfo.decideAt as string }, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
+    }
     await sb.from("email_campaigns").update({ status: runAt > new Date().toISOString() ? "agendada" : "enviando", scheduled_at: runAt, confirmed_by: context.userId, confirmed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", c.id);
     return { queued: rows.filter((r) => r.status === "pendente").length, suppressed: rows.filter((r) => r.status !== "pendente").length };
   });
@@ -375,7 +411,7 @@ export const cancelEmailCampaign = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await access(context.supabase, data.tenantId, true);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("email_recipients").update({ status: "cancelado", reason: "campanha cancelada" }).eq("tenant_id", data.tenantId).eq("campaign_id", data.id).eq("status", "pendente");
+    await supabaseAdmin.from("email_recipients").update({ status: "cancelado", reason: "campanha cancelada" }).eq("tenant_id", data.tenantId).eq("campaign_id", data.id).in("status", ["pendente", "rascunho"]);
     await context.supabase.from("email_campaigns").update({ status: "cancelada", updated_at: new Date().toISOString() }).eq("tenant_id", data.tenantId).eq("id", data.id);
     return { ok: true };
   });

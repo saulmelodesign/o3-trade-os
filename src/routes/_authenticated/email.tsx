@@ -5,6 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Mail, Monitor, Plus, Save, Search, Settings, Smartphone, Sparkles, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { AudienceForm, CreateEmailWithAI, TestEmailButton } from "@/components/revenue/email-audience";
+import { AbTestCard, SavedListsTab } from "@/components/revenue/email-lists";
+import type { AbConfig } from "@/lib/engagement-core";
 import { Badge, Banner, Page, PageHeading, Section, StatGrid } from "@/components/revenue/page";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction } from "@/hooks/use-rows";
@@ -64,7 +66,8 @@ function EmailPage() {
       <Banner icon={Mail} title={d.sender.verified ? "Envios liberados" : "Modo teste"} text={d.sender.verified ? "Marketing só para quem aceitou; descadastro incluído em todo e-mail." : "Até verificar o domínio no Resend, só o destinatário de teste recebe. Os demais ficam bloqueados com o motivo."} action={<Button size="sm" variant="ghost" onClick={() => run(now({ data: { tenantId: tenant.id } }), (r) => `${r.processed} envios processados`)}>Processar fila</Button>} />
       {showSender && <SenderCard sender={d.sender} />}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList><TabsTrigger value="campanhas">Campanhas</TabsTrigger><TabsTrigger value="modelos">Modelos</TabsTrigger><TabsTrigger value="transacionais">Transacionais</TabsTrigger><TabsTrigger value="envios">Envios</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="campanhas">Campanhas</TabsTrigger><TabsTrigger value="modelos">Modelos</TabsTrigger><TabsTrigger value="listas">Listas</TabsTrigger><TabsTrigger value="transacionais">Transacionais</TabsTrigger><TabsTrigger value="envios">Envios</TabsTrigger></TabsList>
+        <TabsContent value="listas" className="pt-4"><SavedListsTab /></TabsContent>
         <TabsContent value="campanhas" className="space-y-4 pt-4">
           <div className="flex items-center gap-3"><div className="relative w-72"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Buscar campanha…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar campanhas" /></div><span className="text-xs text-muted-foreground">{camps.length} comunicações</span></div>
           <Campaigns webhook={d.sender.webhook} campaigns={camps} onContinue={(c) => setFlow(newFlow("review", c.template_id, c.id))} onNew={() => setFlow(newFlow("write", null))} />
@@ -401,7 +404,7 @@ function EmailFlow({ initial, templates, campaigns, onExit }: { initial: Flow; t
             <Input className="mb-5 max-w-sm" placeholder="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome da campanha" disabled={!draftOnly} />
             <AudienceForm value={aud} onChange={setAud} picker={<LeadPicker picked={picked} setPicked={setPicked} />} />
           </>} />)}
-      {step === "send" && campaignId && <SendStep id={campaignId} onBack={() => go("review")} onDone={() => onExit(true)} />}
+      {step === "send" && campaignId && <SendStep id={campaignId} opensTracked={campaigns.some((c) => (c.metrics?.opened ?? 0) > 0)} onBack={() => go("review")} onDone={() => onExit(true)} />}
     </Page>
   );
 }
@@ -449,13 +452,14 @@ function ReviewStep({ campaignId, audKey, draftOnly, ensure, form, onEdit, onNex
   );
 }
 
-function SendStep({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
+function SendStep({ id, onBack, onDone, opensTracked }: { id: string; onBack: () => void; onDone: () => void; opensTracked: boolean }) {
   const tenant = useActiveTenant();
   const confirm = useServerFn(confirmEmailCampaign);
   const now = useServerFn(processEmailsNow);
   const run = useAction();
   const qc = useQueryClient();
   const [when, setWhen] = useState<"agora" | "agendar">("agora");
+  const [ab, setAb] = useState<AbConfig | null>(null);
   const [at, setAt] = useState("");
   const rq = useCampaignReview(id, "send");
   if (rq.isLoading || !rq.data) return <LoadingState />;
@@ -470,6 +474,7 @@ function SendStep({ id, onBack, onDone }: { id: string; onBack: () => void; onDo
           <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Remetente</dt><dd>{p.from}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Destinatários</dt><dd><button type="button" className="font-medium text-primary underline" onClick={onBack}>{r.eligible} de {r.total}</button></dd></div>
         </dl>
+        <div className="mb-4"><AbTestCard value={ab} onChange={setAb} subjectA={p.subject ?? ""} eligible={r.eligible} opensTracked={opensTracked} /></div>
         <div className="space-y-3 text-sm">
           <div className="grid gap-2 sm:grid-cols-2">
             {([["agora", "Enviar agora", "Sai assim que você confirmar."], ["agendar", "Agendar", "Escolha dia e hora."]] as const).map(([k, l, h]) => (
@@ -477,10 +482,10 @@ function SendStep({ id, onBack, onDone }: { id: string; onBack: () => void; onDo
           </div>
           {when === "agendar" && <Input type="datetime-local" className="w-60" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Data e hora do envio" />}
           {!r.eligible && <p className="text-xs text-destructive">Ninguém elegível nesta seleção. Volte para Revisar e ajuste as listas ou a base legal.</p>}
-          <Button disabled={!r.eligible || (when === "agendar" && !at)} onClick={async () => {
+          <Button disabled={!r.eligible || (when === "agendar" && !at) || (!!ab && !ab.subjectB.trim())} onClick={async () => {
             const msg = when === "agora" ? `Enviar agora para ${r.eligible} pessoas?` : `Agendar envio para ${r.eligible} pessoas em ${new Date(at).toLocaleString("pt-BR")}?`;
             if (!window.confirm(msg)) return;
-            const x = await run(confirm({ data: { tenantId: tenant.id, id, scheduledAt: when === "agendar" ? new Date(at).toISOString() : null } }), (y) => when === "agora" ? `${y.queued} na fila — enviando` : `Agendado · ${y.queued} pessoas`);
+            const x = await run(confirm({ data: { tenantId: tenant.id, id, scheduledAt: when === "agendar" ? new Date(at).toISOString() : null, ab: ab?.subjectB.trim() ? ab : null } }), (y) => when === "agora" ? `${y.queued} na fila — enviando` : `Agendado · ${y.queued} pessoas`);
             if (!x) return;
             if (when === "agora") await now({ data: { tenantId: tenant.id } }).catch(() => null);
             qc.invalidateQueries({ queryKey: ["email"] });
@@ -493,6 +498,14 @@ function SendStep({ id, onBack, onDone }: { id: string; onBack: () => void; onDo
       </Card>
     </div>
   );
+}
+
+/** Situação do teste A/B na lista de campanhas: em teste até a hora de decidir, depois o vencedor. */
+function AbResult({ audience }: { audience: unknown }) {
+  const ab = (audience as { ab?: { subjectB?: string; winner?: "A" | "B"; reason?: string; decideAt?: string; rateA?: number; rateB?: number } } | null)?.ab;
+  if (!ab?.subjectB) return null;
+  const pct = (x?: number) => `${Math.round((x ?? 0) * 1000) / 10}%`.replace(".", ",");
+  return <p className="mt-1 text-[11px] text-muted-foreground">{ab.winner ? `A/B: venceu ${ab.winner} (${pct(ab.rateA)} × ${pct(ab.rateB)}) · ${ab.reason}` : `A/B em teste · decide ${ab.decideAt ? fmtDT(ab.decideAt) : "em breve"}`}</p>;
 }
 
 type Camp = { id: string; name: string; status: string; audience?: unknown; scheduled_at: string | null; confirmed_at?: string | null; created_at: string; template_id: string | null; counts: Record<string, number>; metrics: CampaignMetrics | null };
@@ -531,7 +544,7 @@ function Campaigns({ campaigns, onContinue, onNew, webhook }: { webhook: boolean
               const when = c.scheduled_at ?? c.confirmed_at ?? null;
               return (
                 <tr key={c.id} className="align-middle hover:bg-muted/40">
-                  <td className="px-3 py-2.5"><p className="font-medium">{c.name}</p><Pill tone={c.status === "concluida" ? "ok" : c.status === "cancelada" ? "danger" : c.status === "rascunho" ? "muted" : "primary"}>{CAMP_LABEL[c.status] ?? c.status}</Pill></td>
+                  <td className="px-3 py-2.5"><p className="font-medium">{c.name}</p><Pill tone={c.status === "concluida" ? "ok" : c.status === "cancelada" ? "danger" : c.status === "rascunho" ? "muted" : "primary"}>{CAMP_LABEL[c.status] ?? c.status}</Pill><AbResult audience={c.audience} /></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{c.status === "rascunho" ? "—" : when ? fmtDT(when) : "—"}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{m ? m.recipients : 0}{m && m.skipped > 0 && <span className="block text-[11px] text-muted-foreground">{m.skipped} fora</span>}</td>
                   {m && m.sent > 0 ? <>

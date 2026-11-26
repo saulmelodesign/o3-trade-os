@@ -302,10 +302,11 @@ export const LEGAL_BASES: { value: LegalBasis; label: string; help: string }[] =
 /** Lista de segmentação: "lifecycle:mql", "source:Site", "segment:Varejo". */
 export type ListRef = string;
 export type CampaignAudience = { mode?: "lists" | "all" | "pick"; include?: ListRef[]; exclude?: ListRef[]; contactIds?: string[]; basis?: LegalBasis; lifecycle?: string; companyId?: string };
-export type AudienceContact = { id: string; lifecycle: string | null; source: string | null; segment: string | null };
+export type AudienceContact = { id: string; lifecycle: string | null; source: string | null; segment: string | null; saved?: string[] };
 export function contactInList(c: AudienceContact, ref: ListRef): boolean {
   const i = ref.indexOf(":");
   const kind = ref.slice(0, i), value = ref.slice(i + 1).toLowerCase();
+  if (kind === "saved") return !!c.saved?.includes(value); // lista salva: membros calculados no servidor
   const v = (kind === "lifecycle" ? c.lifecycle : kind === "source" ? c.source : kind === "segment" ? c.segment : null)?.toLowerCase();
   return !!v && v === value;
 }
