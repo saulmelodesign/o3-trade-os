@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { fmtDT } from "@/components/revenue/kit";
 import { GaugeCard } from "@/components/revenue/gauge";
 import { MoodGauge } from "@/components/revenue/mood-gauge";
+import { moodOf } from "@/lib/gauge-core";
 
 export function useSupportOverview() {
   const tenant = useActiveTenant();
@@ -29,7 +30,7 @@ export function useSupportOverview() {
 }
 
 const rate = (v: number | null) => (v == null ? "—" : `${v}%`);
-const moodLabel = (s: SupportOverview["sentiment"]) => !s ? "—" : s.negative >= 30 ? "Negativo" : s.positive >= s.neutral ? "Positivo" : "Neutro";
+const moodLabel = (s: SupportOverview["sentiment"]) => moodOf(s); // mesma regra da faixa e do humor salvo
 
 export function SupportStatRow({ data, link }: { data: SupportOverview | undefined; link?: boolean }) {
   const items = [

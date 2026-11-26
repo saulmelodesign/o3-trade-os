@@ -38,3 +38,12 @@ describe("medidor de humor", () => {
     expect(moodTone(20).label).toBe("Negativo");
   });
 });
+
+import { moodOf } from "../gauge-core";
+describe("rótulo único de humor", () => {
+  it("o mesmo para faixa e humor geral", () => {
+    expect(moodOf({ positive: 50, neutral: 40, negative: 10 })).toBe("Positivo");
+    expect(moodOf({ positive: 20, neutral: 50, negative: 30 })).toBe("Neutro");
+    expect(moodOf(null, "Neutro")).toBe("Neutro");
+  });
+});

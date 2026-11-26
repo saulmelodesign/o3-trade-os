@@ -51,3 +51,8 @@ export function moodTone(index: number): { label: string; color: string } {
   if (index < 60) return { label: "Neutro", color: "#d97706" };
   return { label: "Positivo", color: "#0e8fa8" };
 }
+/** Rótulo único de humor (faixa, "Humor geral", cartões e humor salvo): vem do índice; sem leitura, usa o fallback. */
+export function moodOf(s: { positive: number; neutral: number; negative: number } | null | undefined, fallback = "—"): string {
+  const idx = moodIndex(s);
+  return idx === null ? fallback : moodTone(idx).label;
+}

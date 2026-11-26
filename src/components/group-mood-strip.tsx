@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { getSupportInsights, suggestSupportReply } from "@/lib/group-insights.functions";
 import { nativeGroupSupport } from "@/lib/native-group-support.functions";
 import { SEV_CLASS } from "@/components/insights-panels";
+import { moodOf } from "@/lib/gauge-core";
 
 const MOOD_CLASS: Record<string, string> = {
   Positivo: "text-emerald-600 border-emerald-500/40",
@@ -54,7 +55,7 @@ export function GroupMoodStrip({ groupId, onUseReply, tenantId, nativeId }: { gr
           <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
         ) : s && s.analyzed > 0 && !s.error ? (
           <>
-            <Badge variant="outline" className={cn("h-5 text-[10px]", MOOD_CLASS[s.mood])}>{s.mood}</Badge>
+            <Badge variant="outline" className={cn("h-5 text-[10px]", MOOD_CLASS[moodOf(s.sentiment, s.mood)])}>{moodOf(s.sentiment, s.mood)}</Badge>
             <span className="text-muted-foreground">{s.sentiment.negative}% negativo</span>
             <span className="flex items-center gap-1 text-muted-foreground"><AlertTriangle className="h-3 w-3" />{s.criticalUsers.length} críticos</span>
             <span className="flex items-center gap-1 text-muted-foreground"><HelpCircle className="h-3 w-3" />{s.unanswered} sem resposta</span>

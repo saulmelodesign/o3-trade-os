@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { getCommunityInsights, getGroupInsights, getSupportInsights } from "@/lib/group-insights.functions";
 import { MoodGauge } from "@/components/revenue/mood-gauge";
+import { moodOf } from "@/lib/gauge-core";
 
 const DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const PERIODS = [
@@ -210,7 +211,7 @@ export function SupportMoodPanel({ groupId,tenantId }: { groupId: string;tenantI
         {s && s.analyzed > 0 && !s.error && (
           <>
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-              <Stat icon={<Smile className="h-3 w-3" />} label="Humor geral" value={s.mood} />
+              <Stat icon={<Smile className="h-3 w-3" />} label="Humor geral" value={moodOf(s.sentiment, s.mood)} />
               <Stat icon={<AlertTriangle className="h-3 w-3" />} label="Usuários críticos" value={s.criticalUsers.length} />
               <Stat icon={<HelpCircle className="h-3 w-3" />} label="Perguntas sem resposta" value={s.unanswered} />
               <Stat icon={<Activity className="h-3 w-3" />} label="Mensagens analisadas" value={s.analyzed} />
