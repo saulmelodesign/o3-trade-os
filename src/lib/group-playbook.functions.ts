@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertGroupAccess } from "./group-access";
+import { idSchema } from "./ids";
 
 export const GROUP_CATEGORIES = ["suporte", "interno", "vendas", "gestores", "externo"] as const;
 export type GroupCategory = (typeof GROUP_CATEGORIES)[number];
@@ -80,7 +81,7 @@ export const updatePlaybookItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
-      id: z.string().uuid(),
+      id: idSchema,
       status: z.enum(["sugerido", "aprovado", "descartado"]).optional(),
       title: z.string().min(1).max(200).optional(),
       content: z.string().min(1).max(2000).optional(),

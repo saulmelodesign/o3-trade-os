@@ -2,8 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AUTOMATION_MODELS, type AutomationDraft } from "./automations-core";
+import { idSchema } from "./ids";
 
-const uuid = z.string().uuid();
+const uuid = idSchema;
 const draftSchema = z.object({
   id: z.string().max(80), modelKey: z.string().max(40), name: z.string().trim().min(1).max(120),
   delay: z.number().int().min(0).max(365), unit: z.string().max(30),

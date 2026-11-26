@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { previewAdminAuth } from "@/lib/preview-auth-middleware";
 import { z } from "zod";
+import { idSchema } from "./ids";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -50,7 +51,7 @@ export const upsertCommunity = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        id: z.string().uuid().optional(),
+        id: idSchema.optional(),
         name: z.string().min(1),
         description: z.string().optional().nullable(),
         status: z.enum(["active", "archived"]).default("active"),
@@ -88,7 +89,7 @@ export const upsertCommunity = createServerFn({ method: "POST" })
 
 export const deleteCommunity = createServerFn({ method: "POST" })
   .middleware([previewAdminAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: idSchema }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdminMaster(context);
     const sb = await admin();
@@ -114,7 +115,7 @@ export const upsertMember = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        id: z.string().uuid().optional(),
+        id: idSchema.optional(),
         name: z.string().min(1),
         phone: z.string().min(5),
         status: z.enum(["active", "inactive"]).default("active"),
@@ -151,7 +152,7 @@ export const upsertMember = createServerFn({ method: "POST" })
 
 export const listCommunityMembers = createServerFn({ method: "POST" })
   .middleware([previewAdminAuth])
-  .inputValidator((d: unknown) => z.object({ communityId: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ communityId: idSchema }).parse(d))
   .handler(async ({ data }) => {
     const sb = await admin();
     const { data: links } = await sb
@@ -177,8 +178,8 @@ export const linkMemberToCommunity = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        communityId: z.string().uuid(),
-        memberId: z.string().uuid(),
+        communityId: idSchema,
+        memberId: idSchema,
         link: z.boolean(),
       })
       .parse(d),
@@ -228,13 +229,13 @@ export const upsertPlaybook = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        id: z.string().uuid().optional(),
+        id: idSchema.optional(),
         name: z.string().min(1),
         objective: z.string().optional().nullable(),
         instructions: z.string().optional().nullable(),
         tone: z.string().optional().nullable(),
         context_scope: z.enum(["global", "community"]).default("global"),
-        community_id: z.string().uuid().nullable().optional(),
+        community_id: idSchema.nullable().optional(),
         status: z.enum(["draft", "active", "archived"]).default("draft"),
         authorized_for_analysts: z.boolean().default(false),
         analyst_can_edit: z.boolean().default(false),
@@ -299,7 +300,7 @@ export const upsertPlaybook = createServerFn({ method: "POST" })
 
 export const deletePlaybook = createServerFn({ method: "POST" })
   .middleware([previewAdminAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: idSchema }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdminMaster(context);
     const sb = await admin();
@@ -648,7 +649,7 @@ export const updateMemberTags = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        memberId: z.string().uuid(),
+        memberId: idSchema,
         tags: z.array(z.string().min(1)),
       })
       .parse(d),
@@ -715,7 +716,7 @@ export const generateCommunityMessage = createServerFn({ method: "POST" })
       .object({
         ideia: z.string().min(3),
         tipo: z.enum(MESSAGE_TYPES),
-        playbookId: z.string().uuid().nullable().optional(),
+        playbookId: idSchema.nullable().optional(),
       })
       .parse(d),
   )
