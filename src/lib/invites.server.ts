@@ -32,7 +32,7 @@ export async function scheduleInviteCore(db: DB, i: ScheduleIn) {
     const { data: old } = await db.from("appointments").select("*").eq("id", i.appointmentId).eq("tenant_id", i.tenantId).eq("conversation_id", conv.id).maybeSingle();
     if (!old) throw new Error("Agendamento não encontrado nesta conversa");
     if (old.status === "cancelado") throw new Error("Agendamento cancelado; crie um novo");
-    const { data: upd, error } = await db.from("appointments").update({ ...fields, version: old.version + 1, status: "confirmado", token_expires_at: new Date(end.getTime() + 30 * 86400000).toISOString() }).eq("id", old.id).select("*").single();
+    const { data: upd, error } = await db.from("appointments").update({ ...fields, ...(i.ownerMembershipId ? { owner_membership_id: i.ownerMembershipId } : {}), version: old.version + 1, status: "confirmado", token_expires_at: new Date(end.getTime() + 30 * 86400000).toISOString() }).eq("id", old.id).select("*").single();
     if (error) throw new Error(error.message);
     await invalidateOld(db, i.tenantId, old.id, old.version);
     ap = upd; kind = "remarcacao";

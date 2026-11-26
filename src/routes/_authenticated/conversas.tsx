@@ -17,11 +17,11 @@ import { cn } from "@/lib/utils";
 import { WARMUP_BUTTONS, WARMUP_SUGGESTIONS, cleanChatButtons, fillFirstName, visibleFormFields } from "@/lib/revenue-core";
 import { isSellerRole } from "@/lib/seller-access";
 import { MyWhatsapp } from "@/components/revenue/my-whatsapp";
-import { InvitePanel } from "@/components/revenue/invite-panel";
-import { CloserScheduler, CopilotSuggestion, QualificationChecklist, useHandoff } from "@/components/revenue/presale-panel";
+import { ConversationAgenda, CopilotSuggestion, QualificationChecklist, useHandoff } from "@/components/revenue/presale-panel";
 import { listConversationInvites } from "@/lib/invites.functions";
 
 export const Route = createFileRoute("/_authenticated/conversas")({
+  validateSearch: (s: Record<string, unknown>): { c?: string } => ({ c: typeof s.c === "string" ? s.c : undefined }),
   head: () => ({ meta: [{ title: "Conversas — Azify Revenue" }, { name: "description", content: "Caixa compartilhada de WhatsApp com filas, notas e assistente." }] }),
   component: Inbox,
 });
@@ -35,7 +35,7 @@ function Inbox() {
   const integFn = useServerFn(ensureIntegration);
   const integ = useQuery({ queryKey: ["integration", tenant.id], queryFn: () => integFn({ data: { tenantId: tenant.id } }) });
   const [queue, setQueue] = useState("todas");
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(Route.useSearch().c ?? null);
   const convs = useRows({ table: "conversations", select: "*,contact:contacts(id,name,score,opted_out_at)", eq: { is_group: false }, order: "last_message_at", limit: 200 });
   const rows = (convs.data?.rows ?? []).filter((c) => queue === "todas" || c.queue === queue || c.handling === queue);
   const current = rows.find((c) => c.id === sel) ?? null;
@@ -242,8 +242,7 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
       </Card>
       {handoff.dialogs}
       {!conv.is_group && qr && <QualificationChecklist qr={qr} />}
-      {!conv.is_group && <CloserScheduler conversationId={conv.id} />}
-      {!conv.is_group && <InvitePanel conversationId={conv.id} />}
+      {!conv.is_group && <ConversationAgenda conversationId={conv.id} />}
       {seller ? <Card title="Contato"><p className="text-sm font-medium">{conv.contact?.name ?? conv.title}</p><p className="text-xs text-muted-foreground">+{conv.chat_key}</p></Card> : conv.contact && <ContactProfile contactId={conv.contact.id} fallbackName={conv.contact.name} optedOut={!!conv.contact.opted_out_at} onToggleOpt={() => run(opt({ data: { tenantId: tenant.id, contactId: conv.contact.id, optedOut: !conv.contact.opted_out_at } }), "Preferência salva")} />}
       {qr && conv.is_group && (
         <Card title="Qualificação (última)">

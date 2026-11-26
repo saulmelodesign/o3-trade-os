@@ -48,7 +48,7 @@ export const listConversationInvites = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
     await ownConversation(sb, data.tenantId, data.conversationId);
-    const { data: aps } = await sb.from("appointments").select("id,title,starts_at,ends_at,status,version,public_token,location,meeting_url").eq("tenant_id", data.tenantId).eq("conversation_id", data.conversationId).order("starts_at", { ascending: false }).limit(10);
+    const { data: aps } = await sb.from("appointments").select("id,title,starts_at,ends_at,status,version,public_token,location,meeting_url,owner_membership_id").eq("tenant_id", data.tenantId).eq("conversation_id", data.conversationId).order("starts_at", { ascending: false }).limit(10);
     const ids = (aps ?? []).map((a: any) => a.id);
     const { data: dels } = ids.length ? await sb.from("appointment_deliveries").select("appointment_id,version,recipient,channel,kind,status,reason").in("appointment_id", ids).order("created_at", { ascending: false }) : { data: [] };
     const { inviteLink } = await import("./invites.server");

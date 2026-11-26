@@ -38,7 +38,8 @@
 
 ## Pré-venda na conversa (closers e passagem IA ↔ humano)
 - Closers: `tenants.settings.closers` (`CloserConfig[]`, `cleanClosers`/`closerRules` em revenue-core). Config na Agenda (admin/gestor) via `getClosersConfig`/`saveClosersConfig`.
-- Conversas → "Agendar com closer" (`CloserScheduler` em components/revenue/presale-panel.tsx) usa `closerSlots` (ocupação por `owner_membership_id`) e `bookWithCloser` → `scheduleInviteCore` com `notify` (false = só reserva, sem convite/lembretes).
+- Agendador único: `MeetingScheduler` (components/revenue/presale-panel.tsx), usado no card "Agenda" da conversa (`ConversationAgenda`: reuniões, remarcar, cancelar, nova) e nos diálogos da página Agenda (Nova reunião / detalhe → Remarcar). Usa `closerSlots` e `bookWithCloser` (conversationId | contactId | appointmentId). Com conversa → `scheduleInviteCore` (convite se `notify`); lead sem conversa → só registra. O antigo InvitePanel e o form "Agendar reunião" sem closer foram removidos; `bookAppointment` segue no servidor sem uso na tela.
+- Página Agenda: semana/lista com filtro e cor por closer; "Configurar" (admin/gestor) reúne regras gerais e closers.
 - Migration 0024 troca a trava de horário da empresa por trava por responsável. Sem ela, dois closers no mesmo horário exato dão conflito (mensagem amigável).
 - Com `handling = "ia"` a caixa de mensagem fica travada (notas internas liberadas); "Assumir conversa" pede confirmação. "Devolver para a assistente" abre resumo editável (`handoffSummaryDraft`) e `setHandling({summary})` grava nota interna `sent_by = "passagem"` com `HANDOFF_PREFIX`; `draftReply` lê a última (14 dias) em `<passagem_da_equipe>`.
 - Copiloto sugere agendar quando a última `qualification_results.meeting_eligible` é true e não há reunião futura.
