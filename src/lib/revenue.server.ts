@@ -5,7 +5,7 @@ import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 import {
   addBusinessDays, asksForHuman, budgetLevel, estimateCost, isOptOut, mapZapiStatus, scoreLead, suppressionReason, type Fact,
   deviceMessageMeansHuman, stuckOutboxAction,
-  autoHandling, warmupButtonAction, buttonEchoText, deliveryFailure, buttonsAsText,
+  autoHandling, warmupButtonAction, buttonEchoText, deliveryFailure, buttonsAsText, handoffFromNote,
   withGabiHeart,
 } from "./revenue-core";
 
@@ -332,6 +332,9 @@ export async function draftReply(db: DB, tenantId: string, conversationId: strin
     db.from("playbook_suggestions").select("id,version,snapshot").eq("tenant_id", tenantId).eq("status", "aprovada").limit(15),
     db.from("messages").select("id,from_me,body,internal_note,sent_at").eq("conversation_id", conversationId).eq("internal_note", false).order("sent_at", { ascending: false }).limit(12),
   ]);
+  // última passagem humano → assistente (nota interna "Resumo para a assistente:"), se recente
+  const { data: lastHandoff } = await db.from("messages").select("body,sent_at").eq("conversation_id", conversationId).eq("internal_note", true).eq("sent_by", "passagem").gte("sent_at", new Date(Date.now() - 14 * 86400000).toISOString()).order("sent_at", { ascending: false }).limit(1).maybeSingle();
+  const handoff = handoffFromNote(lastHandoff?.body);
   const a = agent?.[0];
   const cfg = (a?.config ?? {}) as Record<string, string>;
   const history = (msgs ?? []).reverse().map((m: J) => `[${m.id}] ${m.from_me ? "EMPRESA" : "LEAD"}: ${String(m.body ?? "").slice(0, 600)}`).join("\n");
@@ -345,7 +348,7 @@ Regras invioláveis: use somente fontes e playbook aprovados abaixo; NUNCA inven
 Retorne SOMENTE JSON: {"intent":string,"reply":string,"facts":[{"field":"perfil"|"problema"|"prazo"|"decisao","value":string,"strength":"confirmado"|"parcial"|"desconhecido","message_id":string}],"missing":[string],"handoff":boolean,"handoff_reason":string|null,"interest":boolean,"direct_meeting_request":boolean,"disc":"D"|"I"|"S"|"C"|"neutro","suggested_action":string,"sources":[string],"appointment":{"confirmed":boolean,"date":"YYYY-MM-DD","time":"HH:mm","duration_min":number,"title":string}|null}
 Agenda: você NÃO consulta calendários; nunca afirme que um horário está livre na agenda de alguém. Combine data, horário e duração com o lead. Preencha "appointment" com confirmed=true SOMENTE quando a última mensagem do LEAD confirmar explicitamente data e horário já propostos; caso contrário use null. Hoje é ${today} (fuso America/Sao_Paulo). Ao confirmar, diga que vai enviar um convite para adicionar à agenda.
 message_id deve ser o id entre colchetes da mensagem do LEAD que comprova o fato.`;
-  const prompt = `${knowledge || "(sem fontes aprovadas)"}\n${playbook || "(sem playbook aprovado)"}\n\nHistórico recente:\n${history || "(vazio)"}`;
+  const prompt = `${knowledge || "(sem fontes aprovadas)"}\n${playbook || "(sem playbook aprovado)"}\n\n${handoff ? `<passagem_da_equipe>${handoff.slice(0, 1000)}</passagem_da_equipe>\nA equipe atendeu este lead e devolveu a conversa para você: respeite os fatos e acordos acima, não repita perguntas já respondidas e não ofereça condições diferentes.\n\n` : ""}Histórico recente:\n${history || "(vazio)"}`;
   const { output, runId } = await aiJson<{ reply: string; facts: Fact[]; handoff: boolean; handoff_reason: string | null; interest: boolean; direct_meeting_request: boolean; disc: string; intent: string; missing: string[]; suggested_action: string; sources: string[] }>({ db, tenantId, kind: "assistente_turno", system, prompt, agentVersion: a?.version ?? null, sources: { knowledge: (kb ?? []).map((k: J) => `${k.id}@v${k.version}`), playbook: (pb ?? []).map((p: J) => `${p.id}@v${p.version}`) } });
   const validIds = new Set((msgs ?? []).filter((m: J) => !m.from_me).map((m: J) => m.id));
   const facts = (Array.isArray(output.facts) ? output.facts : []).filter((f) => ["perfil", "problema", "prazo", "decisao"].includes(f.field)).map((f) => ({ ...f, message_id: f.message_id && validIds.has(f.message_id) ? f.message_id : null }));

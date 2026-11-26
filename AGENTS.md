@@ -35,3 +35,10 @@
 - Subject A/B test: confirmEmailCampaign splits eligible recipients (related.ab A/B); the rest wait with status "rascunho" + related.ab "rest" until job ab:<campaign> (decideAbTest) releases them with the winning subject. No opens/clicks → A wins.
 - Validate DB ids with idSchema from src/lib/ids.ts (8-4-4-4-12 hex), never z.string().uuid(): tenant ids here are not RFC-4122 variant-compliant and fail with "Invalid UUID".
 - Automation flows (src/lib/automations-core.ts, tests): entries (TRIGGERS) + ordered steps (wait / e-mail / WhatsApp), stored in tenants.settings.communicationAutomationDrafts; old single-email drafts are converted by cleanFlow. E-mail steps reuse the transactional SimpleEmail editor and renderSimpleEmail layout via src/components/revenue/email-blocks.tsx. Flows are drafts/review only — no execution engine yet.
+
+## Pré-venda na conversa (closers e passagem IA ↔ humano)
+- Closers: `tenants.settings.closers` (`CloserConfig[]`, `cleanClosers`/`closerRules` em revenue-core). Config na Agenda (admin/gestor) via `getClosersConfig`/`saveClosersConfig`.
+- Conversas → "Agendar com closer" (`CloserScheduler` em components/revenue/presale-panel.tsx) usa `closerSlots` (ocupação por `owner_membership_id`) e `bookWithCloser` → `scheduleInviteCore` com `notify` (false = só reserva, sem convite/lembretes).
+- Migration 0024 troca a trava de horário da empresa por trava por responsável. Sem ela, dois closers no mesmo horário exato dão conflito (mensagem amigável).
+- Com `handling = "ia"` a caixa de mensagem fica travada (notas internas liberadas); "Assumir conversa" pede confirmação. "Devolver para a assistente" abre resumo editável (`handoffSummaryDraft`) e `setHandling({summary})` grava nota interna `sent_by = "passagem"` com `HANDOFF_PREFIX`; `draftReply` lê a última (14 dias) em `<passagem_da_equipe>`.
+- Copiloto sugere agendar quando a última `qualification_results.meeting_eligible` é true e não há reunião futura.

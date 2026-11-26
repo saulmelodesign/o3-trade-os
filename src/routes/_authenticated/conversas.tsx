@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Plus, Send, Sparkles, StickyNote, UserCheck, Hourglass } from "lucide-react";
+import { Bot, Hourglass, Lock, Plus, Send, Sparkles, StickyNote, UserCheck } from "lucide-react";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows } from "@/hooks/use-rows";
 import { getLead } from "@/lib/crm.functions";
@@ -18,6 +18,8 @@ import { WARMUP_BUTTONS, WARMUP_SUGGESTIONS, cleanChatButtons, fillFirstName, vi
 import { isSellerRole } from "@/lib/seller-access";
 import { MyWhatsapp } from "@/components/revenue/my-whatsapp";
 import { InvitePanel } from "@/components/revenue/invite-panel";
+import { CloserScheduler, CopilotSuggestion, QualificationChecklist, useHandoff } from "@/components/revenue/presale-panel";
+import { listConversationInvites } from "@/lib/invites.functions";
 
 export const Route = createFileRoute("/_authenticated/conversas")({
   head: () => ({ meta: [{ title: "Conversas — Azify Revenue" }, { name: "description", content: "Caixa compartilhada de WhatsApp com filas, notas e assistente." }] }),
@@ -119,6 +121,14 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
   useEffect(() => { end.current?.scrollIntoView(); }, [msgs.data?.rows.length, conv.id]);
   const kick = useServerFn(kickConversation);
   const kicked = useRef<string | null>(null);
+  const handoff = useHandoff(conv.id);
+  const sellerView = isSellerRole(tenant.role);
+  const aiLocked = !conv.is_group && conv.handling === "ia";
+  const lastQ = useRows({ table: "qualification_results", select: "meeting_eligible", eq: { conversation_id: conv.id }, order: "created_at", limit: 1 }, !conv.is_group && !sellerView);
+  const listInv = useServerFn(listConversationInvites);
+  const inv = useQuery({ queryKey: ["invites", tenant.id, conv.id], queryFn: () => listInv({ data: { tenantId: tenant.id, conversationId: conv.id } }), enabled: !conv.is_group });
+  const hasFuture = (inv.data ?? []).some((a: { status: string; starts_at: string }) => ["reserva", "confirmado", "solicitado"].includes(a.status) && new Date(a.starts_at).getTime() > Date.now());
+  const suggestMeeting = !!lastQ.data?.rows[0]?.meeting_eligible && inv.isSuccess && !hasFuture;
   // Ao abrir: se há envio preso (>1min) ou cliente sem resposta da assistente (>30s), destrava uma vez.
   useEffect(() => {
     const rows = msgs.data?.rows; if (!rows || kicked.current === conv.id) return;
@@ -144,6 +154,11 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
         ))}
         <div ref={end} />
       </div>
+      {handoff.dialogs}
+      {suggestMeeting && <div className="border-t p-3 pb-0"><CopilotSuggestion /></div>}
+      {!conv.is_group && (aiLocked
+        ? <div className="flex flex-wrap items-center gap-2 border-t bg-primary/5 px-3 py-2 text-xs"><Bot className="h-4 w-4 text-primary" aria-hidden /><span className="flex-1 font-medium">A assistente está conduzindo esta conversa</span><Button type="button" size="sm" onClick={handoff.askTake}><UserCheck className="mr-1 h-4 w-4" />Assumir conversa</Button></div>
+        : <div className="flex flex-wrap items-center gap-2 border-t bg-muted/40 px-3 py-2 text-xs"><UserCheck className="h-4 w-4 text-emerald-600" aria-hidden /><span className="flex-1 font-medium">Você está no controle · assistente pausada</span><Button type="button" size="sm" variant="outline" onClick={handoff.askGive}><Bot className="mr-1 h-4 w-4" />Devolver para a assistente</Button></div>)}
       <form className="space-y-2 border-t p-3" onSubmit={async (e) => {
         e.preventDefault(); if (!text.trim()) return; setBusy(true);
         const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid(), buttons: buttons?.length && !internal ? cleanChatButtons(buttons) : undefined } }));
@@ -151,14 +166,16 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
         setBusy(false);
       }}>
         {info && <p className="text-xs text-muted-foreground" role="status">{info}</p>}
-        {!conv.is_group && !internal && (
+        {!conv.is_group && !internal && !aiLocked && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Sparkles className="h-3.5 w-3.5" />Sugestões</span>
             {WARMUP_SUGGESTIONS.map((sg) => (
               <button key={sg.key} type="button" className="rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] hover:bg-accent" onClick={() => { setText(fillFirstName(sg.text, conv.contact?.name)); setButtons(sg.buttons ? WARMUP_BUTTONS.map((b) => ({ ...b })) : null); }}>{sg.label}</button>))}
           </div>
         )}
-        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={internal ? "Nota interna (não vai para o cliente)" : "Escreva a resposta…"} />
+        {aiLocked && !internal
+          ? <button type="button" onClick={handoff.askTake} className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed bg-muted/30 px-3 py-5 text-sm text-muted-foreground hover:bg-muted/50"><Lock className="h-4 w-4" aria-hidden />Assuma a conversa para escrever ao cliente. Notas internas continuam liberadas.</button>
+          : <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={internal ? "Nota interna (não vai para o cliente)" : "Escreva a resposta…"} />}
         {buttons && !internal && (
           <fieldset className="space-y-2 rounded-lg border border-dashed p-2 text-[11px]">
             <legend className="px-1 text-muted-foreground">Botões que vão junto com a mensagem</legend>
@@ -176,11 +193,11 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
             {!central && <p className="text-muted-foreground">Esta conversa usa o WhatsApp de um vendedor: os botões chegam como opções numeradas (1, 2, 3). Botões clicáveis só no número central.</p>}
           </fieldset>
         )}
-        {!buttons && !internal && !conv.is_group && <button type="button" className="text-[11px] text-primary underline" onClick={() => setButtons([{ id: "btn_1", label: "" }])}>+ Adicionar botões à mensagem</button>}
+        {!buttons && !internal && !conv.is_group && !aiLocked && <button type="button" className="text-[11px] text-primary underline" onClick={() => setButtons([{ id: "btn_1", label: "" }])}>+ Adicionar botões à mensagem</button>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" size="sm" disabled={busy}><Send className="mr-1 h-4 w-4" />{internal ? "Salvar nota" : "Enviar"}</Button>
+          <Button type="submit" size="sm" disabled={busy || (aiLocked && !internal)}><Send className="mr-1 h-4 w-4" />{internal ? "Salvar nota" : "Enviar"}</Button>
           <Button type="button" size="sm" variant={internal ? "secondary" : "outline"} onClick={() => setInternal(!internal)}><StickyNote className="mr-1 h-4 w-4" />Nota interna</Button>
-          {!conv.is_group && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
+          {!conv.is_group && !aiLocked && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
             setBusy(true);
             const r = await run(draft({ data: { tenantId: tenant.id, conversationId: conv.id } }));
             if (r) { setText(r.reply); setInfo(`Rascunho do assistente · score ${r.score.total}${r.handoff ? ` · sugere transferir: ${r.handoffReason ?? ""}` : ""}${r.score.meetingEligible ? " · elegível para reunião" : ""}. Revise antes de enviar.`); }
@@ -202,13 +219,20 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
   const deals = useRows({ table: "deals", select: "id,title,amount,stage:stages(name)", eq: conv.contact_id ? { primary_contact_id: conv.contact_id } : { id: "00000000-0000-0000-0000-000000000000" }, limit: 5 }, !!conv.contact_id && !sellerRole);
   const qr = q.data?.rows[0];
   const seller = isSellerRole(tenant.role);
+  const handoff = useHandoff(conv.id);
+  const pick = (k: keyof typeof HANDLING) => {
+    if (k === conv.handling) return;
+    if (!conv.is_group && k === "humano" && conv.handling === "ia") return handoff.askTake();
+    if (!conv.is_group && k === "ia") return handoff.askGive();
+    run(handle({ data: { tenantId: tenant.id, conversationId: conv.id, handling: k, owner: k === "humano" ? undefined : null } }), (r) => HANDOFF_MSG[r.action ?? ""] ?? "Atualizado");
+  };
   return (
     <div className="min-h-0 space-y-3 overflow-y-auto">
       {seller && <MyWhatsapp />}
       <Card title="Atendimento">
         <div className="flex flex-wrap gap-2">
           {(Object.keys(HANDLING) as (keyof typeof HANDLING)[]).map((k) => (
-            <Button key={k} size="sm" variant={conv.handling === k ? "default" : "outline"} onClick={() => run(handle({ data: { tenantId: tenant.id, conversationId: conv.id, handling: k, owner: k === "humano" ? undefined : null } }), (r) => HANDOFF_MSG[r.action ?? ""] ?? "Atualizado")}>{HANDLING[k].label}</Button>
+            <Button key={k} size="sm" variant={conv.handling === k ? "default" : "outline"} onClick={() => pick(k)}>{HANDLING[k].label}</Button>
           ))}
         </div>
         <label className="mt-3 block text-xs text-muted-foreground">Fila / transferir</label>
@@ -216,9 +240,12 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
           <option value="comercial">Comercial</option><option value="suporte">Suporte</option><option value="humano">Pedido de humano</option>
         </NativeSelect>
       </Card>
+      {handoff.dialogs}
+      {!conv.is_group && qr && <QualificationChecklist qr={qr} />}
+      {!conv.is_group && <CloserScheduler conversationId={conv.id} />}
       {!conv.is_group && <InvitePanel conversationId={conv.id} />}
       {seller ? <Card title="Contato"><p className="text-sm font-medium">{conv.contact?.name ?? conv.title}</p><p className="text-xs text-muted-foreground">+{conv.chat_key}</p></Card> : conv.contact && <ContactProfile contactId={conv.contact.id} fallbackName={conv.contact.name} optedOut={!!conv.contact.opted_out_at} onToggleOpt={() => run(opt({ data: { tenantId: tenant.id, contactId: conv.contact.id, optedOut: !conv.contact.opted_out_at } }), "Preferência salva")} />}
-      {qr && (
+      {qr && conv.is_group && (
         <Card title="Qualificação (última)">
           <ul className="space-y-1 text-sm">
             <li className="flex justify-between"><span>Perfil</span><span>{qr.profile_pts}/40</span></li>

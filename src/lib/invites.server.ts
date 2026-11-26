@@ -12,7 +12,7 @@ export function icsForAppointment(ap: { id: string; version: number; starts_at: 
   return buildIcs({ uid: `${ap.id}@azify-os`, sequence: ap.version - 1, start: new Date(ap.starts_at), end: new Date(ap.ends_at), stamp: new Date(ap.updated_at ?? Date.now()), title: ap.title, description: ap.description, location: ap.location, url: ap.meeting_url, cancelled: ap.status === "cancelado" });
 }
 
-type ScheduleIn = { tenantId: string; conversationId: string; date: string; time: string; durationMin: number; title: string; location?: string | null; meetingUrl?: string | null; appointmentId?: string | null; actor: string; ownerMembershipId?: string | null };
+type ScheduleIn = { tenantId: string; conversationId: string; date: string; time: string; durationMin: number; title: string; location?: string | null; meetingUrl?: string | null; appointmentId?: string | null; actor: string; notify?: boolean; ownerMembershipId?: string | null };
 
 export async function scheduleInviteCore(db: DB, i: ScheduleIn) {
   const { data: conv } = await db.from("conversations").select("id,tenant_id,contact_id,chat_key,is_group,integration_id").eq("id", i.conversationId).eq("tenant_id", i.tenantId).maybeSingle();
@@ -48,6 +48,8 @@ export async function scheduleInviteCore(db: DB, i: ScheduleIn) {
     kind = "convite";
   }
   const { data: overlap } = await db.from("appointments").select("id").eq("tenant_id", i.tenantId).eq("status", "confirmado").neq("id", ap.id).lt("starts_at", fields.ends_at).gt("ends_at", fields.starts_at).limit(1);
+  // notify=false: só registra na agenda (sem convite nem lembretes para o contato)
+  if (i.notify === false) return { appointmentId: ap.id, version: ap.version, link: inviteLink(ap.public_token), localConflict: !!overlap?.length, deliveries: [] };
   await scheduleReminders(db, ap, conv.chat_key);
   const deliveries = await dispatchInvite(db, ap, conv, kind);
   return { appointmentId: ap.id, version: ap.version, link: inviteLink(ap.public_token), localConflict: !!overlap?.length, deliveries };

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows } from "@/hooks/use-rows";
+import { getClosersConfig, saveClosersConfig } from "@/lib/closers.functions";
 import { bookAppointment, cancelAppointment, getBooking, saveBookingRules } from "@/lib/revenue.functions";
 import { EmptyState, LoadingState } from "@/components/revenue/states";
 import { Page, PageHeading, StatGrid } from "@/components/revenue/page";
@@ -73,6 +74,7 @@ function Agenda() {
           )}
         </Card>
         <Rules />
+        {(tenant.role === "admin" || tenant.role === "gestor") && <Closers />}
       </div>
       <Card title="Reuniões">
         {!appts.data?.rows.length ? <EmptyState title="Nenhuma reunião" /> : (
@@ -165,6 +167,50 @@ function Rules() {
         <label className="col-span-2"><span className="text-xs text-muted-foreground">Lembretes (minutos antes)</span><Input name="reminders" defaultValue={(r.reminders ?? [1440, 120, 30]).join(",")} /></label>
         <Button type="submit" className="col-span-2" disabled={tenant.role !== "admin"}>Salvar regras</Button>
       </form>
+    </Card>
+  );
+}
+
+const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+type CloserRow = { membershipId: string; enabled: boolean; weekdays?: number[]; startHour?: number; endHour?: number };
+
+/** Quem recebe reuniões agendadas pela conversa, com dias e horário próprios (vazio = regra geral da empresa). */
+function Closers() {
+  const tenant = useActiveTenant();
+  const get = useServerFn(getClosersConfig), save = useServerFn(saveClosersConfig);
+  const act = useAction();
+  const q = useQuery({ queryKey: ["closers-config", tenant.id], queryFn: () => get({ data: { tenantId: tenant.id } }) });
+  const [rows, setRows] = useState<CloserRow[] | null>(null);
+  const list = rows ?? (q.data?.closers as CloserRow[] | undefined) ?? [];
+  if (!q.data) return <Card title="Closers"><LoadingState /></Card>;
+  const base = q.data.rules as { weekdays: number[]; startHour: number; endHour: number };
+  const row = (id: string): CloserRow => list.find((c) => c.membershipId === id) ?? { membershipId: id, enabled: false };
+  const put = (c: CloserRow) => setRows([...list.filter((x) => x.membershipId !== c.membershipId), c]);
+  return (
+    <Card title="Closers" actions={<Button size="sm" disabled={!rows} onClick={async () => { const r = await act(save({ data: { tenantId: tenant.id, closers: list } }), "Closers salvos"); if (r) { setRows(null); q.refetch(); } }}>Salvar</Button>}>
+      <p className="mb-2 text-xs text-muted-foreground">Quem aparece em “Agendar com closer” nas conversas. Dias e horário vazios seguem a regra geral ({base.startHour}h–{base.endHour}h).</p>
+      <ul className="space-y-2 text-sm">
+        {q.data.team.map((m) => {
+          const c = row(m.membershipId);
+          const days = c.weekdays ?? base.weekdays;
+          return (
+            <li key={m.membershipId} className="rounded-lg border p-2">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="h-4 w-4" checked={c.enabled} onChange={(e) => put({ ...c, enabled: e.target.checked })} />
+                {m.avatar ? <img src={m.avatar} alt="" className="h-6 w-6 rounded-full object-cover" /> : <Users className="h-4 w-4 text-muted-foreground" aria-hidden />}
+                <span className="flex-1 truncate font-medium">{m.name}</span><span className="text-[11px] text-muted-foreground">{m.role}</span>
+              </label>
+              {c.enabled && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  {DAYS.map((d, i) => <button key={d} type="button" aria-pressed={days.includes(i)} onClick={() => put({ ...c, weekdays: days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort() })} className={days.includes(i) ? "rounded-md bg-primary px-1.5 py-0.5 text-primary-foreground" : "rounded-md border px-1.5 py-0.5 text-muted-foreground"}>{d}</button>)}
+                  <Input type="number" min={0} max={23} aria-label="Início" className="h-7 w-14 text-xs" placeholder={String(base.startHour)} value={c.startHour ?? ""} onChange={(e) => put({ ...c, startHour: e.target.value === "" ? undefined : +e.target.value })} />
+                  <span>às</span>
+                  <Input type="number" min={1} max={24} aria-label="Fim" className="h-7 w-14 text-xs" placeholder={String(base.endHour)} value={c.endHour ?? ""} onChange={(e) => put({ ...c, endHour: e.target.value === "" ? undefined : +e.target.value })} />
+                </div>
+              )}
+            </li>);
+        })}
+      </ul>
     </Card>
   );
 }

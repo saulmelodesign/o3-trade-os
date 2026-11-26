@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ABM_TOUCHES, DEFAULT_BOOKING, needsAiReply, EVAL_CASES, asksForHuman, budgetLevel, generateSlots, isOptOut, planWaves, reminderTimes, renderTemplate, sanitizeBlocks, type BookingRules,
-  autoHandling, cleanChatButtons, handoffAction,
+  autoHandling, cleanChatButtons, handoffAction, handoffNote,
 } from "./revenue-core";
 import { sellerMayList } from "./seller-access";
 import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
@@ -203,7 +203,11 @@ export const kickConversation = createServerFn({ method: "POST" })
 
 export const setHandling = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { tenantId: string; conversationId: string; handling: "ia" | "humano" | "espera"; owner?: string | null; queue?: string }) => i)
+  .inputValidator((i: { tenantId: string; conversationId: string; handling: "ia" | "humano" | "espera"; owner?: string | null; queue?: string; summary?: string }) => {
+    if (!["ia", "humano", "espera"].includes(i.handling)) throw new Error("Modo inválido");
+    if (i.summary !== undefined && (typeof i.summary !== "string" || i.summary.length > 1000)) throw new Error("Resumo longo demais (até 1.000 caracteres)");
+    return i;
+  })
   .handler(async ({ data, context }) => {
     const sb = (context as Ctx).supabase;
     await member(sb, data.tenantId, undefined, { seller: true });
@@ -214,6 +218,9 @@ export const setHandling = createServerFn({ method: "POST" })
     const { error } = await sb.from("conversations").update(patch).eq("id", data.conversationId).eq("tenant_id", data.tenantId);
     if (error) throw new Error(error.message);
     if (!before) return { ok: true, action: null };
+    // devolução com resumo: vira nota interna que a assistente lê como contexto (fatos e acordos da equipe)
+    const note = data.handling === "ia" && data.summary ? handoffNote(data.summary) : null;
+    if (note) await sb.from("messages").insert({ tenant_id: data.tenantId, conversation_id: data.conversationId, integration_id: before.integration_id, from_me: true, internal_note: true, sent_by: "passagem", body: note, status: "nota" });
     // humano → assistente: a Gabi assume na hora (responde o que está pendente), sem esperar a próxima mensagem
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: integ } = before.integration_id ? await db.from("integrations").select("ai_enabled").eq("id", before.integration_id).maybeSingle() : { data: null };
@@ -853,4 +860,27 @@ export const startConversation = createServerFn({ method: "POST" })
     const { data: conv, error } = await db.from("conversations").upsert({ tenant_id: data.tenantId, integration_id: integ.id, chat_key: data.phone, is_group: false, title: data.name || `+${data.phone}`, contact_id: contactId, handling: "humano", last_message_at: new Date().toISOString() }, { onConflict: "tenant_id,integration_id,chat_key" }).select("id").single();
     if (error) throw new Error(error.message);
     return { id: conv.id as string, existing: false };
+  });
+
+
+/** Rascunho do resumo da passagem (humano → assistente): fatos e acordos das últimas mensagens. A pessoa revisa antes. */
+export const handoffSummaryDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; conversationId: string }) => i)
+  .handler(async ({ data, context }) => {
+    const sb = (context as Ctx).supabase;
+    await member(sb, data.tenantId, undefined, { seller: true });
+    const { data: conv } = await sb.from("conversations").select("id,title").eq("tenant_id", data.tenantId).eq("id", data.conversationId).maybeSingle();
+    if (!conv) throw new Error("Conversa não encontrada");
+    const { data: msgs } = await sb.from("messages").select("from_me,body,sent_by,sent_at,internal_note").eq("conversation_id", conv.id).order("sent_at", { ascending: false }).limit(20);
+    type M = { from_me: boolean; body: string | null; sent_by: string | null; internal_note: boolean };
+    const lines = ((msgs ?? []) as M[]).reverse().filter((m) => m.body?.trim()).map((m) => `${m.internal_note ? "NOTA DA EQUIPE" : m.from_me ? (m.sent_by === "ia" || m.sent_by === "assistente" ? "ASSISTENTE" : "EQUIPE") : "LEAD"}: ${String(m.body).slice(0, 400)}`);
+    if (!lines.length) return { summary: "" };
+    const { generateCached } = await import("./ai.server");
+    const r = await generateCached({
+      userId: (context as Ctx & { userId: string }).userId,
+      system: "Resuma para a assistente de vendas que vai continuar esta conversa no WhatsApp. Em até 3 frases curtas, em português: o que o lead quer, o que a equipe ofereceu ou combinou (horários, condições, próximos passos) e o que está pendente. Só fatos que aparecem nas mensagens; não invente. Responda só com o resumo.",
+      prompt: lines.join("\n"), generationType: "handoff_summary", sourceType: "conversation", sourceId: conv.id,
+    }).catch(() => null);
+    return { summary: (r?.text ?? "").trim().slice(0, 1000) };
   });

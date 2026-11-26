@@ -445,3 +445,38 @@ export function withGabiHeart(reply: string): string {
   if (!t || t.includes("💙")) return t;
   return `${t} 💙`;
 }
+
+// ---------- Closers: agenda por pessoa ----------
+/** Quem recebe reuniões e em que janela (vazio = regras gerais da Agenda). Fica em tenants.settings.closers. */
+export type CloserConfig = { membershipId: string; enabled: boolean; weekdays?: number[]; startHour?: number; endHour?: number };
+export function cleanClosers(v: unknown): CloserConfig[] {
+  if (!Array.isArray(v)) return [];
+  const out: CloserConfig[] = [];
+  for (const x of v.slice(0, 50)) {
+    const o = (x ?? {}) as Record<string, unknown>;
+    if (typeof o.membershipId !== "string" || !/^[0-9a-f-]{36}$/i.test(o.membershipId) || out.some((c) => c.membershipId === o.membershipId)) continue;
+    const h = (n: unknown) => { const k = Math.round(Number(n)); return Number.isFinite(k) && k >= 0 && k <= 24 ? k : undefined; };
+    const wd = Array.isArray(o.weekdays) ? [...new Set(o.weekdays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : undefined;
+    const c: CloserConfig = { membershipId: o.membershipId, enabled: o.enabled !== false };
+    if (wd?.length) c.weekdays = wd;
+    const s = h(o.startHour), e = h(o.endHour);
+    if (s !== undefined && e !== undefined && e > s) { c.startHour = s; c.endHour = e; }
+    out.push(c);
+  }
+  return out;
+}
+/** Janela do closer sobre as regras gerais (duração, intervalo, antecedência e fuso continuam da Agenda). */
+export function closerRules(base: BookingRules, c: CloserConfig): BookingRules {
+  return { ...base, weekdays: c.weekdays ?? base.weekdays, startHour: c.startHour ?? base.startHour, endHour: c.endHour ?? base.endHour };
+}
+
+// ---------- Passagem humano → assistente ----------
+export const HANDOFF_PREFIX = "Resumo para a assistente:";
+/** Nota interna gravada na devolução; a assistente usa a mais recente como contexto (fatos e acordos). */
+export function handoffNote(summary: string): string | null {
+  const s = summary.replace(/\s+\n/g, "\n").trim().slice(0, 1000);
+  return s ? `${HANDOFF_PREFIX} ${s}` : null;
+}
+export function handoffFromNote(body: string | null | undefined): string | null {
+  return body?.startsWith(HANDOFF_PREFIX) ? body.slice(HANDOFF_PREFIX.length).trim() || null : null;
+}

@@ -161,3 +161,21 @@ describe("origem Meta no CRM", () => {
     expect(metaAttribution(null, null)).toBeNull();
   });
 });
+
+import { cleanClosers, closerRules, handoffFromNote, handoffNote, DEFAULT_BOOKING } from "../revenue-core";
+describe("agenda dos closers", () => {
+  const id = "a1b2c3d4-0000-4000-8000-000000000001";
+  it("limpa configuração e herda regras gerais", () => {
+    const cs = cleanClosers([{ membershipId: id, weekdays: [5, 1, 1, 9], startHour: 10, endHour: 16 }, { membershipId: id }, { membershipId: "x" }, { membershipId: "a1b2c3d4-0000-4000-8000-000000000002", enabled: false, startHour: 18, endHour: 9 }]);
+    expect(cs).toEqual([{ membershipId: id, enabled: true, weekdays: [1, 5], startHour: 10, endHour: 16 }, { membershipId: "a1b2c3d4-0000-4000-8000-000000000002", enabled: false }]);
+    const base = { ...DEFAULT_BOOKING, timezone: "America/Sao_Paulo" };
+    expect(closerRules(base, cs[0])).toMatchObject({ weekdays: [1, 5], startHour: 10, endHour: 16, duration: base.duration });
+    expect(closerRules(base, cs[1])).toMatchObject({ weekdays: base.weekdays, startHour: base.startHour });
+  });
+  it("resumo da passagem vira nota e volta", () => {
+    expect(handoffNote("  ")).toBeNull();
+    const n = handoffNote("Quer começar este mês; ofereci reunião com a Juliana.")!;
+    expect(handoffFromNote(n)).toBe("Quer começar este mês; ofereci reunião com a Juliana.");
+    expect(handoffFromNote("outra nota")).toBeNull();
+  });
+});

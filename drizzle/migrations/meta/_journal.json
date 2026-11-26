@@ -169,6 +169,13 @@
       "when": 1795639677218,
       "tag": "0023_live_alerts_mood_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795704368521,
+      "tag": "0024_closer_slots",
+      "breakpoints": true
     }
   ]
 }
