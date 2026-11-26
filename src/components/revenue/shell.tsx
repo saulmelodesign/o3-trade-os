@@ -50,6 +50,7 @@ const NAV = [
   { to: "/sdr", label: "SDR / disparos", icon: Send },
   { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/email", label: "E-mail", icon: Mail },
+  { to: "/automacoes", label: "Automações", icon: Repeat },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
