@@ -97,8 +97,8 @@ async function eligibility(db: DB, item: { tenant_id: string; kind: string; payl
   return suppressionReason({ optedOut, humanActive, repliedSince, hasMeeting, recentProactive: item.kind === "campaign" ? 0 : recent, cap: 2, connected, requireNoMeeting: p.requireNoMeeting ?? item.kind === "followup" });
 }
 
-// Envio preso em "enviando" (pedido cortado): se a cópia do WhatsApp já chegou → enviado;
-// senão volta à fila uma vez; depois disso vira "falhou" (com Reenviar na tela).
+// Envio preso em "enviando" (pedido cortado): se a cópia chegou → enviado;
+// sem confirmação, marcar incerto para evitar um segundo envio ao WhatsApp.
 async function recoverStuckOutbox(db: DB) {
   const { data: stuck } = await db.from("outbox").select("id,attempts,payload,provider_id").eq("status", "enviando").lt("lease_until", new Date().toISOString()).limit(20);
   for (const it of stuck ?? []) {
@@ -107,8 +107,7 @@ async function recoverStuckOutbox(db: DB) {
     if (mid) { const { data: m } = await db.from("messages").select("provider_message_id").eq("id", mid).maybeSingle(); echoed = m?.provider_message_id ?? null; }
     const action = stuckOutboxAction({ attempts: it.attempts, echoed: !!echoed || !!it.provider_id });
     if (action === "enviado") await db.from("outbox").update({ status: "enviado", provider_id: it.provider_id ?? echoed, lease_until: null }).eq("id", it.id);
-    else if (action === "retry") await db.from("outbox").update({ status: "pendente", lease_until: null, run_at: new Date().toISOString(), error: "retomado após corte" }).eq("id", it.id);
-    else { await db.from("outbox").update({ status: "falhou", lease_until: null, error: "Sem confirmação após novas tentativas" }).eq("id", it.id); if (mid) await db.from("messages").update({ status: "falhou" }).eq("id", mid).eq("status", "pendente"); }
+    else { await db.from("outbox").update({ status: "incerto", lease_until: null, error: "Envio interrompido sem confirmação; confira no WhatsApp antes de reenviar" }).eq("id", it.id); if (mid) await db.from("messages").update({ status: "incerto" }).eq("id", mid).eq("status", "pendente"); }
   }
 }
 
@@ -359,7 +358,7 @@ message_id deve ser o id entre colchetes da mensagem do LEAD que comprova o fato
   const stillValid = after?.ai_generation_token === token;
   const ap = (output as { appointment?: { confirmed?: boolean; date?: string; time?: string; duration_min?: number; title?: string } | null }).appointment;
   const appointment = ap?.confirmed && ap.date && ap.time ? { date: ap.date, time: ap.time, durationMin: Math.min(240, Math.max(15, Number(ap.duration_min) || 30)), title: String(ap.title || "Reunião com a Azify").slice(0, 120) } : null;
-  return { appointment, reply: withGabiHeart(String(output.reply ?? "")), intent: output.intent, handoff: !!output.handoff, handoffReason: output.handoff_reason, score: sc, disc: output.disc, suggestedAction: output.suggested_action, runId, stillValid, handling: after?.handling, autoEnabled: !!a?.auto_enabled };
+  return { appointment, reply: withGabiHeart(String(output.reply ?? "")), intent: output.intent, handoff: !!output.handoff, handoffReason: output.handoff_reason, score: sc, disc: output.disc, suggestedAction: output.suggested_action, runId, stillValid, handling: after?.handling, autoEnabled: !!a?.auto_enabled, generationToken: token, lastMessageAt: conv.last_message_at };
 }
 
 // ---------------- Playbook automático ----------------
@@ -426,13 +425,35 @@ export async function processJobs(limit = 20) {
         // no modo Assistente a IA segue respondendo; transferência sugerida só marca a fila
         if (r.handoff) await db.from("conversations").update({ queue: "humano" }).eq("id", p.conversationId);
         if (r.autoEnabled && r.stillValid && r.handling === "ia" && r.reply) {
-          const { data: conv } = await db.from("conversations").select("chat_key,integration_id").eq("id", p.conversationId).single();
-          const { data: msg } = await db.from("messages").insert({ tenant_id: j.tenant_id, conversation_id: p.conversationId, integration_id: conv.integration_id, from_me: true, sent_by: "assistente", body: r.reply, status: "pendente" }).select("id").single();
-          await db.from("conversations").update({ awaiting_reply: false }).eq("id", p.conversationId);
-          await enqueue(db, { tenant_id: j.tenant_id, action_key: `ai:${j.exec_key}`, kind: "manual", target: conv.chat_key, conversation_id: String(p.conversationId), payload: { text: r.reply, messageId: msg.id } });
-          if (r.appointment) {
-            const { scheduleInviteCore } = await import("./invites.server");
-            await scheduleInviteCore(db, { tenantId: j.tenant_id, conversationId: String(p.conversationId), date: r.appointment.date, time: r.appointment.time, durationMin: r.appointment.durationMin, title: r.appointment.title, actor: "Gabi" }).catch((e: Error) => console.error("convite Gabi:", e.message));
+          // Jobs do webhook e da varredura podem correr em paralelo. Só um deles
+          // consome a resposta pendente para esta última mensagem do cliente.
+          const { data: claimed, error: claimError } = await db.from("conversations")
+            .update({ awaiting_reply: false })
+            .eq("id", p.conversationId).eq("tenant_id", j.tenant_id)
+            .eq("handling", "ia").eq("awaiting_reply", true)
+            .eq("ai_generation_token", r.generationToken)
+            .eq("last_message_at", r.lastMessageAt)
+            .select("id").maybeSingle();
+          if (claimError) throw new Error(claimError.message);
+          if (claimed) {
+            try {
+              const { data: conv, error: convError } = await db.from("conversations").select("chat_key,integration_id").eq("id", p.conversationId).single();
+              if (convError || !conv) throw new Error(convError?.message ?? "Conversa não encontrada");
+              const { data: msg, error: msgError } = await db.from("messages").insert({ tenant_id: j.tenant_id, conversation_id: p.conversationId, integration_id: conv.integration_id, from_me: true, sent_by: "assistente", body: r.reply, status: "pendente" }).select("id").single();
+              if (msgError || !msg) throw new Error(msgError?.message ?? "Falha ao registrar resposta");
+              await enqueue(db, { tenant_id: j.tenant_id, action_key: `ai:${j.exec_key}`, kind: "manual", target: conv.chat_key, conversation_id: String(p.conversationId), payload: { text: r.reply, messageId: msg.id } });
+              if (r.appointment) {
+                const { scheduleInviteCore } = await import("./invites.server");
+                await scheduleInviteCore(db, { tenantId: j.tenant_id, conversationId: String(p.conversationId), date: r.appointment.date, time: r.appointment.time, durationMin: r.appointment.durationMin, title: r.appointment.title, actor: "Gabi" }).catch((e: Error) => console.error("convite Gabi:", e.message));
+              }
+            } catch (e) {
+              // Falha antes de enfileirar: libera a resposta apenas se nenhuma
+              // mensagem nova ou outra geração tiver assumido a conversa.
+              await db.from("conversations").update({ awaiting_reply: true })
+                .eq("id", p.conversationId).eq("tenant_id", j.tenant_id)
+                .eq("ai_generation_token", r.generationToken).eq("last_message_at", r.lastMessageAt);
+              throw e;
+            }
           }
         }
       } else if (j.kind === "group_post") {

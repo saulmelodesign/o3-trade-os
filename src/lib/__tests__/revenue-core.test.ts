@@ -112,8 +112,8 @@ describe("piloto automático", () => {
 import { stuckOutboxAction, needsAiReply } from "../revenue-core";
 describe("envio preso e retomada da assistente", () => {
   it("cópia já recebida marca como enviado, sem reenviar", () => expect(stuckOutboxAction({ attempts: 1, echoed: true })).toBe("enviado"));
-  it("primeiro corte volta para a fila", () => expect(stuckOutboxAction({ attempts: 1, echoed: false })).toBe("retry"));
-  it("segundo corte vira falhou", () => expect(stuckOutboxAction({ attempts: 2, echoed: false })).toBe("falhou"));
+  it("primeiro corte fica incerto para não duplicar envio", () => expect(stuckOutboxAction({ attempts: 1, echoed: false })).toBe("incerto"));
+  it("cortes repetidos não provocam reenvio", () => expect(stuckOutboxAction({ attempts: 2, echoed: false })).toBe("incerto"));
   it("cliente sem resposta há 40s precisa de resposta", () => expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 40000)).toBe(true));
   it("com humano não responde", () => expect(needsAiReply({ handling: "humano", awaitingReply: true, lastMessageAt: 0 }, 40000)).toBe(false));
   it("mensagem de 2h: varredura não pega, abrir a conversa pega", () => { expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 7200000)).toBe(false); expect(needsAiReply({ handling: "ia", awaitingReply: true, lastMessageAt: 0 }, 7200000, 86400000)).toBe(true); });

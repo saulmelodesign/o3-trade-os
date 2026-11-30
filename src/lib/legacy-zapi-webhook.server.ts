@@ -99,7 +99,6 @@ export async function processLegacyZapi(payload: AnyJson): Promise<void> {
           const { normalizeMessage, extractButtonReply } = await import("@/lib/whatsapp-normalize.server");
           const norm = normalizeMessage(payload, phone);
           const senderPhone = norm?.sender_phone ?? null;
-          const body = norm?.body ?? null;
           if (norm) {
             try {
               const { error } = await supabaseAdmin.from("whatsapp_messages").upsert(
@@ -180,17 +179,10 @@ export async function processLegacyZapi(payload: AnyJson): Promise<void> {
 
           }
 
-          // Autopilot: inbound mensagem (DM ou grupo) com texto → tenta responder com IA
-          if (!fromMe && body) {
-            try {
-              const { maybeAutoReply } = await import("@/lib/autopilot.server");
-              await maybeAutoReply(phone, isGroup ? (senderPhone ?? phone) : phone);
-            } catch (err) {
-              console.error("[autopilot] error", err);
-            }
-          }
+          // O legado só espelha eventos. A Gabi responde exclusivamente pelo job
+          // ai_reply + outbox do motor Revenue; um segundo envio aqui duplicava a resposta.
         } catch (e) {
-          console.error("[zapi-webhook] normalize/autopilot exception:", e);
+          console.error("[zapi-webhook] normalize exception:", e);
         }
 
         }

@@ -321,10 +321,10 @@ export function deviceMessageMeansHuman(o: { humanOnDevice: boolean; knownAppMes
   return o.humanOnDevice && !o.knownAppMessage && !o.sameTextRecentlySentByApp;
 }
 
-/** Envio preso em "enviando": cópia recebida → enviado; 1ª vez → reenviar; senão falhou. */
-export function stuckOutboxAction(it: { attempts: number; echoed: boolean }): "enviado" | "retry" | "falhou" {
+/** Sem confirmação do provedor, o envio é incerto: nunca repetir automaticamente. */
+export function stuckOutboxAction(it: { attempts: number; echoed: boolean }): "enviado" | "incerto" {
   if (it.echoed) return "enviado";
-  return it.attempts < 2 ? "retry" : "falhou";
+  return "incerto";
 }
 
 /** Assistente precisa responder: IA ativa, última mensagem do cliente, entre 30s e 10min. */
