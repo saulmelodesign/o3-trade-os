@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useAutoScroll } from "@/components/revenue/kanban-drag";
+import { ShieldCheck } from "lucide-react";
 
 type Search = { period: Period; status: "open" | "all"; view: "kanban" | "table" };
 export const Route = createFileRoute("/_authenticated/crm/oportunidades/")({
@@ -49,11 +51,22 @@ function Deals() {
   const [stage, setStage] = useState("all");
   const [pipelineId,setPipelineId]=useState(""); const [sort,setSort]=useState("newest");const [owner,setOwner]=useState("");
   const [newOpen, setNewOpen] = useState(false);
-  const q = useQuery({ queryKey: ["deals", tenant.id, search.period, search.status,pipelineId,search.view,sort], queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status,pipelineId:pipelineId||(search.view==='table'?'all':null),sort } }) });
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overStage, setOverStage] = useState<string | null>(null);
+  const scroller = useAutoScroll(!!dragId);
+  const key = ["deals", tenant.id, search.period, search.status,pipelineId,search.view,sort];
+  const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status,pipelineId:pipelineId||(search.view==='table'?'all':null),sort } }) });
 
+  /** Move na hora (otimista) e desfaz se o servidor recusar. */
   async function onDrop(dealId: string, stageId: string) {
-    try { await move({ data: { tenantId: tenant.id, id: dealId, stageId } }); qc.invalidateQueries(); }
-    catch (e) { toast.error((e as Error).message); }
+    setDragId(null); setOverStage(null);
+    const prev = q.data;
+    const deal = prev?.rows.find((d) => d.id === dealId);
+    if (!prev || !deal || deal.stage_id === stageId) return;
+    const st = prev.stages.find((s) => s.id === stageId);
+    qc.setQueryData(key, { ...prev, rows: prev.rows.map((d) => d.id === dealId ? { ...d, stage_id: stageId, stage: st ? { ...(d.stage as object), id: st.id, name: st.name } as typeof d.stage : d.stage } : d) });
+    try { await move({ data: { tenantId: tenant.id, id: dealId, stageId } }); toast.success(`Movida para ${st?.name ?? "nova etapa"}`); qc.invalidateQueries(); }
+    catch (e) { qc.setQueryData(key, prev); toast.error((e as Error).message); }
   }
   const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const rows = (q.data?.rows ?? []).filter((d) => (!owner||d.owner_id===owner) && (stage === "all" || d.stage_id === stage) && (!term || norm(`${d.title} ${(d.company as { name?: string } | null)?.name ?? ""} ${(d.contact as { name?: string } | null)?.name ?? ""}`).includes(norm(term))));
@@ -90,25 +103,27 @@ function Deals() {
       </div>
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : search.view === "kanban" ? (
         <>
-          <div className="flex gap-4 overflow-x-auto pb-3">
+          <div ref={scroller} className="flex gap-4 overflow-x-auto pb-3">
             {stages.map((s, si) => {
               const items = rows.filter((d) => d.stage_id === s.id);
               return (
-                <div key={s.id} className="w-[245px] shrink-0 rounded-[11px] border bg-muted/50 p-3" onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e.dataTransfer.getData("text/plain"), s.id)}>
+                <div key={s.id} className={cn("w-[245px] shrink-0 rounded-[11px] border bg-muted/50 p-3 transition-colors", dragId && "border-dashed", overStage === s.id && "border-primary bg-primary/5 ring-2 ring-primary/30")} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overStage !== s.id) setOverStage(s.id); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverStage(null); }} onDrop={(e) => { e.preventDefault(); void onDrop(e.dataTransfer.getData("text/plain"), s.id); }}>
                   <div className="mb-4 px-1">
                     <div className="flex items-center justify-between text-[11px] font-semibold"><span className="flex items-center gap-2"><i className={cn("h-1.5 w-1.5 rounded-full", DOT[si % DOT.length])} />{s.name}</span><span className="font-normal text-muted-foreground">{items.length}</span></div>
                     <p className="mt-1.5 text-[10px] text-muted-foreground">Setup {formatBRL(moneyTotals(items).setup)} · MRR {formatBRL(moneyTotals(items).mrr)}</p>
                   </div>
-                  <div className="space-y-2.5">
+                  <div className="min-h-16 space-y-2.5">
+                    {overStage === s.id && !items.some((d) => d.id === dragId) && <div className="rounded-[10px] border-2 border-dashed border-primary/40 py-6 text-center text-[10px] text-primary">Soltar aqui</div>}
                     {items.map((d) => {
                       const c = d.contact as { name: string } | null;
                       const co = d.company as { name: string } | null;
                       return (
-                        <Link key={d.id} to="/crm/oportunidades/$id" params={{ id: d.id }} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", d.id)} className="block rounded-[10px] border bg-card p-4 shadow-sm transition hover:-translate-y-px hover:shadow-md">
+                        <Link key={d.id} to="/crm/oportunidades/$id" params={{ id: d.id }} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", d.id); setDragId(d.id); }} onDragEnd={() => { setDragId(null); setOverStage(null); }} className={cn("block cursor-grab rounded-[10px] border bg-card p-4 shadow-sm transition hover:-translate-y-px hover:shadow-md active:cursor-grabbing", dragId === d.id && "opacity-40")}>
                           <div className="flex items-center justify-between"><Badge tone={sourceTone(d.source)}>{d.source || "Cadastro manual"}</Badge><MoreHorizontal className="h-4 w-4 text-muted-foreground" /></div>
                           <p className="mt-3 text-[12px] font-semibold">{co?.name ?? d.title}</p>
                           <p className="text-[10px] text-muted-foreground">{co?.name ? d.title : "—"}</p>
                           <div className="mt-3 space-y-1 text-xs"><p>Setup <strong>{formatBRL(d.setup_amount)}</strong></p><p>MRR <strong>{formatBRL(d.mrr_amount)}/mês</strong></p><p className="font-semibold text-primary">Receita inicial {formatBRL(initialRevenue(d))}</p></div>
+                          <ComplianceTag info={q.data?.compliance?.[d.id]} inStage={/compliance/i.test(s.name)} />
                           <div className="mt-3 flex items-center gap-2 text-[11px]"><Initials name={c?.name ?? "?"} className="h-7 w-7 text-[10px]" />{c?.name ?? "—"}</div>
                           <div className="mt-3 flex items-center justify-between border-t pt-3 text-[9px] text-muted-foreground">
                             <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{relDays(d.updated_at ?? d.created_at)}</span>
@@ -146,6 +161,18 @@ function Deals() {
       )}
       <NewDealDialog pipelineId={q.data?.pipelineId??undefined} open={newOpen} onOpenChange={setNewOpen} />
     </Page>
+  );
+}
+
+const COMPLIANCE_TONE: Record<string, string> = { approved: "bg-success/10 text-success", rejected: "bg-destructive/10 text-destructive", open: "bg-warning/15 text-warning-foreground" };
+/** Selo do compliance no card: a oportunidade segue no pipe de vendas enquanto Operações analisa. */
+function ComplianceTag({ info, inStage }: { info?: { caseId: string; stage: string; status: string }; inStage: boolean }) {
+  if (!info && !inStage) return null;
+  return (
+    <p className={cn("mt-3 flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium", info ? COMPLIANCE_TONE[info.status] ?? "bg-muted text-muted-foreground" : "bg-muted text-muted-foreground")}>
+      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+      <span className="truncate">Compliance: {info ? info.stage : "aguardando início da análise"}</span>
+    </p>
   );
 }
 

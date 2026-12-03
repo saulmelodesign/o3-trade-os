@@ -159,8 +159,29 @@ export const listDeals = createServerFn({ method: "POST" })
     ]);
     if (error) throw new Error(error.message);
     const rows = data ?? [];
-    return { rows, total: count ?? 0, amount: rows.reduce((a, d) => a + Number(d.amount), 0), stages: stages.data ?? [],pipelines:pipes.data??[],pipelineId };
+    return { rows, total: count ?? 0, amount: rows.reduce((a, d) => a + Number(d.amount), 0), stages: stages.data ?? [],pipelines:pipes.data??[],pipelineId, compliance: await complianceByDeal(sb, s.tenantId, rows.map((d) => d.id)) };
   });
+
+type ComplianceCase = { id: string; deal_id: string; stage_key: string; status: string; definition_id: string; updated_at: string };
+/**
+ * Situação do compliance por oportunidade, para o card continuar no pipe de vendas mostrando a análise.
+ * Sem acesso ao processo (RLS), a oportunidade só não mostra o selo.
+ */
+async function complianceByDeal(sb: DB, tenantId: string, dealIds: string[]) {
+  const out: Record<string, { caseId: string; stage: string; status: string }> = {};
+  if (!dealIds.length) return out;
+  const db = sb as unknown as SupabaseClient;
+  const defs = await db.from("process_definitions").select("id,stages").eq("tenant_id", tenantId).eq("kind", "compliance");
+  if (defs.error || !defs.data?.length) return out;
+  const labels = new Map<string, string>();
+  for (const d of defs.data as { id: string; stages: { key: string; label: string }[] }[]) for (const st of d.stages ?? []) labels.set(d.id + ":" + st.key, st.label);
+  for (let i = 0; i < dealIds.length; i += 150) {
+    const r = await db.from("process_cases").select("id,deal_id,stage_key,status,definition_id,updated_at").eq("tenant_id", tenantId).in("definition_id", defs.data.map((d) => d.id)).in("deal_id", dealIds.slice(i, i + 150)).order("updated_at", { ascending: true });
+    if (r.error) return out;
+    for (const c of (r.data ?? []) as ComplianceCase[]) out[c.deal_id] = { caseId: c.id, stage: labels.get(c.definition_id + ":" + c.stage_key) ?? c.stage_key, status: c.status };
+  }
+  return out;
+}
 
 export const listMeetings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

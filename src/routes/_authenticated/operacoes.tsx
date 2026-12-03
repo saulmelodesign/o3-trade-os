@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {PipelineManager,CaseAssociations} from '@/components/revenue/operations-management';
 import {OperationsBoard} from '@/components/revenue/operations-board';
 import { SelectOptionsEditor } from '@/components/revenue/select-options-editor';
+import { FieldInputs } from '@/components/revenue/process-field-inputs';
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -102,7 +103,8 @@ function Operations() {
   const [view,setView]=useState<'list'|'board'>('board');
   const [create, setCreate] = useState(false);
   const [intake, setIntake] = useState<{id:string;title:string}|null>(null);
-  const [f, setF] = useState({ q: "", stage: "", owner: "", status: "open", page: 0 });
+  // Situação padrão = todas: casos aprovados, negados e concluídos continuam no pipe, na sua coluna final.
+  const [f, setF] = useState({ q: "", stage: "", owner: "", status: "", page: 0 });
   const list = useServerFn(listProcessCases);
   const def = q.data?.definitions.find((d) => d.id === kind) ?? q.data?.definitions.find(d=>d.kind==="compliance") ?? q.data?.definitions[0];
   const rows = useQuery({
@@ -248,7 +250,7 @@ function Operations() {
           </div>
           <Section title={def.label} actions={<Badge>{rows.data?.total ?? 0} casos</Badge>}>
             <div className="mb-4 flex gap-2"><Button variant={view==='board'?'default':'outline'} onClick={()=>setView('board')}>Kanban</Button><Button variant={view==='list'?'default':'outline'} onClick={()=>setView('list')}>Lista</Button></div>
-            {view==="board"?<OperationsBoard stages={def.stages} definitionId={def.id} tenantId={tenant.id} filters={{q:f.q,owner:f.owner,status:f.status,dealId:search.deal,stage:f.stage}} editable={edit} onOpen={id=>navigate({search:{case:id,deal:search.deal}})}/> : rows.isLoading ? (
+            {view==="board"?<OperationsBoard stages={def.stages} fields={fields} definitionId={def.id} tenantId={tenant.id} filters={{q:f.q,owner:f.owner,status:f.status,dealId:search.deal,stage:f.stage}} editable={edit} onOpen={id=>navigate({search:{case:id,deal:search.deal}})}/> : rows.isLoading ? (
               <LoadingState />
             ) : rows.error ? (
               <ErrorState message={(rows.error as Error).message} />
@@ -351,134 +353,6 @@ function Pagination({
           Próxima
         </Button>
       </div>
-    </div>
-  );
-}
-function FieldInputs({
-  fields,
-  values,
-  onChange,
-  stage,
-  creating = false,
-  disabled = false,
-}: {
-  fields: ProcessField[];
-  values: Values;
-  onChange: (v: Values) => void;
-  stage: string;
-  creating?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {fields
-        .filter((f) => !f.archived && f.type !== "document" && fieldApplies(f, values))
-        .map((f) => {
-          const required = creating ? f.required_create : f.required_stages.includes(stage);
-          const value = values[f.key];
-          const set = (v: import("@/integrations/supabase/types").Json) =>
-            onChange({ ...values, [f.key]: v });
-          return (
-            <label
-              key={f.id}
-              className={
-                f.type === "textarea" ? "grid gap-1 text-sm md:col-span-2" : "grid gap-1 text-sm"
-              }
-            >
-              <span className="font-medium">
-                {f.label}
-                {required && <span className="ml-1 text-destructive">*</span>}
-              </span>
-              {f.type === "boolean" ? (
-                <select
-                  disabled={disabled}
-                  required={creating && required}
-                  className={selectClass}
-                  value={typeof value === "boolean" ? String(value) : ""}
-                  onChange={(e) => set(e.target.value === "" ? null : e.target.value === "true")}
-                >
-                  <option value="">Escolher…</option>
-                  <option value="true">Sim</option>
-                  <option value="false">Não</option>
-                </select>
-              ) : f.type === "select" || f.type === "multiselect" ? (
-                <select
-                  disabled={disabled}
-                  required={creating && required}
-                  multiple={f.type === "multiselect"}
-                  className={
-                    f.type === "multiselect"
-                      ? "min-h-24 rounded-lg border bg-background p-2 text-sm"
-                      : selectClass
-                  }
-                  value={
-                    f.type === "multiselect"
-                      ? Array.isArray(value)
-                        ? (value as string[])
-                        : []
-                      : String(value ?? "")
-                  }
-                  onChange={(e) =>
-                    set(
-                      f.type === "multiselect"
-                        ? Array.from(e.target.selectedOptions, (o) => o.value)
-                        : e.target.value,
-                    )
-                  }
-                >
-                  {f.type === "select" && <option value="">Escolher…</option>}
-                  {f.options.map((o) => (
-                    <option key={o} value={o} disabled={!(f.form_options ?? f.options).includes(o) && !(Array.isArray(value) ? value.includes(o) : value === o)}>{f.option_labels?.[o] ?? o}</option>
-                  ))}
-                </select>
-              ) : f.type === "textarea" ? (
-                <textarea
-                  disabled={disabled}
-                  required={creating && required}
-                  maxLength={f.validation.maxLength ?? 10000}
-                  className="min-h-24 rounded-lg border bg-background p-2"
-                  value={String(value ?? "")}
-                  onChange={(e) => set(e.target.value)}
-                />
-              ) : (
-                <Input
-                  disabled={disabled}
-                  required={creating && required}
-                  type={
-                    f.type === "number" || f.type === "money"
-                      ? "number"
-                      : f.type === "date"
-                        ? "date"
-                        : f.type === "email"
-                          ? "email"
-                          : "text"
-                  }
-                  step={f.type === "money" ? "0.01" : f.type === "number" ? "any" : undefined}
-                  min={f.type === "money" ? Math.max(0, f.validation.min ?? 0) : f.validation.min}
-                  max={f.validation.max}
-                  maxLength={f.validation.maxLength ?? 2000}
-                  value={String(value ?? "")}
-                  onChange={(e) =>
-                    set(
-                      f.type === "number" || f.type === "money"
-                        ? e.target.value === ""
-                          ? null
-                          : Number(e.target.value)
-                        : e.target.value,
-                    )
-                  }
-                />
-              )}
-              <span className="text-[11px] text-muted-foreground">
-                {required
-                  ? creating
-                    ? "Obrigatório para criar"
-                    : "Obrigatório ao entrar nesta etapa"
-                  : "Opcional"}
-              </span>
-            </label>
-          );
-        })}
     </div>
   );
 }
