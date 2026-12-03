@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { combineSelectValues } from "./select-fields-core";
 
 export type SelectEntity = "contact" | "company" | "deal";
 export type SelectOption = { id?: string; internal_name: string; label: string; position: number; in_forms: boolean; archived: boolean; usage_count?: number };
@@ -137,4 +138,25 @@ export async function savePublicContactSelectValues(tenantId: string, contactId:
     if (chosen.length) rows.push({ tenant_id: tenantId, field_id: f.id, record_id: contactId, value: chosen, updated_at: new Date().toISOString() });
   }
   if (rows.length) { const r = await (await db()).from("crm_select_values").upsert(rows, { onConflict: "tenant_id,field_id,record_id" }); error(r.error); }
+}
+
+// Preserve configurable lead choices when two contact records are unified.
+export async function mergeContactSelectValues(tenantId: string, keepId: string, dropId: string) {
+  const client = await db();
+  const { data: dropped, error: readError } = await client.from("crm_select_values").select("*").eq("tenant_id", tenantId).eq("record_id", dropId);
+  error(readError);
+  if (!dropped?.length) return;
+  const fieldIds = dropped.map(row => row.field_id);
+  const [kept, fields] = await Promise.all([
+    client.from("crm_select_values").select("*").eq("tenant_id", tenantId).eq("record_id", keepId).in("field_id", fieldIds),
+    client.from("crm_select_fields").select("id,multiple").eq("tenant_id", tenantId).eq("entity_type", "contact").in("id", fieldIds),
+  ]);
+  error(kept.error); error(fields.error);
+  const rows = dropped.filter(row => fields.data?.some(field => field.id === row.field_id)).map(row => {
+    const current = kept.data?.find(value => value.field_id === row.field_id)?.value ?? [];
+    const multiple = fields.data?.find(field => field.id === row.field_id)?.multiple;
+    return { tenant_id: tenantId, field_id: row.field_id, record_id: keepId,
+      value: combineSelectValues(current, row.value, !!multiple), updated_at: new Date().toISOString() };
+  });
+  if (rows.length) { const saved = await client.from("crm_select_values").upsert(rows, { onConflict: "tenant_id,field_id,record_id" }); error(saved.error); }
 }

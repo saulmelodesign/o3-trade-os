@@ -357,6 +357,8 @@ export const mergeLeads = createServerFn({ method: "POST" })
       source_last: (drop.last_conversion_at ?? "") > (keep.last_conversion_at ?? "") ? drop.source_last : keep.source_last,
       score: Math.max(keep.score ?? 0, drop.score ?? 0), last_conversion_at: lastConv, updated_at: new Date().toISOString(),
     }).eq("id", keep.id);
+    const { mergeContactSelectValues } = await import("./select-fields.functions");
+    await mergeContactSelectValues(t, keep.id, drop.id);
     const { error } = await db.from("contacts").delete().eq("id", drop.id).eq("tenant_id", t);
     if (error) throw new Error("Não foi possível remover o lead duplicado: " + error.message);
     return { ok: true, keepId: keep.id };
