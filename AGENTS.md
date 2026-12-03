@@ -43,3 +43,9 @@
 - Migration 0024 troca a trava de horário da empresa por trava por responsável. Sem ela, dois closers no mesmo horário exato dão conflito (mensagem amigável).
 - Com `handling = "ia"` a caixa de mensagem fica travada (notas internas liberadas); "Assumir conversa" pede confirmação. "Devolver para a assistente" abre resumo editável (`handoffSummaryDraft`) e `setHandling({summary})` grava nota interna `sent_by = "passagem"` com `HANDOFF_PREFIX`; `draftReply` lê a última (14 dias) em `<passagem_da_equipe>`.
 - Copiloto sugere agendar quando a última `qualification_results.meeting_eligible` é true e não há reunião futura.
+
+## Tarefas, movimentação e kanban (03/12)
+- Tarefas do CRM: `src/lib/tasks.functions.ts` (listTasks, saveTask, deleteTask, taskLookup) e regras puras em `tasks-core.ts` (grupos atrasadas/hoje/próximas/sem prazo/concluídas no fuso de SP; prazo sem hora = meia-noite local = dia inteiro). Página `/tarefas` e seção `TasksBox` (lead e oportunidade) usam `components/revenue/task-editor.tsx`. Sem migration: usa só title, due_at, done, assignee_id, contact_id, deal_id. Tarefas com `process_case_id` ficam fora (são de Operações). Excluir só admin/gestor (RLS).
+- Operações: mover card (arraste ou select) passa por `missingRequirements`; se faltar campo da etapa, o modal `MoveGate` pede os campos e salva valores + etapa num só `save`; documentos/tarefas pendentes bloqueiam com "Abrir caso". Filtro padrão de situação = todas, para casos aprovados/negados/concluídos continuarem no pipe.
+- CRM: `listDeals` devolve `compliance` por oportunidade (último caso do processo compliance) e o card mostra o selo; sem acesso ao processo, sem selo. Kanban com movimento otimista, destaque da coluna e rolagem automática (`kanban-drag.tsx`).
+- Novo lead pode criar a oportunidade junto (pipeline padrão); "Nova oportunidade" aceita cadastrar lead novo.

@@ -10,7 +10,8 @@ import { PageHeading } from "@/components/revenue/page";
 import { CrmTabs } from "@/components/revenue/crm-tabs";
 import { csvSafe } from "@/lib/revenue-core";
 import { toast } from "sonner";
-import { createLead, listLeads } from "@/lib/crm.functions";
+import { createDeal, createLead, listLeads } from "@/lib/crm.functions";
+import { OwnerSelect } from "@/components/revenue/owner-select";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { PERIODS, type Period } from "@/lib/crm-core";
 import { EmptyState, ErrorState, LoadingState } from "@/components/revenue/states";
@@ -97,19 +98,27 @@ function Leads() {
 function NewLeadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const tenant = useActiveTenant();
   const fn = useServerFn(createLead);
+  const newDeal = useServerFn(createDeal);
   const qc = useQueryClient();
   const navigate = Route.useNavigate();
   const [saving, setSaving] = useState(false);
+  const [withDeal, setWithDeal] = useState(true);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     setSaving(true);
     try {
-      const r = await fn({ data: { tenantId: tenant.id, ...f } });
+      const { dealTitle, setup, mrr, ownerId, close, ...lead } = f;
+      const r = await fn({ data: { tenantId: tenant.id, ...lead } });
+      // Lead com oportunidade: abre o negócio no pipeline padrão já ligado ao lead (novo ou existente).
+      const d = withDeal
+        ? await newDeal({ data: { tenantId: tenant.id, contactId: r.id, title: dealTitle || `${f.companyName || f.name} — oportunidade`, setup, mrr, ownerId, expectedCloseAt: close || null } }).catch((err: Error) => { toast.error(`Lead salvo, mas a oportunidade não foi criada: ${err.message}`); return null; })
+        : null;
       qc.invalidateQueries();
       onOpenChange(false);
-      toast[r.existing ? "info" : "success"](r.existing ? "Este telefone/e-mail já pertence a um lead. Abrindo o cadastro existente." : "Lead cadastrado");
-      navigate({ to: "/crm/leads/$id", params: { id: r.id } });
+      toast[r.existing ? "info" : "success"](r.existing ? `Este telefone/e-mail já pertence a um lead${d ? "; a oportunidade foi criada nele" : ""}.` : d ? "Lead e oportunidade criados" : "Lead cadastrado");
+      if (d) navigate({ to: "/crm/oportunidades/$id", params: { id: d.id } });
+      else navigate({ to: "/crm/leads/$id", params: { id: r.id } });
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -118,14 +127,25 @@ function NewLeadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>Novo lead</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
           <Field name="name" label="Nome *" required />
           <div className="grid grid-cols-2 gap-3"><Field name="companyName" label="Empresa" /><Field name="role" label="Cargo" /></div>
           <div className="grid grid-cols-2 gap-3"><Field name="phone" label="Telefone" placeholder="(11) 99999-0000" /><Field name="email" label="E-mail" type="email" /></div>
           <Field name="source" label="Origem" placeholder="Ex.: Evento, Indicação" />
-          <DialogFooter><Button type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar lead"}</Button></DialogFooter>
+          <label className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm font-medium">
+            <input type="checkbox" checked={withDeal} onChange={(e) => setWithDeal(e.target.checked)} className="h-4 w-4 accent-primary" />
+            Criar oportunidade junto
+          </label>
+          {withDeal && (
+            <div className="grid gap-3 rounded-lg border p-3">
+              <Field name="dealTitle" label="Título da oportunidade" placeholder="Se vazio: empresa — oportunidade" />
+              <div className="grid grid-cols-2 gap-3"><Field name="setup" label="Setup (R$)" type="number" min="0" step="0.01" /><Field name="mrr" label="MRR mensal (R$)" type="number" min="0" step="0.01" /></div>
+              <div className="grid grid-cols-2 gap-3"><OwnerSelect /><Field name="close" label="Previsão de fechamento" type="date" /></div>
+            </div>
+          )}
+          <DialogFooter><Button type="submit" disabled={saving}>{saving ? "Salvando…" : withDeal ? "Salvar lead e oportunidade" : "Salvar lead"}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

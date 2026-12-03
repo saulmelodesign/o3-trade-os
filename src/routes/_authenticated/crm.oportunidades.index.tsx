@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { LayoutGrid, List, Search as SearchIcon, Download, Plus, Clock, MoreHorizontal } from "lucide-react";
-import { createDeal, listDeals, updateDeal } from "@/lib/crm.functions";
+import { createDeal, createLead, listDeals, updateDeal } from "@/lib/crm.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useRows } from "@/hooks/use-rows";
 import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
@@ -179,6 +179,8 @@ function ComplianceTag({ info, inStage }: { info?: { caseId: string; stage: stri
 function NewDealDialog({ open, onOpenChange,pipelineId }: {pipelineId?:string; open: boolean; onOpenChange: (v: boolean) => void }) {
   const tenant = useActiveTenant();
   const create = useServerFn(createDeal);
+  const lead = useServerFn(createLead);
+  const [newLead, setNewLead] = useState(false);
   const qc = useQueryClient();
   const navigate = Route.useNavigate();
   const contacts = useRows({ table: "contacts", select: "id,name", order: "name", asc: true, limit: 500 }, open);
@@ -192,15 +194,25 @@ function NewDealDialog({ open, onOpenChange,pipelineId }: {pipelineId?:string; o
           const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
           setBusy(true);
           try {
-            const r = await create({ data: { tenantId: tenant.id, contactId: f.contactId, title: f.title, setup:f.setup,mrr:f.mrr,ownerId:f.ownerId,pipelineId, expectedCloseAt: f.close || null } });
+            // Lead novo: cadastra (ou reaproveita pelo telefone/e-mail) e já abre a oportunidade nele.
+            const contactId = newLead ? (await lead({ data: { tenantId: tenant.id, name: f.leadName, companyName: f.companyName, phone: f.phone, email: f.email, source: "Cadastro manual" } })).id : f.contactId;
+            const r = await create({ data: { tenantId: tenant.id, contactId, title: f.title, setup:f.setup,mrr:f.mrr,ownerId:f.ownerId,pipelineId, expectedCloseAt: f.close || null } });
             toast.success("Oportunidade criada"); qc.invalidateQueries(); onOpenChange(false);
             navigate({ to: "/crm/oportunidades/$id", params: { id: r.id } });
           } catch (err) { toast.error((err as Error).message); } finally { setBusy(false); }
         }}>
-          <div><Label htmlFor="d-contact">Lead</Label>
-            <select id="d-contact" name="contactId" required className="mt-1 h-10 w-full rounded-lg border bg-card px-3 text-sm">
+          <div className="flex items-center justify-between"><Label htmlFor={newLead ? "d-lead" : "d-contact"}>Lead</Label><button type="button" onClick={() => setNewLead(!newLead)} className="text-xs font-medium text-primary hover:underline">{newLead ? "Escolher lead existente" : "+ Cadastrar lead novo"}</button></div>
+          {newLead ? (
+            <div className="grid gap-3 rounded-lg border p-3">
+              <Input id="d-lead" name="leadName" required placeholder="Nome do lead *" aria-label="Nome do lead" />
+              <div className="grid grid-cols-2 gap-3"><Input name="companyName" placeholder="Empresa" aria-label="Empresa" /><Input name="phone" placeholder="Telefone" aria-label="Telefone" /></div>
+              <Input name="email" type="email" placeholder="E-mail" aria-label="E-mail" />
+            </div>
+          ) : (
+            <select id="d-contact" name="contactId" required className="h-10 w-full rounded-lg border bg-card px-3 text-sm">
               <option value="">Selecione…</option>{(contacts.data?.rows ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></div>
+            </select>
+          )}
           <div><Label htmlFor="d-title">Título</Label><Input id="d-title" name="title" required placeholder="Ex.: Assistente inteligente de vendas" /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><Label htmlFor="d-setup">Setup (R$)</Label><Input id="d-setup" name="setup" type="number" min="0" step="0.01" /></div><div><Label htmlFor="d-mrr">MRR mensal (R$)</Label><Input id="d-mrr" name="mrr" type="number" min="0" step="0.01" /></div><OwnerSelect/>
