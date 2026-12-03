@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows, useSave } from "@/hooks/use-rows";
@@ -10,6 +11,7 @@ import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { getCrmSelectFields } from "@/lib/select-fields.functions";
 
 export const Route = createFileRoute("/_authenticated/paginas")({
   head: () => ({ meta: [{ title: "Landing pages — Azify Revenue" }, { name: "description", content: "Landing pages, link na bio e eventos com formulário nativo e rastreamento próprio." }] }),
@@ -54,6 +56,8 @@ function Editor({ page }: { page: Record<string, any> }) {
   const { save } = useSave();
   const act = useAction();
   const publish = useServerFn(publishPage);
+  const loadSelectFields = useServerFn(getCrmSelectFields);
+  const customFields = useQuery({ queryKey: ["crm-select-fields", tenant.id, "contact"], queryFn: () => loadSelectFields({ data: { tenantId: tenant.id, entity: "contact" } }) });
   const versions = useRows({ table: "page_versions", select: "id,version,created_at", eq: { page_id: page.id }, order: "version" });
   const subs = useRows({ table: "form_submissions", select: "id,created_at,data,contact:contacts(name)", eq: { page_id: page.id }, order: "created_at", limit: 200 });
   const evs = useRows({ table: "track_events", select: "kind", eq: { page_id: page.id }, limit: 500 });
@@ -76,7 +80,7 @@ function Editor({ page }: { page: Record<string, any> }) {
             <div className="mb-2 flex items-center justify-between"><Pill>{b.type}</Pill><span className="space-x-1"><Button size="sm" variant="ghost" onClick={() => move(i, -1)}>↑</Button><Button size="sm" variant="ghost" onClick={() => move(i, 1)}>↓</Button><Button size="sm" variant="ghost" onClick={() => setBlocks(blocks.filter((_, j) => j !== i))}>Remover</Button></span></div>
             {b.type === "hero" && <><Input value={b.title} onChange={(e) => upd(i, { title: e.target.value })} /><Input className="mt-1" value={b.text ?? ""} onChange={(e) => upd(i, { text: e.target.value })} /></>}
             {b.type === "text" && <Textarea value={b.text} onChange={(e) => upd(i, { text: e.target.value })} />}
-            {b.type === "form" && <><Input value={b.button ?? ""} onChange={(e) => upd(i, { button: e.target.value })} placeholder="Texto do botão" /><Textarea className="mt-1" value={b.consent ?? ""} onChange={(e) => upd(i, { consent: e.target.value })} placeholder="Texto de consentimento (opcional; vazio = sem caixa de aceite)" /></>}
+            {b.type === "form" && <><Input value={b.button ?? ""} onChange={(e) => upd(i, { button: e.target.value })} placeholder="Texto do botão" /><Textarea className="mt-1" value={b.consent ?? ""} onChange={(e) => upd(i, { consent: e.target.value })} placeholder="Texto de consentimento (opcional; vazio = sem caixa de aceite)" /><div className="mt-3 rounded-lg border p-3"><p className="mb-2 text-xs font-medium">Campos de seleção do lead</p><div className="grid gap-2 sm:grid-cols-2">{(customFields.data?.fields ?? []).filter(f => !f.archived && (customFields.data?.options ?? []).some(o => o.crm_field_id === f.id && o.in_forms && !o.archived)).map(f => <label key={f.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={b.fields.includes(`cf_${f.id}`)} onChange={e => upd(i, { fields: e.target.checked ? [...b.fields, `cf_${f.id}`] : b.fields.filter(x => x !== `cf_${f.id}`) })} />{f.label}</label>)}</div>{!customFields.data?.fields.length && <p className="text-xs text-muted-foreground">Crie campos em Configurações → Campos.</p>}</div></>}
             {b.type === "material" && <><Input value={b.title} onChange={(e) => upd(i, { title: e.target.value })} placeholder="Nome do material" /><Input className="mt-1" value={b.text ?? ""} onChange={(e) => upd(i, { text: e.target.value })} placeholder="Descrição" /><Input className="mt-1" value={b.url ?? ""} onChange={(e) => upd(i, { url: e.target.value })} placeholder="https://… link do arquivo (vazio = entrega pela equipe)" /><p className="mt-1 text-xs text-muted-foreground">O link só aparece depois do formulário. Sem link, a página avisa que a equipe fará a entrega.</p></>}
             {b.type === "cta" && <div className="flex gap-2"><Input value={b.label} onChange={(e) => upd(i, { label: e.target.value })} placeholder="Texto" /><Input value={b.url} onChange={(e) => upd(i, { url: e.target.value })} placeholder="https://… ou /p/slug ou #form" /></div>}
             {b.type === "image" && <div className="flex gap-2"><Input value={b.url} onChange={(e) => upd(i, { url: e.target.value })} placeholder="https://… imagem" /><Input value={b.alt} onChange={(e) => upd(i, { alt: e.target.value })} placeholder="Descrição da imagem" /></div>}

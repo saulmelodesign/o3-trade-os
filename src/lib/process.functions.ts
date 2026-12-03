@@ -47,6 +47,7 @@ type ProcessDB = {
     Tables: {
       process_definitions: T<Definition>;
       process_fields: T<ProcessField & { tenant_id: string; definition_id: string }>;
+      select_field_options: T<{ id: string; tenant_id: string; process_field_id: string | null; internal_name: string; label: string; position: number; in_forms: boolean; archived: boolean }>;
       process_cases: T<CaseRow & { tenant_id: string }>;
       process_documents: T<DocumentRow & { tenant_id: string }>;
       process_events: T<
@@ -124,7 +125,7 @@ export const getProcesses = createServerFn({ method: "POST" })
     const sb = context.supabase;
     await access(sb, data.tenantId);
     const db = pdb(sb);
-    const [defs, fields, grants, member] = await Promise.all([
+    const [defs, fields, options, grants, member] = await Promise.all([
       db.from("process_definitions").select("*").eq("tenant_id", data.tenantId),
       db
         .from("process_fields")
@@ -132,6 +133,7 @@ export const getProcesses = createServerFn({ method: "POST" })
         .eq("tenant_id", data.tenantId)
         .order("position")
         .order("id"),
+      db.from("select_field_options").select("process_field_id,internal_name,label,in_forms,archived").eq("tenant_id", data.tenantId).not("process_field_id", "is", null),
       db.from("process_grants").select("*").eq("tenant_id", data.tenantId),
       sb
         .from("memberships")
@@ -139,7 +141,7 @@ export const getProcesses = createServerFn({ method: "POST" })
         .eq("tenant_id", data.tenantId)
         .eq("status", "active"),
     ]);
-    for (const r of [defs, fields, grants, member]) check(r.error);
+    for (const r of [defs, fields, options, grants, member]) check(r.error);
     const ids = (member.data ?? []).map((m) => m.user_id);
     const people = ids.length
       ? await sb.from("profiles").select("id,display_name,email").in("id", ids)
@@ -150,7 +152,10 @@ export const getProcesses = createServerFn({ method: "POST" })
     const manage = own?.role === "admin" || own?.role === "gestor";
     return {
       definitions: defs.data ?? [],
-      fields: fields.data ?? [],
+      fields: (fields.data ?? []).map(f => {
+        const choices = (options.data ?? []).filter(o => o.process_field_id === f.id);
+        return { ...f, option_labels: Object.fromEntries(choices.map(o => [o.internal_name, o.label])), form_options: choices.length ? f.options.filter(value => choices.some(o => o.internal_name === value && !o.archived)) : f.options };
+      }),
       grants: grants.data ?? [],
       manage,
       actor: context.userId,

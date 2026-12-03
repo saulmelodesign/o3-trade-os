@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {PipelineManager,CaseAssociations} from '@/components/revenue/operations-management';
 import {OperationsBoard} from '@/components/revenue/operations-board';
+import { SelectOptionsEditor } from '@/components/revenue/select-options-editor';
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -427,7 +428,7 @@ function FieldInputs({
                 >
                   {f.type === "select" && <option value="">Escolher…</option>}
                   {f.options.map((o) => (
-                    <option key={o}>{o}</option>
+                    <option key={o} value={o} disabled={!(f.form_options ?? f.options).includes(o) && !(Array.isArray(value) ? value.includes(o) : value === o)}>{f.option_labels?.[o] ?? o}</option>
                   ))}
                 </select>
               ) : f.type === "textarea" ? (
@@ -1233,6 +1234,7 @@ function ProcessConfig({
 }) {
   const { run, busy } = useActions(def.id);
   const [editing, setEditing] = useState<ProcessField | null>(null);
+  const [editingOptions, setEditingOptions] = useState<ProcessField | null>(null);
   const [formOpen, setFormOpen] = useState(!!startWith);
   const [stages, setStages] = useState(def.stages);
   const [newStage, setNewStage] = useState("");
@@ -1277,7 +1279,7 @@ function ProcessConfig({
                       : "Opcional"}
                 </p>
               </div>
-              <Button
+              <div className="flex gap-2">{["select", "multiselect"].includes(f.type) && <Button size="sm" variant="outline" onClick={() => setEditingOptions(f)}>Opções</Button>}<Button
                 size="sm"
                 variant="outline"
                 onClick={() => {
@@ -1286,10 +1288,11 @@ function ProcessConfig({
                 }}
               >
                 Editar
-              </Button>
+              </Button></div>
             </div>
           ))}
         </div>
+        {editingOptions && <div className="mt-5 rounded-xl border bg-muted/20 p-4"><div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">Opções · {editingOptions.label}</h3><Button size="sm" variant="ghost" onClick={() => setEditingOptions(null)}>Fechar</Button></div><SelectOptionsEditor kind="process" fieldId={editingOptions.id} /></div>}
         {formOpen && (
           <FieldConfig
             key={editing?.id ?? "new"}
@@ -1503,7 +1506,7 @@ function FieldConfig({
           options: ["select", "multiselect"].includes(f.type ?? "")
             ? [
                 ...new Set(
-                  options
+                  (field ? field.options.join("\n") : options)
                     .split("\n")
                     .map((x) => x.trim())
                     .filter(Boolean),
@@ -1584,7 +1587,7 @@ function FieldConfig({
           Arquivar campo
         </label>
       </div>
-      {["select", "multiselect"].includes(f.type ?? "") && (
+      {["select", "multiselect"].includes(f.type ?? "") && !field && (
         <label className="grid gap-1 text-sm">
           Opções, uma por linha *
           <textarea

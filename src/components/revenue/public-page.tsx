@@ -4,7 +4,8 @@ import { submitPublicForm, trackPublic } from "@/lib/revenue-public.functions";
 import type { Block } from "@/lib/revenue-core";
 
 type Data = {
-  siteKey?: string | null; version?: number; pageId: string; kind: string; content: { title: string; blocks: unknown[]; seo?: { description?: string } | null }; event: { starts_at: string; timezone: string; location: string | null; spotsLeft: number } | null };
+  siteKey?: string | null; version?: number; pageId: string; kind: string; content: { title: string; blocks: unknown[]; seo?: { description?: string } | null }; event: { starts_at: string; timezone: string; location: string | null; spotsLeft: number } | null;
+  selectFields?: { id: string; label: string; multiple: boolean; required: boolean; options: { internal_name: string; label: string }[] }[] };
 
 function visitorId() {
   let v = localStorage.getItem("azv");
@@ -48,14 +49,16 @@ export function PublicPage({ data }: { data: Data | null }) {
           ) : (
             <form key={i} id="form" className="space-y-3 rounded-xl border bg-card p-4" onSubmit={async (e) => {
               e.preventDefault(); setErr(null);
-              const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+              const formData = new FormData(e.currentTarget);
+              const f = Object.fromEntries(formData) as Record<string, string>;
+              const custom = Object.fromEntries((data.selectFields ?? []).filter(field => b.fields.includes(`cf_${field.id}`)).map(field => [field.id, formData.getAll(`cf_${field.id}`).map(String).filter(Boolean)]));
               try {
                 const utm = Object.fromEntries(new URLSearchParams(window.location.search));
-                const r = await submit({ data: { pageId: data.pageId, idempotencyKey: key, ...f, consent: f.consent === "on", ref, visitor: visitorId(), utm, referrer: document.referrer || null } });
+                const r = await submit({ data: { pageId: data.pageId, idempotencyKey: key, ...f, custom, consent: f.consent === "on", ref, visitor: visitorId(), utm, referrer: document.referrer || null } });
                 setDone({ message: r.message, materialUrl: r.materialUrl, platform: r.platform });
               } catch (x) { setErr((x as Error).message); }
             }}>
-              {b.fields.map((f) => <input key={f} name={f} required={f === "nome"} type={f === "email" ? "email" : "text"} placeholder={{ nome: "Nome", telefone: "WhatsApp", email: "E-mail", empresa: "Empresa" }[f]} className="w-full rounded-lg border bg-background px-3 py-2" />)}
+              {b.fields.map((f) => { const custom = f.startsWith("cf_") ? data.selectFields?.find(x => x.id === f.slice(3)) : null; return custom ? <label key={f} className="grid gap-1 text-sm"><span>{custom.label}{custom.required ? " *" : ""}</span><select name={f} required={custom.required} multiple={custom.multiple} className="w-full rounded-lg border bg-background px-3 py-2"><option value="">Escolher…</option>{custom.options.map(o => <option key={o.internal_name} value={o.internal_name}>{o.label}</option>)}</select></label> : !f.startsWith("cf_") ? <input key={f} name={f} required={f === "nome"} type={f === "email" ? "email" : "text"} placeholder={({ nome: "Nome", telefone: "WhatsApp", email: "E-mail", empresa: "Empresa" } as Record<string, string>)[f] ?? f} className="w-full rounded-lg border bg-background px-3 py-2" /> : null; })}
               {b.consent && <label className="flex items-start gap-2 text-left text-xs text-muted-foreground"><input type="checkbox" name="consent" className="mt-0.5" /> {b.consent}</label>}
               {err && <p className="text-sm text-destructive">{err}</p>}
               <button className="w-full rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground">{b.button || "Enviar"}</button>

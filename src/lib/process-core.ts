@@ -22,6 +22,8 @@ export type ProcessField = {
   label: string;
   type: FieldType;
   options: string[];
+  option_labels?: Record<string, string>;
+  form_options?: string[];
   required_create: boolean;
   required_stages: string[];
   validation: {

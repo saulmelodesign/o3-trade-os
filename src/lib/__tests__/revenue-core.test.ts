@@ -51,6 +51,10 @@ describe("ABM, campanhas, páginas e orçamento", () => {
   it("variável ausente é detectada", () => expect(renderTemplate("Olá {{nome}} da {{empresa}}", { nome: "Ana" }).missing).toEqual(["empresa"]));
   it("CSV neutraliza fórmula", () => expect(csvSafe("=HYPERLINK(1)")).toBe(`"'=HYPERLINK(1)"`));
   it("bloco com javascript: é descartado", () => expect(sanitizeBlocks([{ type: "links", items: [{ label: "x", url: "javascript:alert(1)" }] }])).toEqual([{ type: "links", items: [] }]));
+  it("formulário aceita apenas campos de seleção com identificador válido", () => {
+    const id = "cf_12345678-1234-1234-1234-123456789abc";
+    expect(sanitizeBlocks([{ type: "form", fields: ["nome", id, "cf_invalid", "<script>"] }])).toMatchObject([{ type: "form", fields: ["nome", id] }]);
+  });
   it("alertas 70/90/100", () => expect([budgetLevel(69, 100), budgetLevel(70, 100), budgetLevel(95, 100), budgetLevel(100, 100)]).toEqual([0, 70, 90, 100]));
   it("single-thread alerta", () => expect(abmAlerts({ touchesDone: 0, decisors: 1, influencers: 0 })).toContain("Single-thread: só um contato mapeado"));
   it("pelo menos 30 cenários de avaliação", () => expect(EVAL_CASES.length).toBeGreaterThanOrEqual(30));

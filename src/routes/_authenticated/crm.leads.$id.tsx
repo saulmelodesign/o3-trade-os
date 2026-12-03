@@ -14,6 +14,7 @@ import { AddressForm } from "@/components/revenue/address-form";
 import { NotesBox, TasksBox } from "@/components/revenue/notes-tasks";
 import { LeadEmailPanel } from "@/components/revenue/lead-email-panel";
 import { LeadEngagementCard } from "@/components/revenue/lead-engagement";
+import { RecordSelectFields } from "@/components/revenue/crm-select-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +59,7 @@ function LeadPage() {
             <EditLead ownerId={c.owner_id} id={c.id} name={c.name} role={c.role ?? ""} companyName={company?.name ?? ""} email={ids.find((i) => i.channel === "email")?.normalized_value ?? ""} phone={ids.find((i) => i.channel !== "email")?.normalized_value ?? ""} />
             <MergeLead id={c.id} name={c.name} />
           </div>
+          <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Campos personalizados</h2><RecordSelectFields entity="contact" recordId={c.id} /></section>
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Oportunidades</h2><NewDeal contactId={c.id} /></div>
             {c.deals.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma oportunidade.</p> : (

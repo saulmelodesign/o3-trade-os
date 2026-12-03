@@ -142,7 +142,7 @@ export function abmAlerts(a: { engagedAt?: string | null; meetingAt?: string | n
 export type Block =
   | { type: "hero"; title: string; text?: string }
   | { type: "text"; text: string }
-  | { type: "form"; fields: ("nome" | "telefone" | "email" | "empresa")[]; button?: string; consent?: string }
+  | { type: "form"; fields: string[]; button?: string; consent?: string }
   | { type: "material"; title: string; url?: string; text?: string }
   | { type: "cta"; label: string; url: string }
   | { type: "image"; url: string; alt: string }
@@ -159,7 +159,7 @@ export function sanitizeBlocks(input: unknown): Block[] {
     switch (b?.type) {
       case "hero": out.push({ type: "hero", title: s(b.title, 200), text: s(b.text, 600) }); break;
       case "text": out.push({ type: "text", text: s(b.text) }); break;
-      case "form": out.push({ type: "form", fields: (Array.isArray(b.fields) ? b.fields : ["nome", "telefone"]).filter((f): f is "nome" => ["nome", "telefone", "email", "empresa"].includes(f as string)), button: s(b.button, 60), consent: s(b.consent, 300) }); break;
+      case "form": out.push({ type: "form", fields: (Array.isArray(b.fields) ? b.fields : ["nome", "telefone"]).filter((f): f is string => typeof f === "string" && (["nome", "telefone", "email", "empresa"].includes(f) || /^cf_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(f))).slice(0, 25), button: s(b.button, 60), consent: s(b.consent, 300) }); break;
       case "material": { const url = s(b.url, 500); out.push({ type: "material", title: s(b.title, 200), text: s(b.text, 600), url: /^https:\/\//i.test(url) ? url : "" }); break; }
       case "cta": { const url = s(b.url, 500); if (SAFE_URL.test(url) || /^#form$/.test(url)) out.push({ type: "cta", label: s(b.label, 80), url }); break; }
       case "image": { const url = s(b.url, 500); if (/^https:\/\//i.test(url)) out.push({ type: "image", url, alt: s(b.alt, 200) }); break; }

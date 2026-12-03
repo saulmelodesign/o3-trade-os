@@ -3,6 +3,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { normalizeEmail, normalizePhone } from "./crm-core";
 import { formSuccessMessage, pickUtms } from "./revenue-core";
+import { publicContactSelectFields, savePublicContactSelectValues } from "./select-fields.functions";
+const customFieldIds = (blocks: unknown): string[] => [...new Set((Array.isArray(blocks) ? blocks : []).flatMap((b: { type?: string; fields?: unknown }) => b?.type === "form" && Array.isArray(b.fields) ? b.fields : []).filter((f): f is string => typeof f === "string" && /^cf_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(f)).map(f => f.slice(3)))];
 
 export const getPublishedPage = createServerFn({ method: "GET" })
   .inputValidator((i: { slug: string; kind: "landing" | "bio" | "evento" | "material" | "webinar" | "any" }) => {
@@ -28,7 +30,8 @@ export const getPublishedPage = createServerFn({ method: "GET" })
     const content = { ...raw, blocks: (raw.blocks ?? []).map((b) => (b.type === "material" ? { ...b, url: "", available: b.url ? "1" : "" } : b)) };
     // Chave pública do rastreamento (a mesma do snippet do site): liga o aviso de cookies na página.
     const { data: t } = await supabaseAdmin.from("tenants").select("site_form_key").eq("id", page.tenant_id).maybeSingle();
-    return { siteKey: (t?.site_form_key as string | null) ?? null, pageId: page.id, kind: page.kind, version: v?.version, content: content as { title: string; blocks: Record<string, string>[]; seo?: { description?: string } | null }, event };
+    const selectFields = await publicContactSelectFields(page.tenant_id, customFieldIds(raw.blocks));
+    return { siteKey: (t?.site_form_key as string | null) ?? null, pageId: page.id, kind: page.kind, version: v?.version, content: content as { title: string; blocks: Record<string, string>[]; seo?: { description?: string } | null }, event, selectFields };
   });
 
 export const trackPublic = createServerFn({ method: "POST" })
@@ -45,7 +48,7 @@ export const trackPublic = createServerFn({ method: "POST" })
   });
 
 export const submitPublicForm = createServerFn({ method: "POST" })
-  .inputValidator((i: { pageId: string; idempotencyKey: string; nome?: string; telefone?: string; email?: string; empresa?: string; ref?: string | null; visitor?: string; consent?: string | boolean; utm?: Record<string, unknown>; referrer?: string | null }) => {
+  .inputValidator((i: { pageId: string; idempotencyKey: string; nome?: string; telefone?: string; email?: string; empresa?: string; custom?: Record<string, string[]>; ref?: string | null; visitor?: string; consent?: string | boolean; utm?: Record<string, unknown>; referrer?: string | null }) => {
     if (!/^[0-9a-f-]{36}$/i.test(i.pageId) || !/^[\w-]{8,64}$/.test(i.idempotencyKey)) throw new Error("Requisição inválida");
     if (!i.nome?.trim() || i.nome.length > 120) throw new Error("Informe seu nome");
     if (!normalizePhone(i.telefone) && !normalizeEmail(i.email)) throw new Error("Informe um telefone ou e-mail válido");
@@ -56,6 +59,16 @@ export const submitPublicForm = createServerFn({ method: "POST" })
     const { data: page } = await db.from("pages").select("id,tenant_id,kind,slug,published_version").eq("id", data.pageId).maybeSingle();
     if (!page?.published_version) throw new Error("Página indisponível");
     const tenantId = page.tenant_id;
+    const { data: published } = await db.from("page_versions").select("content").eq("page_id", page.id).eq("version", page.published_version).single();
+    const allowedIds = customFieldIds((published?.content as { blocks?: unknown[] } | null)?.blocks);
+    const selectFields = await publicContactSelectFields(tenantId, allowedIds);
+    const custom = data.custom ?? {};
+    if (Object.keys(custom).some(id => !selectFields.some(f => f.id === id))) throw new Error("Campo do formulário inválido");
+    for (const f of selectFields) {
+      const values = Array.isArray(custom[f.id]) ? custom[f.id] : [];
+      if (f.required && !values.length) throw new Error(`Preencha ${f.label}`);
+      if ((!f.multiple && values.length > 1) || values.some(v => typeof v !== "string" || !f.options.some(o => o.internal_name === v))) throw new Error(`Opção inválida em ${f.label}`);
+    }
     const { data: dup } = await db.from("form_submissions").select("id,contact_id").eq("tenant_id", tenantId).eq("idempotency_key", data.idempotencyKey).maybeSingle();
     let contactId = dup?.contact_id as string | undefined;
     if (!dup) {
@@ -79,7 +92,9 @@ export const submitPublicForm = createServerFn({ method: "POST" })
       } else {
         await db.from("contacts").update({ source_last: source }).eq("id", contactId); // first-touch preservado
       }
-      const { error } = await db.from("form_submissions").insert({ tenant_id: tenantId, page_id: page.id, idempotency_key: data.idempotencyKey, contact_id: contactId, data: { nome: data.nome, empresa: data.empresa ?? null, consent: consentAt }, source: { ref: data.ref ?? null, visitor: data.visitor ?? null, utm, referrer: refHost } });
+      await savePublicContactSelectValues(tenantId, contactId!, custom, selectFields);
+      const snapshot = Object.fromEntries(selectFields.filter(f => (custom[f.id] ?? []).length).map(f => [f.label, (custom[f.id] ?? []).map(v => f.options.find(o => o.internal_name === v)?.label ?? v).join(", ")]));
+      const { error } = await db.from("form_submissions").insert({ tenant_id: tenantId, page_id: page.id, idempotency_key: data.idempotencyKey, contact_id: contactId, data: { nome: data.nome, empresa: data.empresa ?? null, consent: consentAt, fields: snapshot }, source: { ref: data.ref ?? null, visitor: data.visitor ?? null, utm, referrer: refHost } });
       if (error && error.code !== "23505") throw new Error("Não foi possível registrar");
     }
     let registration: string | null = null;

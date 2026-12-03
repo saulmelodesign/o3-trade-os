@@ -11,6 +11,7 @@ import { useActiveTenant } from "@/hooks/use-tenant";
 import { formatBRL } from "@/lib/crm-core";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { ProcessLinks } from "@/components/revenue/process-links";
+import { RecordSelectFields } from "@/components/revenue/crm-select-fields";
 import { NotesBox, TasksBox } from "@/components/revenue/notes-tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +50,7 @@ function DealPage() {
   return (
     <div className="p-6">
       <Link to="/crm/oportunidades" search={{ period: "all", status: "all", view: "kanban" }} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Oportunidades</Link>
-      <section className="mb-5 rounded-2xl border bg-card p-5"><h2 className="mb-4 font-semibold">Valores da oportunidade</h2><div className="grid gap-4 sm:grid-cols-3">{[["Setup · pagamento único",d.setup_amount],["MRR · receita mensal",d.mrr_amount],["Receita inicial · setup + 1 mês",initialRevenue(d)]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-muted/40 p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold text-primary">{formatBRL(value)}</p></div>)}</div><p className="mt-3 text-xs text-muted-foreground">A receita inicial não representa o valor total do contrato.</p></section><div className="grid gap-4 xl:grid-cols-[300px_1fr_280px]">
+      <section className="mb-5 rounded-2xl border bg-card p-5"><h2 className="mb-4 font-semibold">Valores da oportunidade</h2><div className="grid gap-4 sm:grid-cols-3">{[["Setup · pagamento único",d.setup_amount],["MRR · receita mensal",d.mrr_amount],["Receita inicial · setup + 1 mês",initialRevenue(d)]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-muted/40 p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold text-primary">{formatBRL(value)}</p></div>)}</div><p className="mt-3 text-xs text-muted-foreground">A receita inicial não representa o valor total do contrato.</p></section><section className="mb-5 rounded-2xl border bg-card p-5"><h2 className="mb-3 font-semibold">Campos personalizados</h2><RecordSelectFields entity="deal" recordId={d.id} /></section><div className="grid gap-4 xl:grid-cols-[300px_1fr_280px]">
         {/* Esquerda: dados e ações */}
         <aside className="space-y-4">
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
