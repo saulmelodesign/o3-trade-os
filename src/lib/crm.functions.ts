@@ -202,7 +202,7 @@ export const getLead = createServerFn({ method: "POST" })
     if (!c) return null;
     const [notes, tasks, deals, abm, conversions] = await Promise.all([
       sb.from("notes").select("id,body,created_at,deal_id").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }),
-      sb.from("tasks").select("id,title,due_at,done,deal_id").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }),
+      sb.from("tasks").select("id,title,due_at,done,assignee_id,contact_id,deal_id,created_at,contact:contacts(id,name),deal:deals(id,title)").eq("tenant_id", data.tenantId).eq("contact_id", data.id).is("process_case_id", null).order("created_at", { ascending: false }),
       sb.from("deal_contacts").select("is_primary,deal:deals(id,title,amount,stage:stages(name))").eq("tenant_id", data.tenantId).eq("contact_id", data.id),
       sb.from("abm_accounts").select("id,wave,cluster,phase").eq("tenant_id", data.tenantId).eq("primary_contact_id", data.id),
       sb.from("form_submissions").select("id,created_at,origin,data,source").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }).limit(20),
@@ -444,7 +444,7 @@ export const getDeal = createServerFn({ method: "POST" })
     const [contacts, notes, tasks, acts, stages] = await Promise.all([
       sb.from("deal_contacts").select("is_primary,buying_role,contact:contacts(id,name,role)").eq("tenant_id", data.tenantId).eq("deal_id", data.id),
       sb.from("notes").select("id,body,created_at").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("created_at", { ascending: false }),
-      sb.from("tasks").select("id,title,due_at,done").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("created_at", { ascending: false }),
+      sb.from("tasks").select("id,title,due_at,done,assignee_id,contact_id,deal_id,created_at,contact:contacts(id,name),deal:deals(id,title)").eq("tenant_id", data.tenantId).eq("deal_id", data.id).is("process_case_id", null).order("created_at", { ascending: false }),
       sb.from("activities").select("id,kind,description,occurred_at").eq("tenant_id", data.tenantId).eq("deal_id", data.id).order("occurred_at", { ascending: false }).limit(50),
       sb.from("stages").select("id,name,position,is_lost").eq("pipeline_id", d.pipeline_id).order("position"),
     ]);

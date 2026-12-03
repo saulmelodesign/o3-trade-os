@@ -132,7 +132,7 @@ function DealPage() {
             </TabsList>
             <TabsContent value="overview" className="space-y-6 pt-4">
               <div><h3 className="mb-1 text-sm font-semibold">Próximo passo</h3><p className="text-sm text-muted-foreground">{d.next_step ?? "Não definido"}</p></div>
-              <div><h3 className="mb-2 text-sm font-semibold">Tarefas</h3><TasksBox tasks={d.tasks} target={{ dealId: d.id, contactId: primary?.id }} /></div>
+              <div><h3 className="mb-2 text-sm font-semibold">Tarefas</h3><TasksBox tasks={d.tasks} context={{ deal: { id: d.id, name: d.title }, contact: primary ? { id: primary.id, name: primary.name } : null, contacts: d.contacts.flatMap((x) => { const c = x.contact as { id: string; name: string } | null; return c ? [{ id: c.id, name: c.name }] : []; }) }} /></div>
               <div><h3 className="mb-2 text-sm font-semibold">Anotações</h3><NotesBox notes={d.notes} target={{ dealId: d.id, contactId: primary?.id }} /></div>
             </TabsContent>
             <TabsContent value="activities" className="pt-4">

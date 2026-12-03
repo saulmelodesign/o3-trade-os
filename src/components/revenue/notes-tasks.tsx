@@ -2,15 +2,15 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { addNote, addTask, toggleTask } from "@/lib/crm.functions";
+import { Plus } from "lucide-react";
+import { addNote } from "@/lib/crm.functions";
+import { sortTasks, taskBucket } from "@/lib/tasks-core";
+import { TaskDialog, TaskRow, useOwners, type TaskContext, type TaskItem } from "./task-editor";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 
 type Note = { id: string; body: string; created_at: string };
-type Task = { id: string; title: string; due_at: string | null; done: boolean };
 type Target = { contactId?: string | null; dealId?: string | null };
 
 export function NotesBox({ notes, target }: { notes: Note[]; target: Target }) {
@@ -48,38 +48,31 @@ export function NotesBox({ notes, target }: { notes: Note[]; target: Target }) {
   );
 }
 
-export function TasksBox({ tasks, target }: { tasks: Task[]; target: Target }) {
-  const tenant = useActiveTenant();
-  const add = useServerFn(addTask);
-  const toggle = useServerFn(toggleTask);
-  const qc = useQueryClient();
-  const [title, setTitle] = useState("");
-  const [due, setDue] = useState("");
+/** Seção de tarefas do lead ou da oportunidade: abertas e concluídas, com responsável, prazo e associações. */
+export function TasksBox({ tasks, context }: { tasks: TaskItem[]; context: TaskContext }) {
+  const [open, setOpen] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const owners = useOwners();
+  const name = (id?: string | null) => owners.data?.find((o) => o.id === id)?.name;
+  const pending = sortTasks(tasks.filter((t) => !t.done).map((t) => ({ ...t, created_at: t.created_at ?? "" })));
+  const done = tasks.filter((t) => t.done);
+  const late = pending.filter((t) => taskBucket(t, new Date()) === "atrasadas").length;
   return (
     <div className="space-y-3">
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          try { await add({ data: { tenantId: tenant.id, ...target, title, dueAt: due ? new Date(due).toISOString() : "" } }); setTitle(""); setDue(""); qc.invalidateQueries(); }
-          catch (err) { toast.error((err as Error).message); }
-        }}
-      >
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nova tarefa" aria-label="Nova tarefa" className="min-w-40 flex-1" />
-        <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Prazo" className="w-40" />
-        <Button size="sm" type="submit" disabled={!title.trim()}>Adicionar</Button>
-      </form>
-      {tasks.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma tarefa.</p> : (
-        <ul className="space-y-1">
-          {tasks.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/40">
-              <Checkbox checked={t.done} aria-label={`Concluir ${t.title}`} onCheckedChange={async (v) => { await toggle({ data: { tenantId: tenant.id, id: t.id, done: v === true } }); qc.invalidateQueries(); }} />
-              <span className={t.done ? "flex-1 text-muted-foreground line-through" : "flex-1"}>{t.title}</span>
-              {t.due_at && <span className="text-xs text-muted-foreground">{new Date(t.due_at).toLocaleDateString("pt-BR")}</span>}
-            </li>
-          ))}
-        </ul>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">{pending.length} abertas{late ? ` · ${late} atrasadas` : ""}</p>
+        <Button size="sm" onClick={() => setOpen(true)}><Plus className="mr-1 h-3.5 w-3.5" />Nova tarefa</Button>
+      </div>
+      {pending.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma tarefa aberta.</p> : (
+        <ul className="space-y-2">{pending.map((t) => <TaskRow key={t.id} task={t} context={context} ownerName={name(t.assignee_id)} />)}</ul>
       )}
+      {done.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setShowDone(!showDone)} className="text-xs font-medium text-muted-foreground hover:text-foreground">{showDone ? "Ocultar" : "Ver"} concluídas ({done.length})</button>
+          {showDone && <ul className="mt-2 space-y-2">{done.map((t) => <TaskRow key={t.id} task={t} context={context} ownerName={name(t.assignee_id)} />)}</ul>}
+        </div>
+      )}
+      <TaskDialog open={open} onOpenChange={setOpen} context={context} />
     </div>
   );
 }

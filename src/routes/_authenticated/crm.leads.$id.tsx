@@ -120,7 +120,7 @@ function LeadPage() {
           )}
           <LeadEngagementCard contactId={c.id} />
           <LeadEmailPanel contactId={c.id} />
-          <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Tarefas</h2><TasksBox tasks={c.tasks} target={{ contactId: c.id }} /></section>
+          <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Tarefas</h2><TasksBox tasks={c.tasks} context={{ contact: { id: c.id, name: c.name }, deals: c.deals.flatMap((dc) => { const d = dc.deal as { id: string; title: string } | null; return d ? [{ id: d.id, name: d.title }] : []; }) }} /></section>
           <section className="rounded-2xl border bg-card p-5 shadow-sm"><h2 className="mb-3 text-sm font-semibold">Anotações</h2><NotesBox notes={c.notes} target={{ contactId: c.id }} /></section>
         </div>
       </div>

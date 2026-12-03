@@ -22,6 +22,7 @@ import {
   Search,
   LogOut,
   User,
+  ListChecks,
 } from "lucide-react";
 import { AzifyMark } from "@/components/azify-mark";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -47,6 +48,7 @@ const NAV = [
   { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
   { to: "/crm", label: "CRM e oportunidades", icon: Briefcase },
   { to: "/operacoes", label: "Operações", icon: ClipboardCheck },
+  { to: "/tarefas", label: "Tarefas", icon: ListChecks },
   { to: "/sdr", label: "SDR / disparos", icon: Send },
   { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/email", label: "E-mail", icon: Mail },
@@ -56,6 +58,10 @@ const NAV = [
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
 ] as const;
+
+/** Altura do item acompanha a altura da tela: o menu inteiro cabe sem rolagem (36–40px; mínimo 26px em telas baixas). */
+const NAV_ITEM =
+  "relative flex h-[clamp(26px,calc((100dvh-96px)/14),40px)] w-10 shrink-0 items-center justify-center rounded-xl transition-colors";
 
 export function RevenueShell({ children, email }: { children: ReactNode; email: string | null }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -87,16 +93,16 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
   return (
     <TooltipProvider delayDuration={150}>
       <div className="flex min-h-screen w-full bg-background">
-        <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col items-center gap-1 bg-sidebar py-3 text-sidebar-foreground">
+        <aside className="sticky top-0 flex h-dvh w-16 shrink-0 flex-col items-center gap-1 overflow-hidden bg-sidebar py-2.5 text-sidebar-foreground">
           <Link
             to="/visao-geral"
             search={{ period: "all" }}
             aria-label="Azify Revenue — início"
-            className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"
+            className="mb-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"
           >
             <AzifyMark className="h-5 w-5" title="Azify Revenue" />
           </Link>
-          <nav className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto" aria-label="Navegação principal">
+          <nav className="flex min-h-0 flex-1 flex-col items-center gap-0.5" aria-label="Navegação principal">
             {NAV.filter((n) => !isSellerRole(tenant?.role) || sellerCanOpen(n.to)).map((n) => {
               const linkProps = (
                 n.to === "/visao-geral" ? { to: n.to, search: { period: "all" as const } } : { to: n.to }
@@ -110,7 +116,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                       aria-label={badge[n.to] ? `${n.label}: ${badge[n.to]} esperando resposta` : n.label}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+                        NAV_ITEM,
                         active
                           ? "bg-sidebar-primary text-sidebar-primary-foreground"
                           : "text-sidebar-foreground/70 hover:bg-sidebar-border hover:text-sidebar-foreground",
@@ -132,7 +138,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                   to="/configuracoes"
                   aria-label="Configurações"
                   className={cn(
-                    "mt-2 flex h-10 w-10 items-center justify-center rounded-xl border-t border-sidebar-border transition-colors",
+                    NAV_ITEM, "mt-1 shrink-0",
                     pathname.startsWith("/configuracoes")
                       ? "bg-sidebar-primary text-sidebar-primary-foreground"
                       : "text-sidebar-foreground/70 hover:bg-sidebar-border",
@@ -144,12 +150,6 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
               <TooltipContent side="right">Configurações</TooltipContent>
             </Tooltip>
           )}
-          <span
-            aria-hidden
-            className="mt-2 flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-border text-xs font-semibold uppercase text-sidebar-foreground"
-          >
-            {(email ?? tenant?.name ?? "A").slice(0, 1)}
-          </span>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col bg-sidebar">
           <header className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-sidebar px-4 text-sidebar-foreground">

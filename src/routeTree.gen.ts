@@ -29,6 +29,7 @@ import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authe
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedSdrRouteImport } from './routes/_authenticated/sdr'
 import { Route as AuthenticatedSuporteRouteImport } from './routes/_authenticated/suporte'
+import { Route as AuthenticatedTarefasRouteImport } from './routes/_authenticated/tarefas'
 import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
 import { Route as BioSlugRouteImport } from './routes/bio.$slug'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
@@ -159,6 +160,11 @@ const AuthenticatedSdrRoute = AuthenticatedSdrRouteImport.update({
 const AuthenticatedSuporteRoute = AuthenticatedSuporteRouteImport.update({
   id: '/suporte',
   path: '/suporte',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTarefasRoute = AuthenticatedTarefasRouteImport.update({
+  id: '/tarefas',
+  path: '/tarefas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedVisaoGeralRoute = AuthenticatedVisaoGeralRouteImport.update({
@@ -352,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
+  '/tarefas': typeof AuthenticatedTarefasRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/bio/$slug': typeof BioSlugRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -402,6 +409,7 @@ export interface FileRoutesByTo {
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/sdr': typeof AuthenticatedSdrRoute
   '/suporte': typeof AuthenticatedSuporteRoute
+  '/tarefas': typeof AuthenticatedTarefasRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/bio/$slug': typeof BioSlugRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -455,6 +463,7 @@ export interface FileRoutesById {
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/sdr': typeof AuthenticatedSdrRoute
   '/_authenticated/suporte': typeof AuthenticatedSuporteRoute
+  '/_authenticated/tarefas': typeof AuthenticatedTarefasRoute
   '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/bio/$slug': typeof BioSlugRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -508,6 +517,7 @@ export interface FileRouteTypes {
     | '/relatorios'
     | '/sdr'
     | '/suporte'
+    | '/tarefas'
     | '/visao-geral'
     | '/bio/$slug'
     | '/convite/$token'
@@ -558,6 +568,7 @@ export interface FileRouteTypes {
     | '/relatorios'
     | '/sdr'
     | '/suporte'
+    | '/tarefas'
     | '/visao-geral'
     | '/bio/$slug'
     | '/convite/$token'
@@ -610,6 +621,7 @@ export interface FileRouteTypes {
     | '/_authenticated/relatorios'
     | '/_authenticated/sdr'
     | '/_authenticated/suporte'
+    | '/_authenticated/tarefas'
     | '/_authenticated/visao-geral'
     | '/bio/$slug'
     | '/convite/$token'
@@ -810,6 +822,13 @@ declare module '@tanstack/react-router' {
       path: '/suporte'
       fullPath: '/suporte'
       preLoaderRoute: typeof AuthenticatedSuporteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tarefas': {
+      id: '/_authenticated/tarefas'
+      path: '/tarefas'
+      fullPath: '/tarefas'
+      preLoaderRoute: typeof AuthenticatedTarefasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/visao-geral': {
@@ -1067,6 +1086,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedSdrRoute: typeof AuthenticatedSdrRoute
   AuthenticatedSuporteRoute: typeof AuthenticatedSuporteRoute
+  AuthenticatedTarefasRoute: typeof AuthenticatedTarefasRoute
   AuthenticatedVisaoGeralRoute: typeof AuthenticatedVisaoGeralRoute
 }
 
@@ -1088,6 +1108,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedSdrRoute: AuthenticatedSdrRoute,
   AuthenticatedSuporteRoute: AuthenticatedSuporteRoute,
+  AuthenticatedTarefasRoute: AuthenticatedTarefasRoute,
   AuthenticatedVisaoGeralRoute: AuthenticatedVisaoGeralRoute,
 }
 
