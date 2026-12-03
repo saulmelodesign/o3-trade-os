@@ -439,11 +439,11 @@ export const WARMUP_SUGGESTIONS: { key: string; label: string; text: string; but
   { key: "confirmar", label: "Confirmar informações (botões)", text: "Olá {nome}!\n\nRecebi sua aplicação e gostaria de confirmar algumas informações, tudo bem?", buttons: true },
 ];
 
-/** Assinatura da Gabi: respostas da assistente levam 💙 (uma vez só). */
+/** Assinatura da Gabi: respostas da assistente levam 💜 (uma vez só). */
 export function withGabiHeart(reply: string): string {
   const t = reply.trim();
-  if (!t || t.includes("💙")) return t;
-  return `${t} 💙`;
+  if (!t) return t;
+  return `${t.replace(/(?:\s*(?:💙|💚|💜|🩷|❤️))+\s*$/u, "").trimEnd()} 💜`;
 }
 
 // ---------- Closers: agenda por pessoa ----------

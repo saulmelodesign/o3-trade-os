@@ -150,7 +150,16 @@ export async function processOutbox(limit = 20) {
           r = await instSendText(c, it.target, buttonsAsText(p.text, p.buttons));
         }
         const d = r.data as { messageId?: string; id?: string; zaapId?: string } | null;
-        if (!r.ok) throw Object.assign(new Error(`Z-API ${r.status}: ${r.raw.slice(0, 200)}`), { retry: r.status >= 500 || r.status === 429 });
+        if (!r.ok) {
+          // Um 429/5xx pode chegar depois de o provedor aceitar o envio. Repetir
+          // automaticamente nesse estado pode entregar a mesma fala duas vezes.
+          if (r.status === 429 || r.status >= 500) {
+            await finish(db, it, "incerto", null, `Z-API ${r.status} após tentativa de envio — conferir no WhatsApp antes de reenviar`);
+            results.push({ id: it.id, status: "incerto" });
+            continue;
+          }
+          throw new Error(`Z-API ${r.status}: ${r.raw.slice(0, 200)}`);
+        }
         const pid = d?.messageId ?? d?.id ?? d?.zaapId;
         if (!pid) { await finish(db, it, "incerto", null, "Provedor aceitou sem ID de mensagem"); continue; }
         providerId = pid;
@@ -441,7 +450,9 @@ export async function processJobs(limit = 20) {
               if (convError || !conv) throw new Error(convError?.message ?? "Conversa não encontrada");
               const { data: msg, error: msgError } = await db.from("messages").insert({ tenant_id: j.tenant_id, conversation_id: p.conversationId, integration_id: conv.integration_id, from_me: true, sent_by: "assistente", body: r.reply, status: "pendente" }).select("id").single();
               if (msgError || !msg) throw new Error(msgError?.message ?? "Falha ao registrar resposta");
-              await enqueue(db, { tenant_id: j.tenant_id, action_key: `ai:${j.exec_key}`, kind: "manual", target: conv.chat_key, conversation_id: String(p.conversationId), payload: { text: r.reply, messageId: msg.id } });
+              // A fala pertence à última mensagem recebida, não ao job que a
+              // processou. Webhook, varredura e retomada usam a mesma chave.
+              await enqueue(db, { tenant_id: j.tenant_id, action_key: `ai:${p.conversationId}:${r.lastMessageAt}`, kind: "manual", target: conv.chat_key, conversation_id: String(p.conversationId), payload: { text: r.reply, messageId: msg.id } });
               if (r.appointment) {
                 const { scheduleInviteCore } = await import("./invites.server");
                 await scheduleInviteCore(db, { tenantId: j.tenant_id, conversationId: String(p.conversationId), date: r.appointment.date, time: r.appointment.time, durationMin: r.appointment.durationMin, title: r.appointment.title, actor: "Gabi" }).catch((e: Error) => console.error("convite Gabi:", e.message));

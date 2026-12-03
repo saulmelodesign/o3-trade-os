@@ -166,7 +166,7 @@ describe("origem Meta no CRM", () => {
   });
 });
 
-import { cleanClosers, closerRules, handoffFromNote, handoffNote, DEFAULT_BOOKING } from "../revenue-core";
+import { cleanClosers, closerRules, handoffFromNote, handoffNote, withGabiHeart, DEFAULT_BOOKING } from "../revenue-core";
 describe("agenda dos closers", () => {
   const id = "a1b2c3d4-0000-4000-8000-000000000001";
   it("limpa configuração e herda regras gerais", () => {
@@ -181,5 +181,12 @@ describe("agenda dos closers", () => {
     const n = handoffNote("Quer começar este mês; ofereci reunião com a Juliana.")!;
     expect(handoffFromNote(n)).toBe("Quer começar este mês; ofereci reunião com a Juliana.");
     expect(handoffFromNote("outra nota")).toBeNull();
+  });
+});
+
+describe("assinatura da Gabi", () => {
+  it("troca a cor anterior e não duplica a assinatura", () => {
+    expect(withGabiHeart("Olá! 💙")).toBe("Olá! 💜");
+    expect(withGabiHeart(withGabiHeart("Olá!"))).toBe("Olá! 💜");
   });
 });
