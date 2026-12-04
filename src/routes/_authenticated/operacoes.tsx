@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { Page, PageHeading, Section, Badge } from "@/components/revenue/page";
 import { Button } from "@/components/ui/button";
+import { TASK_TEMPLATES } from "@/lib/task-templates";
 import { Input } from "@/components/ui/input";
 import { ErrorState, LoadingState } from "@/components/revenue/states";
 import {
@@ -836,6 +837,15 @@ function CaseEditor({
                     } catch {}
                   }}
                 >
+                  <select aria-label="Modelo de tarefa" className={selectClass + " w-full"} defaultValue="" onChange={(e) => {
+                    const model = TASK_TEMPLATES.find((t) => t.id === e.target.value);
+                    if (model) setTaskTitle(model.title);
+                  }}>
+                    <option value="">Escolher modelo de tarefa</option>
+                    {[...new Set(TASK_TEMPLATES.map((t) => t.group))].map((group) => <optgroup key={group} label={group}>
+                      {TASK_TEMPLATES.filter((t) => t.group === group).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                    </optgroup>)}
+                  </select>
                   <Input
                     className="min-w-48 flex-1"
                     required

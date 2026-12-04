@@ -9,6 +9,7 @@ import { crmOwners } from "@/lib/company.functions";
 import { toggleTask } from "@/lib/crm.functions";
 import { deleteTask, saveTask, taskLookup } from "@/lib/tasks.functions";
 import { dueFromForm, dueToForm, formatDue, taskBucket } from "@/lib/tasks-core";
+import { TASK_TEMPLATES, taskTemplateDate } from "@/lib/task-templates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,23 +47,25 @@ export function TaskDialog({
   onOpenChange,
   task,
   context,
+  templateId,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   task?: TaskItem | null;
   context?: TaskContext;
+  templateId?: string | null;
 }) {
   const tenant = useActiveTenant();
   const save = useServerFn(saveTask);
   const qc = useQueryClient();
   const owners = useOwners();
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState(() => init(task, context));
+  const [form, setForm] = useState(() => init(task, context, templateId));
   useEffect(() => {
-    if (open) setForm(init(task, context));
+    if (open) setForm(init(task, context, templateId));
     // reabre limpo a cada abertura
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, task?.id]);
+  }, [open, task?.id, templateId]);
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -98,6 +101,19 @@ export function TaskDialog({
             }
           }}
         >
+          {!task && <label className="grid gap-1 text-sm">
+            <span className="font-medium">Modelo de tarefa</span>
+            <select className={selectClass} value={form.templateId} onChange={(e) => {
+              const template = TASK_TEMPLATES.find((t) => t.id === e.target.value);
+              set({ templateId: e.target.value, ...(template ? { title: template.title, date: taskTemplateDate(template.dueDays), time: "" } : {}) });
+            }}>
+              <option value="">Criar do zero</option>
+              {[...new Set(TASK_TEMPLATES.map((t) => t.group))].map((group) => <optgroup key={group} label={group}>
+                {TASK_TEMPLATES.filter((t) => t.group === group).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </optgroup>)}
+            </select>
+            <span className="text-xs text-muted-foreground">O modelo preenche título e prazo sugerido. Você pode alterar ambos antes de salvar.</span>
+          </label>}
           <div className="grid gap-1">
             <Label htmlFor="t-title">Tarefa *</Label>
             <Input id="t-title" required autoFocus maxLength={300} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Ligar para confirmar a proposta" />
@@ -138,11 +154,13 @@ export function TaskDialog({
   );
 }
 
-function init(task: TaskItem | null | undefined, ctx?: TaskContext) {
+function init(task: TaskItem | null | undefined, ctx?: TaskContext, templateId?: string | null) {
   const due = dueToForm(task?.due_at ?? null);
+  const template = !task ? TASK_TEMPLATES.find((t) => t.id === templateId) : undefined;
   return {
-    title: task?.title ?? "",
-    date: due.date,
+    templateId: template?.id ?? "",
+    title: task?.title ?? template?.title ?? "",
+    date: template ? taskTemplateDate(template.dueDays) : due.date,
     time: due.time,
     assignee: task?.assignee_id ?? "",
     contact: task ? (task.contact ? { id: task.contact.id, name: task.contact.name } : null) : ctx?.contact ?? null,

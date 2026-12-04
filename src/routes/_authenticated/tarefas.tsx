@@ -2,10 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Search as SearchIcon } from "lucide-react";
+import { Plus, Search as SearchIcon, LibraryBig } from "lucide-react";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { listTasks } from "@/lib/tasks.functions";
 import { TASK_BUCKETS, sortTasks, taskBucket, type TaskBucket } from "@/lib/tasks-core";
+import { TASK_TEMPLATES } from "@/lib/task-templates";
 import { Page, PageHeading } from "@/components/revenue/page";
 import { EmptyState, ErrorState, LoadingState } from "@/components/revenue/states";
 import { TaskDialog, TaskRow, useOwners, type TaskItem } from "@/components/revenue/task-editor";
@@ -30,6 +31,8 @@ function Tasks() {
   const resp = search.resp ?? "me";
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [templateId, setTemplateId] = useState<string | null>(null);
   const owners = useOwners();
   const fn = useServerFn(listTasks);
   const q = useQuery({
@@ -53,7 +56,20 @@ function Tasks() {
   ];
   return (
     <Page>
-      <PageHeading title="Tarefas" actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Nova tarefa</Button>} />
+      <PageHeading title="Tarefas" actions={<>
+        <Button variant="outline" onClick={() => setShowTemplates((v) => !v)}><LibraryBig className="h-4 w-4" />Modelos do HubSpot</Button>
+        <Button onClick={() => { setTemplateId(null); setOpen(true); }}><Plus className="h-4 w-4" />Nova tarefa</Button>
+      </>} />
+      {showTemplates && <section className="mb-5 rounded-xl border bg-card p-4" aria-label="Modelos de tarefa">
+        <h2 className="font-semibold">Modelos de tarefa da Azify</h2>
+        <p className="mb-3 text-xs text-muted-foreground">Baseados nos títulos recorrentes do HubSpot. Escolha um modelo e ajuste o prazo, o responsável e o vínculo antes de criar a tarefa.</p>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {TASK_TEMPLATES.map((template) => <button key={template.id} type="button" onClick={() => { setTemplateId(template.id); setOpen(true); }} className="rounded-lg border p-3 text-left text-sm hover:border-primary hover:bg-accent/40">
+            <span className="block text-[11px] text-muted-foreground">{template.group}</span>
+            <span className="font-medium">{template.title}</span>
+          </button>)}
+        </div>
+      </section>}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label className="flex h-10 w-full items-center gap-2 rounded-lg border bg-card px-3 sm:w-64">
           <SearchIcon className="h-4 w-4 text-muted-foreground" />
@@ -88,7 +104,7 @@ function Tasks() {
           ))}
         </div>
       )}
-      <TaskDialog open={open} onOpenChange={setOpen} />
+      <TaskDialog open={open} onOpenChange={setOpen} templateId={templateId} />
     </Page>
   );
 }
