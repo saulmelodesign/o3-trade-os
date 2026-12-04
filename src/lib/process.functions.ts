@@ -216,7 +216,21 @@ export const listProcessCases = createServerFn({ method: "POST" })
       .order("id")
       .range(f.page * 25, f.page * 25 + 24);
     check(r.error);
-    return { rows: r.data ?? [], total: r.count ?? 0, page: f.page, pageSize: 25 };
+    // Nome da empresa e da oportunidade para o cartão do kanban (mesmo visual do CRM).
+    const rows = r.data ?? [];
+    const coIds = [...new Set(rows.map((x) => x.company_id).filter(Boolean))] as string[];
+    const dealIds = [...new Set(rows.map((x) => x.deal_id).filter(Boolean))] as string[];
+    const [co, dl] = await Promise.all([
+      coIds.length ? sb.from("companies").select("id,name").eq("tenant_id", f.tenantId).in("id", coIds) : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
+      dealIds.length ? sb.from("deals").select("id,title").eq("tenant_id", f.tenantId).in("id", dealIds) : Promise.resolve({ data: [] as { id: string; title: string }[], error: null }),
+    ]);
+    check(co.error); check(dl.error);
+    const coName = new Map((co.data ?? []).map((x) => [x.id, x.name]));
+    const dealTitle = new Map((dl.data ?? []).map((x) => [x.id, x.title]));
+    return {
+      rows: rows.map((x) => ({ ...x, company_name: x.company_id ? coName.get(x.company_id) ?? null : null, deal_title: x.deal_id ? dealTitle.get(x.deal_id) ?? null : null })),
+      total: r.count ?? 0, page: f.page, pageSize: 25,
+    };
   });
 
 // CRM remains the source of truth. Entries become cases only after required intake fields are filled.

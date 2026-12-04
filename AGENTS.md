@@ -59,3 +59,9 @@
 - `notes.company_id` (observação direto na empresa).
 - Pipelines do HubSpot no Azify OS: "Azify - Pipeline de vendas", "Parceiros Azify" e "Ação LaaS" (slug da etapa = ID da etapa no HubSpot), ao lado de "Comercial". O importador casa as colunas "Date entered "Etapa (Pipeline)"" pelo pipeline do cabeçalho.
 - Kanban (Negócios e Operações): navegador flutuante `KanbanNavigator` (kanban-drag.tsx) fixo no rodapé, com setas e mini-mapa arrastável.
+
+## Operações e relatórios (04/12, tarde)
+- Tickets do HubSpot (pipelines Compliance, Jurídico e Onboarding) importados como `process_cases` com `hubspot_id`; as chaves de etapa dos processos batem com as etapas do HubSpot. Ligação: negócio importado pelo `hubspot_id`; senão empresa pelo `hubspot_id`/nome (empresas que faltavam foram criadas). Dono do HubSpot sem usuário no Azify OS fica em `values.responsavel_hubspot`. Tickets de teste ficaram de fora.
+- Kanban de Operações no padrão do CRM (colunas 245px, cartão com selo de situação, empresa, título, oportunidade, prazo e iniciais do responsável). `listProcessCases` devolve `company_name` e `deal_title`. Mover por arraste (com o MoveGate) ou dentro do caso.
+- Filtro "Responsável" do CRM: `OwnerSelect filter` (sem rótulo, altura dos outros filtros).
+- Relatórios → "Reunião Forecast" (padrão; formato do dashboard "Reunião Forecast V2" do HubSpot): regras em `forecast-board-core.ts` (testes), dados em `forecast-board.functions.ts`. Etapas reconhecidas pelo nome ("Reunião agendada", "Proposta enviada"; perdido = `is_lost`), origem agrupada por `sourceGroup`, pipeline de parceiros pelo nome. Metas de Setup/MRR = soma de `sales_goals` do tri; metas de propostas inbound e de parcerias em `tenants.settings.forecastBoard` (botão "Metas do painel", admin/gestor). A aba "Forecast e metas" mantém o relatório anterior.

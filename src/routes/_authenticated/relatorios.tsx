@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
 import { declareForecast, getReport, saveGoal } from "@/lib/reports.functions";
 import { GoalGauges } from "@/components/revenue/goal-gauges";
+import { ForecastMeeting } from "@/components/revenue/forecast-board";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { ALERT_LABELS, type PeriodKind } from "@/lib/forecast-core";
 import { ErrorState, LoadingState, PageTitle } from "@/components/revenue/states";
@@ -39,7 +40,24 @@ const PERIODS: { v: PeriodKind; l: string }[] = [
 const STATUS: Record<string, string> = { aberto: "Aberta", ganho: "Ganha", perdido: "Perdida" };
 const PRIORITY: Record<string, string> = { baixa: "Baixa", media: "Média", alta: "Alta" };
 
+type Tab = "reuniao" | "metas";
 function Reports() {
+  const tenant = useActiveTenant();
+  const [tab, setTab] = useState<Tab>("reuniao");
+  return (
+    <div className="p-6 lg:px-8">
+      <PageTitle title="Relatórios" subtitle={tab === "reuniao" ? "Reunião Forecast · inbound, outbound, parcerias, forecast do trimestre e implantação" : tenant.name} />
+      <div className="mb-6 inline-flex rounded-lg border bg-muted/50 p-0.5" role="tablist" aria-label="Relatórios">
+        {([["reuniao", "Reunião Forecast"], ["metas", "Forecast e metas"]] as [Tab, string][]).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={"rounded-md px-4 py-1.5 text-sm font-medium " + (tab === k ? "bg-card shadow-sm" : "text-muted-foreground")}>{l}</button>
+        ))}
+      </div>
+      {tab === "reuniao" ? <ForecastMeeting /> : <ForecastGoals />}
+    </div>
+  );
+}
+
+function ForecastGoals() {
   const tenant = useActiveTenant();
   const fn = useServerFn(getReport);
   const [f, setF] = useState({
@@ -73,15 +91,8 @@ function Reports() {
   const manage = tenant.role === "admin" || tenant.role === "gestor";
 
   return (
-    <div className="p-6 lg:px-8">
-      <PageTitle
-        title="Relatórios"
-        subtitle={
-          r
-            ? `${r.range.label} · valores em ${r.currency} · atualizado ${new Date(r.generatedAt).toLocaleString("pt-BR")}`
-            : tenant.name
-        }
-      />
+    <div>
+      {r && <p className="mb-3 text-[12px] text-muted-foreground">{`${r.range.label} · valores em ${r.currency} · atualizado ${new Date(r.generatedAt).toLocaleString("pt-BR")}`}</p>}
       <div className="mb-4 flex flex-wrap gap-2">
         <select
           aria-label="Período"

@@ -92,7 +92,7 @@ function Deals() {
           <SearchIcon className="h-4 w-4 text-muted-foreground" />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar contato ou empresa..." aria-label="Buscar oportunidade" className="min-w-0 flex-1 bg-transparent text-[12px] outline-none" />
         </label>
-        <select aria-label="Pipeline" value={q.data?.pipelineId??'all'} onChange={e=>{setPipelineId(e.target.value);setStage("all");}} className="h-10 rounded-lg border bg-card px-3 text-sm">{search.view==='table'&&<option value="all">Todos os pipelines</option>}{q.data?.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><SortSelect value={sort} onChange={setSort} amount/><OwnerSelect required={false} onChange={setOwner}/><select aria-label="Etapa" value={stage} onChange={(e) => setStage(e.target.value)} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
+        <select aria-label="Pipeline" value={q.data?.pipelineId??'all'} onChange={e=>{setPipelineId(e.target.value);setStage("all");}} className="h-10 rounded-lg border bg-card px-3 text-sm">{search.view==='table'&&<option value="all">Todos os pipelines</option>}{q.data?.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><SortSelect value={sort} onChange={setSort} amount/><OwnerSelect filter onChange={setOwner}/><select aria-label="Etapa" value={stage} onChange={(e) => setStage(e.target.value)} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
           <option value="all">Todas as etapas</option>
           {(q.data?.stages ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>

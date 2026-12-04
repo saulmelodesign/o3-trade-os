@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Clock } from "lucide-react";
+import { crmOwners } from "@/lib/company.functions";
+import { Badge, Initials, relDays } from "./page";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { getProcessCase, listProcessCases, processCommand } from "@/lib/process.functions";
@@ -24,12 +27,7 @@ type Values = Record<string, Json>;
 /** Mudança de etapa que depende de campos/pendências: o modal pede o que falta antes de mover. */
 type Gate = { card: CaseRow; stage: ProcessStage; fields: ProcessField[]; values: Values; blockers: string[] };
 
-const RESULT_TONE: Record<string, string> = {
-  approved: "border-t-success",
-  completed: "border-t-success",
-  rejected: "border-t-destructive",
-  cancelled: "border-t-muted-foreground",
-};
+const RESULT_DOT: Record<string, string> = { approved: "bg-success", completed: "bg-success", rejected: "bg-destructive", cancelled: "bg-muted-foreground" };
 
 export function OperationsBoard(props: Props) {
   const [drag, setDrag] = useState<CaseRow | null>(null);
@@ -40,6 +38,9 @@ export function OperationsBoard(props: Props) {
   const loadCase = useServerFn(getProcessCase);
   const qc = useQueryClient();
   const board = useKanbanScroller(!!drag);
+  const ownersFn = useServerFn(crmOwners);
+  const ownersQ = useQuery({ queryKey: ["crm-owners", props.tenantId], queryFn: () => ownersFn({ data: { tenantId: props.tenantId } }), staleTime: 60000 });
+  const owners = new Map((ownersQ.data ?? []).map((o) => [o.id, o.name]));
 
   async function commit(c: CaseRow, stage: string, values?: Values) {
     setMoving(c.id);
@@ -85,11 +86,13 @@ export function OperationsBoard(props: Props) {
       <div ref={board.ref} id="kanban" className="flex items-start gap-4 overflow-x-auto pb-16" aria-label="Kanban de operações">
         {props.stages
           .filter((s) => !props.filters.stage || props.filters.stage === s.key)
-          .map((stage) => (
+          .map((stage, index) => (
             <Column
               key={props.definitionId + stage.key}
               {...props}
               stage={stage}
+              index={index}
+              owners={owners}
               drag={drag}
               over={over === stage.key}
               moving={moving}
@@ -143,12 +146,25 @@ function MoveGate({ gate, busy, onClose, onConfirm, onOpen }: { gate: Gate | nul
   );
 }
 
+const DOT = ["bg-primary", "bg-secondary-foreground", "bg-warning", "bg-destructive", "bg-success", "bg-muted-foreground"];
+const STATUS: Record<string, { label: string; tone: "blue" | "green" | "orange" | "red" }> = {
+  open: { label: "Em andamento", tone: "blue" },
+  approved: { label: "Aprovado", tone: "green" },
+  completed: { label: "Concluído", tone: "green" },
+  rejected: { label: "Negado", tone: "red" },
+  cancelled: { label: "Cancelado", tone: "orange" },
+};
+type BoardRow = CaseRow & { company_name?: string | null; deal_title?: string | null };
+
+/** Coluna no mesmo padrão do kanban de oportunidades do CRM. */
 function Column(
   p: Props & {
     stage: ProcessStage;
+    index: number;
     drag: CaseRow | null;
     over: boolean;
     moving: string | null;
+    owners: Map<string, string>;
     onDrag: (c: CaseRow | null) => void;
     onOver: (on: boolean) => void;
     onDrop: () => void;
@@ -162,7 +178,7 @@ function Column(
     queryFn: ({ pageParam }) => load({ data: { tenantId: p.tenantId, definitionId: p.definitionId, ...p.filters, stage: p.stage.key, page: pageParam } }),
     getNextPageParam: (r) => ((r.page + 1) * r.pageSize < r.total ? r.page + 1 : undefined),
   });
-  const cards = q.data?.pages.flatMap((x) => x.rows) ?? [];
+  const cards = (q.data?.pages.flatMap((x) => x.rows) ?? []) as BoardRow[];
   const target = !!p.drag && p.drag.stage_key !== p.stage.key;
   const required = p.fields.filter((f) => !f.archived && f.required_stages.includes(p.stage.key)).length;
   return (
@@ -173,56 +189,60 @@ function Column(
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) p.onOver(false); }}
       onDrop={(e) => { e.preventDefault(); p.onDrop(); }}
       className={cn(
-        "w-72 shrink-0 rounded-xl border border-t-4 border-t-transparent bg-muted/30 p-3 transition-colors",
-        p.stage.result && RESULT_TONE[p.stage.result],
+        "w-[245px] shrink-0 rounded-[11px] border bg-muted/50 p-3 transition-colors",
         target && "border-dashed",
         p.over && "border-primary bg-primary/5 ring-2 ring-primary/30",
       )}
     >
-      <h3 className="mb-3 flex justify-between gap-2 text-sm font-semibold">
-        {p.stage.label}
-        <span>{q.data?.pages[0]?.total ?? "—"}</span>
-      </h3>
-      {required > 0 && <p className="-mt-2 mb-3 text-[11px] text-muted-foreground">{required} campo{required > 1 ? "s" : ""} obrigatório{required > 1 ? "s" : ""} para entrar</p>}
-      <div className="min-h-16 space-y-3">
+      <div className="mb-4 px-1">
+        <div className="flex items-center justify-between text-[11px] font-semibold">
+          <span className="flex items-center gap-2"><i className={cn("h-1.5 w-1.5 rounded-full", p.stage.result ? RESULT_DOT[p.stage.result] ?? DOT[5] : DOT[p.index % DOT.length])} />{p.stage.label}</span>
+          <span className="font-normal text-muted-foreground">{q.data?.pages[0]?.total ?? "—"}</span>
+        </div>
+        <p className="mt-1.5 text-[10px] text-muted-foreground">{required > 0 ? `${required} campo${required > 1 ? "s" : ""} obrigatório${required > 1 ? "s" : ""} para entrar` : p.stage.result ? "Etapa final" : "Sem campos obrigatórios"}</p>
+      </div>
+      <div className="min-h-16 space-y-2.5">
+        {p.over && <div className="rounded-[10px] border-2 border-dashed border-primary/40 py-6 text-center text-[10px] text-primary">Soltar aqui</div>}
         {q.isLoading ? (
-          <p className="text-xs">Carregando…</p>
+          <p className="px-1 text-[11px] text-muted-foreground">Carregando…</p>
         ) : q.error ? (
           <p role="alert" className="text-xs text-destructive">{(q.error as Error).message}</p>
         ) : !cards.length ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">{p.over ? "Soltar aqui" : "Nenhum caso nesta etapa"}</p>
+          !p.over && <p className="py-6 text-center text-[11px] text-muted-foreground">Nenhum caso nesta etapa</p>
         ) : (
-          cards.map((c) => (
-            <article
-              key={c.id}
-              draggable={p.editable && !p.moving}
-              onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); p.onDrag(c); }}
-              onDragEnd={() => { p.onDrag(null); p.onOver(false); }}
-              className={cn(
-                "rounded-lg border bg-card p-4 shadow-sm transition",
-                p.editable && "cursor-grab active:cursor-grabbing hover:shadow-md",
-                p.drag?.id === c.id && "opacity-40",
-                p.moving === c.id && "animate-pulse",
-              )}
-            >
-              <button onClick={() => p.onOpen(c.id)} className="text-left font-semibold text-primary hover:underline">{c.title}</button>
-              <p className="mt-2 text-xs text-muted-foreground">Prioridade: {c.priority}</p>
-              <p className="text-xs text-muted-foreground">{c.due_at ? `Prazo: ${new Date(c.due_at + "T12:00:00").toLocaleDateString("pt-BR")}` : "Sem prazo definido"}</p>
-              {p.editable && (
-                <select
-                  aria-label={`Mover ${c.title}`}
-                  value={c.stage_key}
-                  disabled={!!p.moving}
-                  className="mt-3 h-8 w-full rounded border bg-background text-xs"
-                  onChange={(e) => void p.onMove(c, e.target.value)}
-                >
-                  {p.stages.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                </select>
-              )}
-            </article>
-          ))
+          cards.map((c) => {
+            const st = STATUS[c.status] ?? STATUS.open;
+            const owner = (c.owner_id && p.owners.get(c.owner_id)) || (typeof c.values?.responsavel_hubspot === "string" ? c.values.responsavel_hubspot : null);
+            return (
+              <article
+                key={c.id}
+                role="button"
+                tabIndex={0}
+                draggable={p.editable && !p.moving}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); p.onDrag(c); }}
+                onDragEnd={() => { p.onDrag(null); p.onOver(false); }}
+                onClick={() => p.onOpen(c.id)}
+                onKeyDown={(e) => { if (e.key === "Enter") p.onOpen(c.id); }}
+                className={cn(
+                  "block rounded-[10px] border bg-card p-4 shadow-sm transition hover:-translate-y-px hover:shadow-md",
+                  p.editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                  p.drag?.id === c.id && "opacity-40",
+                  p.moving === c.id && "animate-pulse",
+                )}
+              >
+                <div className="flex items-center justify-between gap-2"><Badge tone={st.tone}>{st.label}</Badge>{c.priority === "alta" || c.priority === "urgente" ? <span className="text-[10px] font-medium text-destructive">{c.priority === "urgente" ? "Urgente" : "Alta"}</span> : null}</div>
+                <p className="mt-3 text-[12px] font-semibold">{c.company_name ?? c.title}</p>
+                <p className="line-clamp-2 text-[10px] text-muted-foreground">{c.company_name ? c.title : "—"}</p>
+                {c.deal_title && <p className="mt-2 truncate text-[10px] text-primary">Oportunidade: {c.deal_title}</p>}
+                <div className="mt-3 flex items-center justify-between border-t pt-3 text-[9px] text-muted-foreground">
+                  <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{c.due_at ? `Prazo ${new Date(c.due_at + "T12:00:00").toLocaleDateString("pt-BR")}` : relDays(c.updated_at ?? c.created_at)}</span>
+                  <span className="flex items-center gap-1.5" title={owner ?? "Sem responsável"}>{owner && <span className="max-w-20 truncate">{owner.split(" ")[0]}</span>}<Initials name={owner ?? "?"} className="h-6 w-6 text-[9px]" /></span>
+                </div>
+              </article>
+            );
+          })
         )}
-        {q.hasNextPage && <Button variant="outline" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Carregar mais</Button>}
+        {q.hasNextPage && <button onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage} className="w-full rounded-lg border border-dashed py-2 text-[10px] text-muted-foreground hover:bg-card hover:text-primary">{q.isFetchingNextPage ? "Carregando…" : "Carregar mais"}</button>}
       </div>
     </section>
   );

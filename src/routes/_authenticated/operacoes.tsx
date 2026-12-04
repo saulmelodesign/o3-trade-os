@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Plus, Settings2, Upload } from "lucide-react";
+import { ArrowLeft, LayoutGrid, List, Plus, Search as SearchIcon, Settings2, Upload } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { Page, PageHeading, Section, Badge } from "@/components/revenue/page";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/_authenticated/operacoes")({
   component: Operations,
 });
 const selectClass = "h-9 w-full rounded-lg border bg-background px-2 text-sm";
+const filterClass = "h-10 rounded-lg border bg-card px-3 text-[12px]";
 
 function ComplianceInbox({definitionId,edit,onStart}:{definitionId:string;edit:boolean;onStart:(d:{id:string;title:string})=>void}){
  const tenant=useActiveTenant(),load=useServerFn(complianceIntake);const[page,setPage]=useState(0);
@@ -201,45 +203,21 @@ function Operations() {
       ) : (
         <>
           {def.kind==='compliance'&&<ComplianceInbox definitionId={def.id} edit={edit} onStart={d=>{setIntake(d);setCreate(true);}}/>}
-          <div className="mb-4 grid gap-2 md:grid-cols-4">
-            <Input
-              aria-label="Buscar caso"
-              placeholder="Buscar caso…"
-              value={f.q}
-              onChange={(e) => setF({ ...f, q: e.target.value, page: 0 })}
-            />
-            <select
-              aria-label="Etapa"
-              className={selectClass}
-              value={f.stage}
-              onChange={(e) => setF({ ...f, stage: e.target.value, page: 0 })}
-            >
+          {/* Barra de filtros no mesmo padrão do CRM e oportunidades. */}
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <label className="flex h-10 w-full items-center gap-2 rounded-lg border bg-card px-3 sm:w-56">
+              <SearchIcon className="h-4 w-4 text-muted-foreground" />
+              <input aria-label="Buscar caso" placeholder="Buscar caso…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value, page: 0 })} className="min-w-0 flex-1 bg-transparent text-[12px] outline-none" />
+            </label>
+            <select aria-label="Etapa" className={filterClass} value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value, page: 0 })}>
               <option value="">Todas as etapas</option>
-              {def.stages.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
+              {def.stages.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
-            <select
-              aria-label="Responsável"
-              className={selectClass}
-              value={f.owner}
-              onChange={(e) => setF({ ...f, owner: e.target.value, page: 0 })}
-            >
+            <select aria-label="Responsável" className={filterClass} value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value, page: 0 })}>
               <option value="">Todos os responsáveis</option>
-              {cfg.members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
+              {cfg.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
-            <select
-              aria-label="Situação"
-              className={selectClass}
-              value={f.status}
-              onChange={(e) => setF({ ...f, status: e.target.value, page: 0 })}
-            >
+            <select aria-label="Situação" className={filterClass} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value, page: 0 })}>
               <option value="">Todas as situações</option>
               <option value="open">Em andamento</option>
               <option value="approved">Aprovados</option>
@@ -247,10 +225,19 @@ function Operations() {
               <option value="completed">Concluídos</option>
               <option value="cancelled">Cancelados</option>
             </select>
+            <div className="ml-auto flex items-center gap-3">
+              <span className="text-[12px] text-muted-foreground">{rows.data?.total ?? 0} casos em {def.label}</span>
+              <div className="inline-flex rounded-lg border bg-muted/50 p-0.5">
+                <button aria-label="Quadro" aria-pressed={view === "board"} onClick={() => setView("board")} className={cn("rounded-md p-2", view === "board" && "bg-card shadow-sm")}><LayoutGrid className="h-4 w-4" /></button>
+                <button aria-label="Lista" aria-pressed={view === "list"} onClick={() => setView("list")} className={cn("rounded-md p-2", view === "list" && "bg-card shadow-sm")}><List className="h-4 w-4" /></button>
+              </div>
+            </div>
           </div>
+          {view === "board" ? (
+            <OperationsBoard stages={def.stages} fields={fields} definitionId={def.id} tenantId={tenant.id} filters={{q:f.q,owner:f.owner,status:f.status,dealId:search.deal,stage:f.stage}} editable={edit} onOpen={id=>navigate({search:{case:id,deal:search.deal}})}/>
+          ) : (
           <Section title={def.label} actions={<Badge>{rows.data?.total ?? 0} casos</Badge>}>
-            <div className="mb-4 flex gap-2"><Button variant={view==='board'?'default':'outline'} onClick={()=>setView('board')}>Kanban</Button><Button variant={view==='list'?'default':'outline'} onClick={()=>setView('list')}>Lista</Button></div>
-            {view==="board"?<OperationsBoard stages={def.stages} fields={fields} definitionId={def.id} tenantId={tenant.id} filters={{q:f.q,owner:f.owner,status:f.status,dealId:search.deal,stage:f.stage}} editable={edit} onOpen={id=>navigate({search:{case:id,deal:search.deal}})}/> : rows.isLoading ? (
+            {rows.isLoading ? (
               <LoadingState />
             ) : rows.error ? (
               <ErrorState message={(rows.error as Error).message} />
@@ -317,6 +304,7 @@ function Operations() {
               onChange={(page) => setF({ ...f, page })}
             />}
           </Section>
+          )}
         </>
       )}
     </Page>
