@@ -221,15 +221,16 @@ export const getLead = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!c) return null;
-    const [notes, tasks, deals, abm, conversions] = await Promise.all([
+    const [notes, tasks, deals, abm, conversions, convs] = await Promise.all([
       sb.from("notes").select("id,body,created_at,deal_id").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }),
       sb.from("tasks").select("id,title,due_at,done,assignee_id,contact_id,deal_id,created_at,contact:contacts(id,name),deal:deals(id,title)").eq("tenant_id", data.tenantId).eq("contact_id", data.id).is("process_case_id", null).order("created_at", { ascending: false }),
-      sb.from("deal_contacts").select("is_primary,deal:deals(id,title,amount,stage:stages(name))").eq("tenant_id", data.tenantId).eq("contact_id", data.id),
+      sb.from("deal_contacts").select("is_primary,deal:deals(id,title,amount,mrr_amount,status,expected_close_at,stage:stages(name))").eq("tenant_id", data.tenantId).eq("contact_id", data.id),
       sb.from("abm_accounts").select("id,wave,cluster,phase").eq("tenant_id", data.tenantId).eq("primary_contact_id", data.id),
       sb.from("form_submissions").select("id,created_at,origin,data,source").eq("tenant_id", data.tenantId).eq("contact_id", data.id).order("created_at", { ascending: false }).limit(20),
+      sb.from("conversations").select("id,last_message_at").eq("tenant_id", data.tenantId).eq("contact_id", data.id).eq("is_group", false).order("last_message_at", { ascending: false }).limit(1),
     ]);
     const address = Array.isArray(c.address) ? c.address[0] ?? null : c.address;
-    return { ...c, address, notes: notes.data ?? [], tasks: tasks.data ?? [], deals: deals.data ?? [], abm: abm.data ?? [], conversions: conversions.data ?? [] };
+    return { ...c, address, notes: notes.data ?? [], tasks: tasks.data ?? [], deals: deals.data ?? [], abm: abm.data ?? [], conversions: conversions.data ?? [], conversationId: convs.data?.[0]?.id ?? null };
   });
 
 async function findOrCreateCompany(sb: DB, tenantId: string, name: string) {
@@ -417,11 +418,12 @@ export const saveAddress = createServerFn({ method: "POST" })
 
 export const addNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64) || null, dealId: str(i.dealId, 64) || null, body: str(i.body, 5000) }))
+  .inputValidator((i: Record<string, unknown>) => ({ tenantId: str(i.tenantId, 64), contactId: str(i.contactId, 64) || null, dealId: str(i.dealId, 64) || null, companyId: str(i.companyId, 64) || null, body: str(i.body, 5000) }))
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.tenantId);
     if (!data.body) throw new Error("Escreva a anotação");
-    const { error } = await context.supabase.from("notes").insert({ tenant_id: data.tenantId, contact_id: data.contactId, deal_id: data.dealId, body: data.body, author_id: context.userId });
+    if (data.companyId) { const { data: co } = await context.supabase.from("companies").select("id").eq("tenant_id", data.tenantId).eq("id", data.companyId).maybeSingle(); if (!co) throw new Error("Empresa não encontrada"); }
+    const { error } = await context.supabase.from("notes").insert({ tenant_id: data.tenantId, contact_id: data.contactId, deal_id: data.dealId, body: data.body, author_id: context.userId, ...(data.companyId ? { company_id: data.companyId } : {}) } as never);
     if (error) throw new Error(error.message);
     await context.supabase.from("activities").insert({ tenant_id: data.tenantId, contact_id: data.contactId, deal_id: data.dealId, kind: "note", description: "Anotação adicionada", actor_id: context.userId });
     return { ok: true };
@@ -524,7 +526,13 @@ export const updateDeal = createServerFn({ method: "POST" })
     await assertMember(sb, data.tenantId);
     const patch: Database["public"]["Tables"]["deals"]["Update"] = { updated_at: new Date().toISOString() };
     if(data.ownerId!==undefined){const m=await sb.from('memberships').select('user_id').eq('tenant_id',data.tenantId).eq('user_id',data.ownerId).eq('status','active').single();if(m.error||!m.data)throw new Error('Escolha um responsável ativo da plataforma');const p=await sb.from('profiles').select('display_name,email').eq('id',data.ownerId).maybeSingle();patch.owner_id=data.ownerId;patch.owner_name=p.data?.display_name||p.data?.email||'Usuário da plataforma';}
-    if (data.stageId) patch.stage_id = data.stageId;
+    if (data.stageId) {
+      // Regra de movimentação (estilo HubSpot): campos exigidos pela etapa de destino precisam estar preenchidos.
+      const { dealStageMissing } = await import("./crm-properties.functions");
+      const missing = await dealStageMissing(data.tenantId, data.id, data.stageId);
+      if (missing.length) throw new Error(`Preencha antes de mover: ${missing.map((f) => f.label).join(", ")}`);
+      patch.stage_id = data.stageId;
+    }
     if (data.title !== undefined) { if (!data.title) throw new Error("Título obrigatório"); patch.title = data.title; }
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.nextStep !== undefined) patch.next_step = data.nextStep || null;

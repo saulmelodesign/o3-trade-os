@@ -183,6 +183,13 @@
       "when": 1796342400000,
       "tag": "0025_select_field_options",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796428800000,
+      "tag": "0026_crm_properties_hubspot",
+      "breakpoints": true
     }
   ]
 }

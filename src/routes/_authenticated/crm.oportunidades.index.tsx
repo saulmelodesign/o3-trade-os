@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { LayoutGrid, List, Search as SearchIcon, Download, Plus, Clock, MoreHorizontal } from "lucide-react";
-import { createDeal, createLead, listDeals, updateDeal } from "@/lib/crm.functions";
+import { createDeal, createLead, listDeals } from "@/lib/crm.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useRows } from "@/hooks/use-rows";
 import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useAutoScroll } from "@/components/revenue/kanban-drag";
+import { useDealStageGate } from "@/components/revenue/deal-stage-gate";
 import { ShieldCheck } from "lucide-react";
 
 type Search = { period: Period; status: "open" | "all"; view: "kanban" | "table" };
@@ -45,7 +46,6 @@ function Deals() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const fn = useServerFn(listDeals);
-  const move = useServerFn(updateDeal);
   const qc = useQueryClient();
   const [term, setTerm] = useState("");
   const [stage, setStage] = useState("all");
@@ -54,6 +54,7 @@ function Deals() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<string | null>(null);
   const scroller = useAutoScroll(!!dragId);
+  const stageGate = useDealStageGate();
   const key = ["deals", tenant.id, search.period, search.status,pipelineId,search.view,sort];
   const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status,pipelineId:pipelineId||(search.view==='table'?'all':null),sort } }) });
 
@@ -65,7 +66,12 @@ function Deals() {
     if (!prev || !deal || deal.stage_id === stageId) return;
     const st = prev.stages.find((s) => s.id === stageId);
     qc.setQueryData(key, { ...prev, rows: prev.rows.map((d) => d.id === dealId ? { ...d, stage_id: stageId, stage: st ? { ...(d.stage as object), id: st.id, name: st.name } as typeof d.stage : d.stage } : d) });
-    try { await move({ data: { tenantId: tenant.id, id: dealId, stageId } }); toast.success(`Movida para ${st?.name ?? "nova etapa"}`); qc.invalidateQueries(); }
+    // Regra de movimentação: se a etapa exige propriedades (ou motivo de perda), o modal pede antes de mover.
+    try {
+      const moved = st ? await stageGate.request({ id: dealId, title: deal.title, loss_reason: (deal as { loss_reason?: string | null }).loss_reason }, st, () => void qc.invalidateQueries()) : false;
+      if (moved) { toast.success(`Movida para ${st?.name ?? "nova etapa"}`); void qc.invalidateQueries(); }
+      else qc.setQueryData(key, prev);
+    }
     catch (e) { qc.setQueryData(key, prev); toast.error((e as Error).message); }
   }
   const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -160,6 +166,7 @@ function Deals() {
         </div>
       )}
       <NewDealDialog pipelineId={q.data?.pipelineId??undefined} open={newOpen} onOpenChange={setNewOpen} />
+      {stageGate.dialog}
     </Page>
   );
 }
