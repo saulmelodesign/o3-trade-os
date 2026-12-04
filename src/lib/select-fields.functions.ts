@@ -11,6 +11,7 @@ type ValueRow = { tenant_id: string; field_id: string; record_id: string; value:
 type OptionRow = SelectOption & { id: string; tenant_id: string; crm_field_id: string | null; process_field_id: string | null; created_at: string };
 type T<R> = { Row: R; Insert: Partial<R>; Update: Partial<R>; Relationships: [] };
 type SelectDB = { public: { Tables: { crm_select_fields: T<SelectField>; select_field_options: T<OptionRow>; crm_select_values: T<ValueRow> }; Views: Record<string, never>; Functions: { select_option_counts: { Args: { _tenant: string; _kind: string; _field: string }; Returns: { internal_name: string; usage_count: number }[] }; save_select_options: { Args: { _tenant: string; _kind: string; _field: string; _options: Json }; Returns: void } }; Enums: Record<string, never>; CompositeTypes: Record<string, never> } };
+const isSelectType = (f: SelectField) => { const t = (f as SelectField & { field_type?: string }).field_type; return !t || t === "select" || t === "multiselect"; };
 const db = async () => { const { supabaseAdmin } = await import("@/integrations/supabase/client.server"); return supabaseAdmin as unknown as SupabaseClient<SelectDB>; };
 const userDb = (sb: SupabaseClient<Database>) => sb as unknown as SupabaseClient<SelectDB>;
 const uuid = (x: unknown) => { if (typeof x !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x)) throw new Error("Identificador inválido"); return x; };
@@ -44,6 +45,7 @@ export const getCrmSelectFields = createServerFn({ method: "POST" }).middleware(
     await access(context.supabase, data.tenantId);
     if (data.recordId) await recordExists(data.tenantId, data.recordId, data.entity);
     const fields = await (await db()).from("crm_select_fields").select("*").eq("tenant_id", data.tenantId).eq("entity_type", data.entity).order("created_at"); error(fields.error);
+    if (fields.data) fields.data = fields.data.filter(isSelectType);
     const ids = (fields.data ?? []).map(f => f.id);
     if (!ids.length) return { fields: [] as SelectField[], options: [] as OptionRow[], values: [] as ValueRow[] };
     const [options, values] = await Promise.all([
@@ -122,6 +124,8 @@ export const saveCrmSelectValue = createServerFn({ method: "POST" }).middleware(
 export async function publicContactSelectFields(tenantId: string, fieldIds: string[]) {
   if (!fieldIds.length) return [];
   const fields = await (await db()).from("crm_select_fields").select("*").eq("tenant_id", tenantId).eq("entity_type", "contact").eq("archived", false).in("id", fieldIds); error(fields.error);
+  // Desde a 0026 o catálogo tem outros tipos; formulário público só usa campos de seleção.
+  if (fields.data) fields.data = fields.data.filter(isSelectType);
   const ids = (fields.data ?? []).map(f => f.id);
   if (!ids.length) return [];
   const options = await (await db()).from("select_field_options").select("crm_field_id,internal_name,label,position").eq("tenant_id", tenantId).eq("in_forms", true).eq("archived", false).in("crm_field_id", ids).order("position"); error(options.error);

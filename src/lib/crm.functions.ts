@@ -61,7 +61,7 @@ async function openStageIds(sb: DB, tenantId: string) {
 function dealsQuery(sb: DB, s: Scope, stageIds: string[] | null) {
   let q = sb
     .from("deals")
-    .select("id,title,amount,setup_amount,mrr_amount,pipeline_id,owner_id,currency,owner_name,expected_close_at,next_step,created_at,updated_at,source,stage_id,stage:stages(id,name,slug,position,is_won,is_lost),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name),company:companies(id,name)", { count: "exact" })
+    .select("id,title,amount,setup_amount,mrr_amount,pipeline_id,owner_id,currency,owner_name,expected_close_at,next_step,created_at,updated_at,source,loss_reason,stage_id,stage:stages(id,name,slug,position,is_won,is_lost),contact:contacts!deals_tenant_id_primary_contact_id_fkey(id,name),company:companies(id,name)", { count: "exact" })
     .eq("tenant_id", s.tenantId);
   const since = periodSince(s.period ?? "all");
   if (since) q = q.gte("created_at", since);

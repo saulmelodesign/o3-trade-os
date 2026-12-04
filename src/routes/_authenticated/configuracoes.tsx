@@ -25,15 +25,21 @@ import { createTeamUser, resetTeamPassword, updateTeamMember } from "@/lib/team.
 import { SenderSettings } from "./email";
 import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, saveConversionNotify, setBudget } from "@/lib/revenue.functions";
 import { NotificationsSettingsSection } from "@/components/revenue/notifications-settings";
-import { CrmSelectFieldsSettings } from "@/components/revenue/crm-select-fields";
+import { PropertiesSettings } from "@/components/revenue/properties-settings";
+import { HubspotImport } from "@/components/revenue/hubspot-import";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
+  validateSearch: (s: Record<string, unknown>): { tab?: string; entity?: "contact" | "company" | "deal" } => ({
+    tab: typeof s.tab === "string" ? s.tab : undefined,
+    entity: s.entity === "contact" || s.entity === "company" || s.entity === "deal" ? s.entity : undefined,
+  }),
   head: () => ({ meta: [{ title: "Configurações — Azify Revenue" }, { name: "description", content: "Empresa, usuários e pipeline." }] }),
   component: Settings,
 });
 
 function Settings() {
-  const [section,setSection]=useState("geral");const [pipeline,setPipeline]=useState("");
+  const search = Route.useSearch();
+  const [section,setSection]=useState(search.tab==="campos"?"propriedades":search.tab??"geral");const [pipeline,setPipeline]=useState("");
   const tenant = useActiveTenant();
   const fn = useServerFn(getSettings);
   const rename = useServerFn(renameStage);
@@ -43,7 +49,7 @@ function Settings() {
   return (
     <div className="p-6 lg:px-8">
       <PageTitle title="Configurações" subtitle={`Integrações, equipe e regras da ${tenant.name}.`} />
-      <nav aria-label="Seções de configurações" className="mb-6 flex flex-wrap gap-2 border-b pb-4">{[['geral','Geral'],['privacidade','Privacidade e LGPD'],['marca','Marca'],['equipe','Usuários'],['whatsapp','WhatsApp'],['assistente','Assistente inteligente'],['email','E-mail'],['operacao','Operação'],['campos','Campos'],['pipeline','Pipeline'],['notificacoes','Notificações'],['conta','Minha conta']].map(([id,label])=><Button key={id} variant={section===id?'default':'ghost'} onClick={()=>setSection(id)}>{label}</Button>)}</nav>
+      <nav aria-label="Seções de configurações" className="mb-6 flex flex-wrap gap-2 border-b pb-4">{[['geral','Geral'],['privacidade','Privacidade e LGPD'],['marca','Marca'],['equipe','Usuários'],['whatsapp','WhatsApp'],['assistente','Assistente inteligente'],['email','E-mail'],['operacao','Operação'],['propriedades','Propriedades'],['importar','Importar do HubSpot'],['pipeline','Pipeline'],['notificacoes','Notificações'],['conta','Minha conta']].map(([id,label])=><Button key={id} variant={section===id?'default':'ghost'} onClick={()=>setSection(id)}>{label}</Button>)}</nav>
       {section==='assistente'&&<AssistantSettings/>}
       {section==='conta'&&<AccountSettings/>}
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
@@ -64,7 +70,8 @@ function Settings() {
           {section==='marca'&&<BrandSettingsSection/>}
           {section==='email'&&<div className="lg:col-span-2"><SenderSettings/></div>}
           {section==='operacao'&&<OpsSection/>}
-          {section==='campos'&&<CrmSelectFieldsSettings/>}
+          {section==='propriedades'&&<PropertiesSettings initialEntity={search.entity} stages={q.data.stages.map(s=>({id:s.id,name:s.name,pipeline_id:s.pipeline_id}))}/>}
+          {section==='importar'&&<HubspotImport/>}
           {section==='pipeline'&&<QuarterGoalsSection/>}
           {section==='notificacoes'&&<NotificationsSettingsSection/>}
           {section==='pipeline'&&<section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
