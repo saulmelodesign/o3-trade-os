@@ -3,7 +3,7 @@ import { NATIVE_PROPERTIES, fold, type CrmEntity } from "./crm-properties-core";
 
 /** Destino de uma coluna: "native:<chave>", "prop:<id do campo>", "stage:<id da etapa>", "pipeline" ou "skip". */
 export type Target = string;
-export type FieldRef = { id: string; label: string; source_label: string | null; archived: boolean };
+export type FieldRef = { id: string; label: string; source_label: string | null; archived: boolean; internal_name?: string };
 export type StageRef = { id: string; name: string; pipeline?: string | null };
 
 /** Propriedades da planilha que guardam IDs de associação do HubSpot (viram ligações reais). */
@@ -17,6 +17,46 @@ export const ASSOC_ID_KEYS = new Set<string>([
   ASSOC_KEYS.deal.contactIds, ASSOC_KEYS.deal.companyId, ASSOC_KEYS.deal.ticketIds,
   ASSOC_KEYS.company.dealIds, ASSOC_KEYS.company.contactIds, ASSOC_KEYS.company.ticketIds,
 ]);
+
+// O HubSpot muda alguns títulos entre exportações e a planilha de configuração.
+const HEADER_ALIASES: Partial<Record<CrmEntity, Record<string, string>>> = {
+  company: {
+    "nome de dominio da empresa": "native:domain",
+    "associated contact ids": `field:${ASSOC_KEYS.company.contactIds}`,
+    "associated deal ids": `field:${ASSOC_KEYS.company.dealIds}`,
+  },
+  contact: {
+    "associated company ids": `field:${ASSOC_KEYS.contact.companyIds}`,
+    "associated company ids (primary)": `field:${ASSOC_KEYS.contact.companyIds}`,
+  },
+  deal: {
+    "associated contact ids": `field:${ASSOC_KEYS.deal.contactIds}`,
+    "associated company ids": `field:${ASSOC_KEYS.deal.companyId}`,
+    "associated company ids (primary)": `field:${ASSOC_KEYS.deal.companyId}`,
+  },
+};
+
+/** Sugestão conservadora: preservar o conteúdo bruto quando o tipo não é inequívoco. */
+export function importPropertyType(header: string, samples: string[]) {
+  const values = samples.map((v) => v.trim()).filter(Boolean);
+  const h = fold(header);
+  if (!values.length) return "text" as const;
+  if (/\b(?:id|ids|codigo postal|cep|cnpj|cpf|telefone|whatsapp)\b/i.test(h)) return "text" as const;
+  if (values.some((v) => v.length > 1000 || v.includes("\n"))) return "textarea" as const;
+  if (values.every((v) => /^(?:true|false|sim|não|nao|yes|no)$/i.test(v))) return "boolean" as const;
+  if (values.every((v) => /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/.test(v))) return values.some((v) => v.length > 10) ? "datetime" as const : "date" as const;
+  if (values.every((v) => /^-?(?:R\$\s*)?[\d.,]+$/.test(v))) {
+    if (/\b(?:valor|setup|mrr|acv|ltv|receita|faturamento|tpv|preco|custo|capital|pipeline)\b/i.test(h)) return "currency" as const;
+    return "number" as const;
+  }
+  if (values.every((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))) return "email" as const;
+  if (values.every((v) => /^https?:\/\//i.test(v))) return "url" as const;
+  return "text" as const;
+}
+
+export function isHubspotCalculated(header: string) {
+  return /^(?:date entered|date exited|cumulative time|latest time|tempo |data que entrou|data que saiu|numero de |contagem |probabilidade |fonte de trafego |detalhamento da fonte|dados da fonte|atualizado por|criado por|data da ultima modificacao|hubspot weighted)/i.test(fold(header));
+}
 
 /** "Date entered "Compliance (Azify - Pipeline de vendas)"" → "Compliance". */
 export function stageFromHeader(h: string) {
@@ -39,6 +79,16 @@ export function autoMap(entity: CrmEntity, headers: string[], fields: FieldRef[]
     const nat = natives.find((x) => x.hubspot && fold(x.hubspot) === n);
     if (nat) t = `native:${nat.key}`;
     if (!t) { const f = fields.find((x) => !x.archived && x.source_label && fold(x.source_label) === n) ?? fields.find((x) => !x.archived && fold(x.label) === n); if (f) t = `prop:${f.id}`; }
+    if (!t) {
+      // Quando o arquivo traz as duas listas, a empresa principal determina o vínculo.
+      const hasPrimary = (entity === "contact" || entity === "deal") && n === "associated company ids" && headers.some((x) => fold(x) === "associated company ids (primary)");
+      const alias = hasPrimary ? undefined : HEADER_ALIASES[entity]?.[n];
+      if (alias?.startsWith("native:")) t = alias;
+      else if (alias?.startsWith("field:")) {
+        const f = fields.find((x) => !x.archived && x.internal_name === alias.slice(6));
+        if (f) t = `prop:${f.id}`;
+      }
+    }
     if (!t && entity === "deal") {
       if (n === "pipeline") t = "pipeline";
       // Mesmo nome de etapa existe em vários pipelines: usa o pipeline indicado no cabeçalho.

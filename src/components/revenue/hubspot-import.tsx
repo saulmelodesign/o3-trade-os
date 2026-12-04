@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Upload } from "lucide-react";
 import { useActiveTenant } from "@/hooks/use-tenant";
-import { importContext, importHubspotRows, type ImportResult } from "@/lib/hubspot-import.functions";
+import { importContext, importHubspotRows, prepareHubspotColumns, type ImportResult } from "@/lib/hubspot-import.functions";
 import { autoMap, ownerName } from "@/lib/hubspot-import-core";
 import { ENTITY_LABEL, NATIVE_PROPERTIES, fold, type CrmEntity } from "@/lib/crm-properties-core";
 import { readSheetFile, type Sheet } from "@/lib/sheet-reader";
@@ -27,6 +27,7 @@ export function HubspotImport() {
   const [results, setResults] = useState<{ dry: boolean; list: ImportResult[] } | null>(null);
   const ctxFn = useServerFn(importContext);
   const run = useServerFn(importHubspotRows);
+  const prepare = useServerFn(prepareHubspotColumns);
   const ctx = useQuery({ queryKey: ["hubspot-import-ctx", tenant.id, entity], queryFn: () => ctxFn({ data: { tenantId: tenant.id, entity } }) });
   const canEdit = tenant.role === "admin" || tenant.role === "gestor";
 
@@ -45,6 +46,14 @@ export function HubspotImport() {
     try {
       const s = await readSheetFile(file);
       if (!s.rows.length) throw new Error("A planilha está vazia");
+      // Exportações reais podem repetir o mesmo nome de coluna. O mapa usa o cabeçalho como chave.
+      const seen = new Map<string, number>();
+      s.headers = s.headers.map((h, i) => {
+        if (!h) return `Coluna ${i + 1}`;
+        const n = (seen.get(h) ?? 0) + 1;
+        seen.set(h, n);
+        return n === 1 ? h : `${h} [coluna ${i + 1}]`;
+      });
       setSheet(s);
       setResults(null);
       const m = autoMap(entity, s.headers, ctx.data?.fields ?? [], ctx.data?.stages ?? []);
@@ -57,8 +66,27 @@ export function HubspotImport() {
     } catch (e) { toast.error((e as Error).message); }
   }
 
+  async function addMissingFields() {
+    if (!sheet) return;
+    const columns = sheet.headers.map((header, i) => ({ header, i })).filter(({ header, i }) => fill[i] > 0 && !mapping[header]).map(({ header, i }) => {
+      const values = sheet.rows.map((row) => row[i] ?? "").filter((v) => v.trim());
+      return { header, samples: [...values.slice(0, 11), [...values].sort((a, b) => b.length - a.length)[0] ?? ""] };
+    });
+    if (!columns.length) return;
+    setRunning({ dry: true, done: 0 });
+    try {
+      const result = await prepare({ data: { tenantId: tenant.id, entity, columns } });
+      const refreshed = await ctx.refetch();
+      if (refreshed.data) setMapping(autoMap(entity, sheet.headers, refreshed.data.fields, refreshed.data.stages));
+      toast.success(`${result.created} propriedades criadas; confira os tipos antes de importar`);
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setRunning(null); }
+  }
+
   async function start(dry: boolean) {
     if (!sheet) return;
+    if (!Object.values(mapping).includes("native:hubspot_id")) { toast.error("Associe a coluna ID do registro antes de importar"); return; }
+    if (unmappedCount) { toast.error(`Ainda há ${unmappedCount} colunas preenchidas sem destino. Crie ou associe os campos antes de importar.`); return; }
     const rows = sheet.rows.map((r) => Object.fromEntries(Object.keys(mapping).map((h) => [h, r[sheet.headers.indexOf(h)] ?? ""])));
     const list: ImportResult[] = [];
     setRunning({ dry, done: 0 });
@@ -77,7 +105,10 @@ export function HubspotImport() {
   if (!canEdit) return <section className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground lg:col-span-2">Somente administradores e gestores importam dados.</section>;
   const cols = sheet ? sheet.headers.map((h, i) => ({ h, i, n: fill[i] })).filter((c) => c.h && (showEmpty || c.n > 0)) : [];
   const mapped = Object.keys(mapping).length;
+  const filledCount = fill.filter((n) => n > 0).length;
+  const unmappedCount = sheet ? sheet.headers.filter((h, i) => fill[i] > 0 && !mapping[h]).length : 0;
   const ownerMapped = Object.values(mapping).includes("native:owner_id");
+  const idMapped = Object.values(mapping).includes("native:hubspot_id");
   const counts = results ? { criar: results.list.filter((r) => r.action === "criar").length, atualizar: results.list.filter((r) => r.action === "atualizar").length, erro: results.list.filter((r) => r.action === "erro").length } : null;
   const warnGroups = results ? [...results.list.flatMap((r) => r.warnings.map((w) => w.replace(/\d{6,}/g, "#").replace(/"[^"]*"/g, (m) => (m.length > 40 ? '"…"' : m))))].reduce((m, w) => m.set(w, (m.get(w) ?? 0) + 1), new Map<string, number>()) : null;
   return (
@@ -103,9 +134,14 @@ export function HubspotImport() {
         {sheet && (
           <li className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">3. Colunas → propriedades <span className="font-normal text-muted-foreground">({mapped} mapeadas de {sheet.headers.length}; colunas vazias ficam ocultas)</span></p>
+              <p className="text-sm font-medium">3. Colunas → propriedades <span className="font-normal text-muted-foreground">({filledCount - unmappedCount} de {filledCount} colunas preenchidas mapeadas; {unmappedCount} sem destino)</span></p>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} /> Mostrar colunas vazias</label>
             </div>
+            {unmappedCount > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <span>{unmappedCount} colunas preenchidas ainda não têm destino. Crie propriedades adicionais para preservar esses dados e depois confira os tipos em Configurações → Propriedades.</span>
+              <Button type="button" variant="outline" disabled={!!running} onClick={() => void addMissingFields()}>Criar campos faltantes</Button>
+            </div>}
+            {!idMapped && <p role="alert" className="text-sm text-destructive">Associe “ID do registro” ao campo do sistema antes de importar. É esse ID que evita duplicatas e mantém os vínculos.</p>}
             <div className="max-h-[28rem] overflow-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Coluna no arquivo</th><th className="px-3 py-2">Preenchidas</th><th className="px-3 py-2">Exemplo</th><th className="px-3 py-2">Importar como</th></tr></thead>
@@ -148,8 +184,8 @@ export function HubspotImport() {
           <li className="space-y-3">
             <p className="text-sm font-medium">{ownerMapped ? "5" : "4"}. Testar e importar</p>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" disabled={!!running || !mapped} onClick={() => void start(true)}>Testar sem gravar</Button>
-              <Button disabled={!!running || !mapped} onClick={() => { if (window.confirm(`Importar ${sheet.rows.length} ${ENTITY_LABEL[entity].many.toLowerCase()}? Registros com o mesmo ID do HubSpot são atualizados.`)) void start(false); }}>Importar {sheet.rows.length} registros</Button>
+              <Button variant="outline" disabled={!!running || !mapped || !idMapped || !!unmappedCount} onClick={() => void start(true)}>Testar sem gravar</Button>
+              <Button disabled={!!running || !mapped || !idMapped || !!unmappedCount} onClick={() => { if (window.confirm(`Importar ${sheet.rows.length} ${ENTITY_LABEL[entity].many.toLowerCase()}? Registros com o mesmo ID do HubSpot são atualizados.`)) void start(false); }}>Importar {sheet.rows.length} registros</Button>
               {running && <span className="text-sm text-muted-foreground">{running.dry ? "Testando" : "Importando"}… {running.done}/{sheet.rows.length}</span>}
             </div>
             {running && <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${(running.done / sheet.rows.length) * 100}%` }} /></div>}

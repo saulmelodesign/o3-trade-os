@@ -3,9 +3,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { idSchema } from "./ids";
 import type { CrmEntity } from "./crm-properties-core";
+import { fold, slugKey } from "./crm-properties-core";
 import { ensureCrmPresets } from "./crm-properties.functions";
 import type { ImportResult } from "./hubspot-import.server";
 export type { ImportResult };
+import { importPropertyType, isHubspotCalculated } from "./hubspot-import-core";
 
 // Importador do HubSpot (Configurações → Importar do HubSpot). Cada lote chega já lido no navegador
 // (cabeçalho → valor) com o mapeamento de colunas. Grava por hubspot_id (reimportar atualiza),
@@ -91,6 +93,54 @@ export const importContext = createServerFn({ method: "POST" })
         email: u.email,
       })),
     };
+  });
+
+/** Cria as propriedades extras da exportação antes da importação, sem descartar colunas preenchidas. */
+export const prepareHubspotColumns = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: Record<string, unknown>) => ({
+    tenantId: idSchema.parse(i.tenantId),
+    entity: (["contact", "company", "deal"].includes(String(i.entity)) ? i.entity : "contact") as CrmEntity,
+    columns: Array.isArray(i.columns) ? i.columns.slice(0, 500).map((c: unknown) => {
+      const x = c as Record<string, unknown>;
+      return { header: String(x.header ?? "").trim().slice(0, 400), samples: Array.isArray(x.samples) ? x.samples.slice(0, 12).map((v: unknown) => String(v ?? "").slice(0, 20000)) : [] };
+    }) : [],
+  }))
+  .handler(async ({ data, context }) => {
+    await managerAccess(context.supabase as unknown as SupabaseClient, data.tenantId);
+    await ensureCrmPresets(data.tenantId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as SupabaseClient;
+    const query = await db.from("crm_select_fields").select("internal_name,source_label,label,entity_type").eq("tenant_id", data.tenantId).eq("entity_type", data.entity);
+    fail(query.error);
+    const existing = query.data ?? [];
+    const used = new Set(existing.map((f: { internal_name: string }) => f.internal_name));
+    const seen = new Set<string>();
+    const rows: Record<string, unknown>[] = [];
+    for (const col of data.columns) {
+      const normalized = fold(col.header);
+      if (!normalized || !col.samples.some((v: string) => v.trim()) || seen.has(normalized)) continue;
+      seen.add(normalized);
+      if (existing.some((f: { source_label: string | null; label: string }) => fold(f.source_label ?? "") === normalized || fold(f.label) === normalized)) continue;
+      const base = slugKey(col.header);
+      let key = base, n = 2;
+      while (used.has(key)) key = `${base.slice(0, 57)}_${n++}`;
+      used.add(key);
+      const fieldType = importPropertyType(col.header, col.samples);
+      rows.push({
+        tenant_id: data.tenantId, entity_type: data.entity, internal_name: key,
+        label: col.header.slice(0, 120), description: col.header.length > 120 ? col.header : null,
+        source_label: col.header, field_type: fieldType, multiple: false,
+        group_name: "Dados adicionais do HubSpot", position: 2000 + rows.length * 10,
+        read_only: isHubspotCalculated(col.header),
+      });
+    }
+    // Lotes pequenos evitam estourar o tamanho da requisição quando a exportação tem centenas de colunas.
+    for (let i = 0; i < rows.length; i += 50) {
+      const result = await db.from("crm_select_fields").insert(rows.slice(i, i + 50));
+      fail(result.error);
+    }
+    return { created: rows.length };
   });
 
 export const importHubspotRows = createServerFn({ method: "POST" })
