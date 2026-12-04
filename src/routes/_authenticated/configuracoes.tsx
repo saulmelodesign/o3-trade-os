@@ -27,6 +27,7 @@ import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, r
 import { NotificationsSettingsSection } from "@/components/revenue/notifications-settings";
 import { PropertiesSettings } from "@/components/revenue/properties-settings";
 import { HubspotImport } from "@/components/revenue/hubspot-import";
+import { HubspotSync } from "@/components/revenue/hubspot-sync";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; entity?: "contact" | "company" | "deal" } => ({
@@ -71,7 +72,7 @@ function Settings() {
           {section==='email'&&<div className="lg:col-span-2"><SenderSettings/></div>}
           {section==='operacao'&&<OpsSection/>}
           {section==='propriedades'&&<PropertiesSettings initialEntity={search.entity} stages={q.data.stages.map(s=>({id:s.id,name:s.name,pipeline_id:s.pipeline_id}))}/>}
-          {section==='importar'&&<HubspotImport/>}
+          {section==='importar'&&<><HubspotSync/><HubspotImport/></>}
           {section==='pipeline'&&<QuarterGoalsSection/>}
           {section==='notificacoes'&&<NotificationsSettingsSection/>}
           {section==='pipeline'&&<section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
