@@ -41,7 +41,7 @@
 - Agendador único: `MeetingScheduler` (components/revenue/presale-panel.tsx), usado no card "Agenda" da conversa (`ConversationAgenda`: reuniões, remarcar, cancelar, nova) e nos diálogos da página Agenda (Nova reunião / detalhe → Remarcar). Usa `closerSlots` e `bookWithCloser` (conversationId | contactId | appointmentId). Com conversa → `scheduleInviteCore` (convite se `notify`); lead sem conversa → só registra. O antigo InvitePanel e o form "Agendar reunião" sem closer foram removidos; `bookAppointment` segue no servidor sem uso na tela.
 - Página Agenda: semana/lista com filtro e cor por closer; "Configurar" (admin/gestor) reúne regras gerais e closers.
 - Migration 0024 troca a trava de horário da empresa por trava por responsável. Sem ela, dois closers no mesmo horário exato dão conflito (mensagem amigável).
-- Com `handling = "ia"` a caixa de mensagem fica travada (notas internas liberadas); "Assumir conversa" pede confirmação. "Devolver para a assistente" abre resumo editável (`handoffSummaryDraft`) e `setHandling({summary})` grava nota interna `sent_by = "passagem"` com `HANDOFF_PREFIX`; `draftReply` lê a última (14 dias) em `<passagem_da_equipe>`.
+- A caixa de mensagem fica sempre liberada, como nos grupos (a trava com "Assumir conversa" foi retirada em 04/12 a pedido do Saul); o modo muda no cartão Atendimento. "Devolver para a assistente" abre resumo editável (`handoffSummaryDraft`) e `setHandling({summary})` grava nota interna `sent_by = "passagem"` com `HANDOFF_PREFIX`; `draftReply` lê a última (14 dias) em `<passagem_da_equipe>`.
 - Copiloto sugere agendar quando a última `qualification_results.meeting_eligible` é true e não há reunião futura.
 
 ## Tarefas, movimentação e kanban (03/12)
@@ -57,3 +57,5 @@
 - Regra de movimentação do negócio: propriedades com a etapa em `required_stage_ids` (e motivo de perda em Lost) são exigidas por `updateDeal` no servidor; `useDealStageGate` (deal-stage-gate.tsx) abre o modal na página e no kanban.
 - Configurações → Propriedades (`properties-settings.tsx`) e → Importar do HubSpot (`hubspot-import.tsx`, leitor sem dependência `sheet-reader.ts`, servidor `hubspot-import.functions.ts`, regras `hubspot-import-core.ts`). Grava por `hubspot_id` (reimportar atualiza), dedupe por domínio/CNPJ (empresa) e e-mail/telefone (contato), cria opções novas de lista, histórico de etapas pelas colunas "Date entered" e resolve ligações pendentes (empresa ↔ contato/negócio, contato → negócio) quando o outro lado chega.
 - `notes.company_id` (observação direto na empresa).
+- Pipelines do HubSpot no Azify OS: "Azify - Pipeline de vendas", "Parceiros Azify" e "Ação LaaS" (slug da etapa = ID da etapa no HubSpot), ao lado de "Comercial". O importador casa as colunas "Date entered "Etapa (Pipeline)"" pelo pipeline do cabeçalho.
+- Kanban (Negócios e Operações): navegador flutuante `KanbanNavigator` (kanban-drag.tsx) fixo no rodapé, com setas e mini-mapa arrastável.
