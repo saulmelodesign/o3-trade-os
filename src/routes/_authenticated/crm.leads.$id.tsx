@@ -14,6 +14,7 @@ import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { AddressForm } from "@/components/revenue/address-form";
 import { TasksBox } from "@/components/revenue/notes-tasks";
 import { LeadEngagementCard } from "@/components/revenue/lead-engagement";
+import { ProcessLinks } from "@/components/revenue/process-links";
 import { TaskDialog, useOwners } from "@/components/revenue/task-editor";
 import { ActivityTimeline, AssociationCard, AssociationItem, Card, PropertyCards, RecordHeader, RecordShell, type NativeValue } from "@/components/revenue/record-page";
 import { EmailSheet, MeetingDialog, NoteComposer } from "@/components/revenue/record-actions";
@@ -107,6 +108,7 @@ function LeadPage() {
           </div>
           {tab === "overview" ? (
             <div className="space-y-4">
+              <ProcessLinks contactId={c.id} />
               <Card title="Destaques dos dados">
                 <dl className="grid gap-4 sm:grid-cols-3">
                   <div><dt className="text-xs uppercase tracking-wide text-muted-foreground">Data de criação</dt><dd className="mt-1 text-sm">{new Date(c.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</dd></div>

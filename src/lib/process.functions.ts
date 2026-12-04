@@ -205,8 +205,22 @@ export const listProcessCases = createServerFn({ method: "POST" })
       .eq("tenant_id", f.tenantId);
     if (f.definitionId) q = q.eq("definition_id", f.definitionId);
     if (f.dealId) q = q.eq("deal_id", f.dealId);
-    if (f.companyId) q = q.eq("company_id", f.companyId);
-    if (f.contactId) q = q.eq("contact_id", f.contactId);
+    if (f.companyId) {
+      const related = await sb.from("deals").select("id").eq("tenant_id", f.tenantId).eq("company_id", f.companyId);
+      check(related.error);
+      const dealIds = (related.data ?? []).map((d) => d.id);
+      q = dealIds.length
+        ? q.or(`company_id.eq.${f.companyId},deal_id.in.(${dealIds.join(",")})`)
+        : q.eq("company_id", f.companyId);
+    }
+    if (f.contactId) {
+      const related = await sb.from("deals").select("id").eq("tenant_id", f.tenantId).eq("primary_contact_id", f.contactId);
+      check(related.error);
+      const dealIds = (related.data ?? []).map((d) => d.id);
+      q = dealIds.length
+        ? q.or(`contact_id.eq.${f.contactId},deal_id.in.(${dealIds.join(",")})`)
+        : q.eq("contact_id", f.contactId);
+    }
     if (f.stage) q = q.eq("stage_key", f.stage);
     if (f.owner) q = q.eq("owner_id", f.owner);
     if (f.status) q = q.eq("status", f.status);

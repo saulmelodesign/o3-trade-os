@@ -117,6 +117,7 @@ function DealPage() {
           </div>
           {tab === "overview" ? (
             <div className="space-y-4">
+              <ProcessLinks dealId={id} />
               <Card title="Destaques dos dados">
                 <dl className="grid gap-4 sm:grid-cols-3">
                   <div><dt className="text-xs uppercase tracking-wide text-muted-foreground">Data de criação</dt><dd className="mt-1 text-sm">{native.created_at.display}</dd></div>
@@ -143,7 +144,6 @@ function DealPage() {
           <AssociationCard title="Empresas" count={company ? 1 : 0} empty="Nenhuma empresa associada.">
             {company && <AssociationItem to="/crm/empresa/$id" id={company.id} title={company.name} lines={[company.domain, company.segment]} />}
           </AssociationCard>
-          <ProcessLinks dealId={id} />
         </>}
       />
       {primary && <EmailSheet contactId={primary.id} open={email} onOpenChange={setEmail} />}

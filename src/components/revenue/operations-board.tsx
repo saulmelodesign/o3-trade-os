@@ -231,6 +231,7 @@ function Column(
                 )}
               >
                 <div className="flex items-center justify-between gap-2"><Badge tone={st.tone}>{st.label}</Badge>{c.priority === "alta" || c.priority === "urgente" ? <span className="text-[10px] font-medium text-destructive">{c.priority === "urgente" ? "Urgente" : "Alta"}</span> : null}</div>
+                <p className={cn("mt-2 text-[11px] font-semibold", /pendên/i.test(p.stage.label) ? "text-warning-foreground" : "text-muted-foreground")}>{p.stage.label}{/pendên/i.test(p.stage.label) ? " · ação comercial" : ""}</p>
                 <p className="mt-3 text-[12px] font-semibold">{c.company_name ?? c.title}</p>
                 <p className="line-clamp-2 text-[10px] text-muted-foreground">{c.company_name ? c.title : "—"}</p>
                 {c.deal_title && <p className="mt-2 truncate text-[10px] text-primary">Oportunidade: {c.deal_title}</p>}

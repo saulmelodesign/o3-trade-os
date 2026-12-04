@@ -602,6 +602,8 @@ function CaseEditor({
   const decide = cfg.manage || !!grant?.can_decide;
   const closed = r.row.status !== "open";
   const pending = missingRequirements(fields, c.values, c.stage_key, r.documents, r.tasks);
+  const currentStage = def.stages.find((s) => s.key === c.stage_key)?.label ?? c.stage_key;
+  const commercialPending = def.kind === "compliance" && /pendên/i.test(currentStage);
   const stageChanged = c.stage_key !== r.row.stage_key;
   const submit = async () => {
     if (stageChanged && pending.length) {
@@ -640,6 +642,11 @@ function CaseEditor({
           </Badge>
         }
       />
+      {commercialPending && <div className="mb-5 rounded-xl border border-warning/50 bg-warning/10 p-4 text-sm">
+        <p className="font-semibold">Compliance · {currentStage}</p>
+        <p className="mt-1 text-muted-foreground">A equipe comercial precisa acompanhar este caso. Consulte as tarefas, observações e documentos abaixo para identificar o que foi solicitado.</p>
+        {r.tasks.some((t) => !t.done) && <ul className="mt-2 list-disc pl-5">{r.tasks.filter((t) => !t.done).slice(0, 3).map((t) => <li key={t.id}>{t.title}</li>)}</ul>}
+      </div>}
       <div className="grid gap-5 xl:grid-cols-[240px_minmax(0,1fr)_270px]">
         <aside className="space-y-4">
           <Section title="Registro do processo">

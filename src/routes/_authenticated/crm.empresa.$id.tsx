@@ -13,6 +13,7 @@ import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { TaskDialog } from "@/components/revenue/task-editor";
 import { ActivityTimeline, AssociationCard, AssociationItem, Card, PropertyCards, RecordHeader, RecordShell, type NativeValue } from "@/components/revenue/record-page";
 import { NoteComposer } from "@/components/revenue/record-actions";
+import { ProcessLinks } from "@/components/revenue/process-links";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/crm/empresa/$id")({
@@ -82,6 +83,7 @@ function CompanyPage() {
           </div>
           {tab === "overview" ? (
             <div className="space-y-4">
+              <ProcessLinks companyId={c.id} />
               <Card title="Destaques dos dados">
                 <dl className="grid gap-4 sm:grid-cols-4">
                   <div><dt className="text-xs uppercase tracking-wide text-muted-foreground">Data de criação</dt><dd className="mt-1 text-sm">{native.created_at.display}</dd></div>
