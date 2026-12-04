@@ -4,7 +4,7 @@ import { NATIVE_PROPERTIES, fold, type CrmEntity } from "./crm-properties-core";
 /** Destino de uma coluna: "native:<chave>", "prop:<id do campo>", "stage:<id da etapa>", "pipeline" ou "skip". */
 export type Target = string;
 export type FieldRef = { id: string; label: string; source_label: string | null; archived: boolean };
-export type StageRef = { id: string; name: string };
+export type StageRef = { id: string; name: string; pipeline?: string | null };
 
 /** Propriedades da planilha que guardam IDs de associação do HubSpot (viram ligações reais). */
 export const ASSOC_KEYS = {
@@ -20,8 +20,12 @@ export const ASSOC_ID_KEYS = new Set<string>([
 
 /** "Date entered "Compliance (Azify - Pipeline de vendas)"" → "Compliance". */
 export function stageFromHeader(h: string) {
+  return stageAndPipeline(h)?.stage ?? null;
+}
+/** Etapa e pipeline do cabeçalho "Date entered "Etapa (Pipeline)"". */
+export function stageAndPipeline(h: string) {
   const m = h.match(/^(?:Date entered|Data que entrou em|Data de entrada em)\s+"?(.+?)(?:\s*\(([^)]*)\))?"?\s*$/i);
-  return m ? m[1].trim() : null;
+  return m ? { stage: m[1].trim(), pipeline: m[2]?.trim() ?? null } : null;
 }
 
 export function autoMap(entity: CrmEntity, headers: string[], fields: FieldRef[], stages: StageRef[]): Record<string, Target> {
@@ -37,8 +41,13 @@ export function autoMap(entity: CrmEntity, headers: string[], fields: FieldRef[]
     if (!t) { const f = fields.find((x) => !x.archived && x.source_label && fold(x.source_label) === n) ?? fields.find((x) => !x.archived && fold(x.label) === n); if (f) t = `prop:${f.id}`; }
     if (!t && entity === "deal") {
       if (n === "pipeline") t = "pipeline";
-      const st = stageFromHeader(h);
-      if (st) { const s = stages.find((x) => fold(x.name) === fold(st)); if (s) t = `stage:${s.id}`; }
+      // Mesmo nome de etapa existe em vários pipelines: usa o pipeline indicado no cabeçalho.
+      const sp = stageAndPipeline(h);
+      if (sp) {
+        const same = stages.filter((x) => fold(x.name) === fold(sp.stage));
+        const s = sp.pipeline ? same.find((x) => x.pipeline && fold(x.pipeline) === fold(sp.pipeline!)) : same.length === 1 ? same[0] : undefined;
+        if (s) t = `stage:${s.id}`;
+      }
     }
     if (t && !taken.has(t)) { out[h] = t; taken.add(t); }
   }

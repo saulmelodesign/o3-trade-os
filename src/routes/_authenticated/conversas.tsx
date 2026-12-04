@@ -123,7 +123,8 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
   const kicked = useRef<string | null>(null);
   const handoff = useHandoff(conv.id);
   const sellerView = isSellerRole(tenant.role);
-  const aiLocked = !conv.is_group && conv.handling === "ia";
+  // Caixa de mensagem sempre liberada, como nos grupos (sem "Assumir conversa"); o modo muda no cartão Atendimento.
+  const aiLocked = false;
   const lastQ = useRows({ table: "qualification_results", select: "meeting_eligible", eq: { conversation_id: conv.id }, order: "created_at", limit: 1 }, !conv.is_group && !sellerView);
   const listInv = useServerFn(listConversationInvites);
   const inv = useQuery({ queryKey: ["invites", tenant.id, conv.id], queryFn: () => listInv({ data: { tenantId: tenant.id, conversationId: conv.id } }), enabled: !conv.is_group });
@@ -156,9 +157,6 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
       </div>
       {handoff.dialogs}
       {suggestMeeting && <div className="border-t p-3 pb-0"><CopilotSuggestion /></div>}
-      {!conv.is_group && (aiLocked
-        ? <div className="flex flex-wrap items-center gap-2 border-t bg-primary/5 px-3 py-2 text-xs"><Bot className="h-4 w-4 text-primary" aria-hidden /><span className="flex-1 font-medium">A assistente está conduzindo esta conversa</span><Button type="button" size="sm" onClick={handoff.askTake}><UserCheck className="mr-1 h-4 w-4" />Assumir conversa</Button></div>
-        : <div className="flex flex-wrap items-center gap-2 border-t bg-muted/40 px-3 py-2 text-xs"><UserCheck className="h-4 w-4 text-emerald-600" aria-hidden /><span className="flex-1 font-medium">Você está no controle · assistente pausada</span><Button type="button" size="sm" variant="outline" onClick={handoff.askGive}><Bot className="mr-1 h-4 w-4" />Devolver para a assistente</Button></div>)}
       <form className="space-y-2 border-t p-3" onSubmit={async (e) => {
         e.preventDefault(); if (!text.trim()) return; setBusy(true);
         const r = await run(send({ data: { tenantId: tenant.id, conversationId: conv.id, body: text, internal, actionKey: uid(), buttons: buttons?.length && !internal ? cleanChatButtons(buttons) : undefined } }));
@@ -174,7 +172,7 @@ function Thread({ conv, central }: { conv: Record<string, any>; central: boolean
           </div>
         )}
         {aiLocked && !internal
-          ? <button type="button" onClick={handoff.askTake} className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed bg-muted/30 px-3 py-5 text-sm text-muted-foreground hover:bg-muted/50"><Lock className="h-4 w-4" aria-hidden />Assuma a conversa para escrever ao cliente. Notas internas continuam liberadas.</button>
+          ? null
           : <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={internal ? "Nota interna (não vai para o cliente)" : "Escreva a resposta…"} />}
         {buttons && !internal && (
           <fieldset className="space-y-2 rounded-lg border border-dashed p-2 text-[11px]">
@@ -222,7 +220,6 @@ function ContextPanel({ conv }: { conv: Record<string, any> }) {
   const handoff = useHandoff(conv.id);
   const pick = (k: keyof typeof HANDLING) => {
     if (k === conv.handling) return;
-    if (!conv.is_group && k === "humano" && conv.handling === "ia") return handoff.askTake();
     if (!conv.is_group && k === "ia") return handoff.askGive();
     run(handle({ data: { tenantId: tenant.id, conversationId: conv.id, handling: k, owner: k === "humano" ? undefined : null } }), (r) => HANDOFF_MSG[r.action ?? ""] ?? "Atualizado");
   };

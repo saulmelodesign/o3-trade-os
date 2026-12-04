@@ -36,7 +36,7 @@ export function HubspotImport() {
     for (const f of ctx.data?.fields ?? []) if (!f.archived) list.push({ value: `prop:${f.id}`, label: f.label, group: "Propriedades" });
     if (entity === "deal") {
       list.push({ value: "pipeline", label: "Pipeline", group: "Pipeline" });
-      for (const s of ctx.data?.stages ?? []) list.push({ value: `stage:${s.id}`, label: `Data de entrada em ${s.name}`, group: "Datas das etapas" });
+      for (const s of ctx.data?.stages ?? []) list.push({ value: `stage:${s.id}`, label: `Data de entrada em ${s.name} (${s.pipeline ?? "pipeline"})`, group: "Datas das etapas" });
     }
     return list;
   }, [ctx.data, entity]);

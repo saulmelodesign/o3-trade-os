@@ -6,7 +6,7 @@ describe("autoMap", () => {
     { id: "f1", label: "Produtos de Interesse", source_label: "Produto de interesse", archived: false },
     { id: "f2", label: "Objeções", source_label: "Objeções", archived: false },
   ];
-  const stages = [{ id: "s1", name: "Compliance" }, { id: "s2", name: "Contrato" }];
+  const stages = [{ id: "s1", name: "Compliance", pipeline: "Azify - Pipeline de vendas" }, { id: "s2", name: "Contrato", pipeline: "Azify - Pipeline de vendas" }, { id: "p1", name: "Reunião agendada", pipeline: "Parceiros Azify" }, { id: "c1", name: "Reunião agendada", pipeline: "Comercial" }];
   it("casa colunas do HubSpot com campos nativos, propriedades, pipeline e datas de etapa", () => {
     const m = autoMap("deal", ["ID do registro", "Nome do negócio", "Produto de interesse", "objecoes", "Pipeline", 'Date entered "Compliance (Azify - Pipeline de vendas)"', 'Date entered "Contrato  (Azify - Pipeline de vendas)"', "CAC Money 2020"], fields, stages);
     expect(m["ID do registro"]).toBe("native:hubspot_id");
@@ -17,6 +17,7 @@ describe("autoMap", () => {
     expect(m['Date entered "Compliance (Azify - Pipeline de vendas)"']).toBe("stage:s1");
     expect(m['Date entered "Contrato  (Azify - Pipeline de vendas)"']).toBe("stage:s2");
     expect(m["CAC Money 2020"]).toBeUndefined();
+    expect(autoMap("deal", ['Date entered "Reunião agendada (Parceiros Azify)"'], [], stages)['Date entered "Reunião agendada (Parceiros Azify)"']).toBe("stage:p1");
   });
   it("não usa o mesmo destino duas vezes", () => {
     const m = autoMap("contact", ["Número de telefone", "Número de telefone"], [], []);

@@ -40,7 +40,7 @@ export const importContext = createServerFn({ method: "POST" })
     const db = a as unknown as SupabaseClient;
     const [f, st, m] = await Promise.all([
       db.from("crm_select_fields").select("id,label,source_label,archived,field_type,internal_name").eq("tenant_id", data.tenantId).eq("entity_type", data.entity).order("position"),
-      db.from("stages").select("id,name,pipeline_id,position").eq("tenant_id", data.tenantId).order("position"),
+      db.from("stages").select("id,name,pipeline_id,position,pipeline:pipelines(name)").eq("tenant_id", data.tenantId).order("position"),
       a.from("memberships").select("user_id").eq("tenant_id", data.tenantId).eq("status", "active"),
     ]);
     fail(f.error); fail(st.error); fail(m.error);
@@ -48,7 +48,7 @@ export const importContext = createServerFn({ method: "POST" })
     const p = ids.length ? await a.from("profiles").select("id,display_name,email").in("id", ids) : { data: [] as { id: string; display_name: string | null; email: string | null }[], error: null };
     return {
       fields: (f.data ?? []) as { id: string; label: string; source_label: string | null; archived: boolean; field_type: string; internal_name: string }[],
-      stages: (st.data ?? []) as { id: string; name: string; pipeline_id: string }[],
+      stages: ((st.data ?? []) as unknown as { id: string; name: string; pipeline_id: string; pipeline: { name: string } | { name: string }[] | null }[]).map((x) => ({ id: x.id, name: x.name, pipeline_id: x.pipeline_id, pipeline: (Array.isArray(x.pipeline) ? x.pipeline[0]?.name : x.pipeline?.name) ?? null })),
       users: (p.data ?? []).map((u) => ({ id: u.id, name: u.display_name || u.email || u.id.slice(0, 8), email: u.email })),
     };
   });
@@ -322,7 +322,8 @@ async function importDeal(ctx: Ctx, row: Row, mapping: Record<string, string>, w
   }
   await writeProps(ctx, id!, vals);
   // Histórico de etapas pelas datas "Date entered" do HubSpot (substitui o registro automático da carga).
-  const entries = stageDates.map((s) => ({ stageId: s.stageId, at: parseDateTimeLoose(s.value) ?? "" })).filter((e) => e.at && ctx.stages.some((s) => s.id === e.stageId));
+  // Só as datas das etapas do pipeline deste negócio (o arquivo traz colunas de todos os pipelines).
+  const entries = stageDates.map((s) => ({ stageId: s.stageId, at: parseDateTimeLoose(s.value) ?? "" })).filter((e) => e.at && ctx.stages.some((s) => s.id === e.stageId && s.pipeline_id === pipe.id));
   if (entries.length) {
     const hist = stageHistory(entries, stage.id, created ?? new Date().toISOString());
     const del = await ctx.db.from("deal_stage_history").delete().eq("tenant_id", ctx.t).eq("deal_id", id); fail(del.error);

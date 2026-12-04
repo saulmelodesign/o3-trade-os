@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { useAutoScroll } from "@/components/revenue/kanban-drag";
+import { KanbanNavigator, useKanbanScroller } from "@/components/revenue/kanban-drag";
 import { useDealStageGate } from "@/components/revenue/deal-stage-gate";
 import { ShieldCheck } from "lucide-react";
 
@@ -53,7 +53,7 @@ function Deals() {
   const [newOpen, setNewOpen] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<string | null>(null);
-  const scroller = useAutoScroll(!!dragId);
+  const board = useKanbanScroller(!!dragId);
   const stageGate = useDealStageGate();
   const key = ["deals", tenant.id, search.period, search.status,pipelineId,search.view,sort];
   const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status,pipelineId:pipelineId||(search.view==='table'?'all':null),sort } }) });
@@ -109,7 +109,7 @@ function Deals() {
       </div>
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : search.view === "kanban" ? (
         <>
-          <div ref={scroller} className="flex gap-4 overflow-x-auto pb-3">
+          <div ref={board.ref} id="kanban" className="flex gap-4 overflow-x-auto pb-16">
             {stages.map((s, si) => {
               const items = rows.filter((d) => d.stage_id === s.id);
               return (
@@ -167,6 +167,7 @@ function Deals() {
       )}
       <NewDealDialog pipelineId={q.data?.pipelineId??undefined} open={newOpen} onOpenChange={setNewOpen} />
       {stageGate.dialog}
+      {search.view === "kanban" && <KanbanNavigator el={board.el} />}
     </Page>
   );
 }

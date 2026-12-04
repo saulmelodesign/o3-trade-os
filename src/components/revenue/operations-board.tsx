@@ -8,7 +8,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldInputs } from "./process-field-inputs";
-import { useAutoScroll } from "./kanban-drag";
+import { KanbanNavigator, useKanbanScroller } from "./kanban-drag";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -39,7 +39,7 @@ export function OperationsBoard(props: Props) {
   const save = useServerFn(processCommand);
   const loadCase = useServerFn(getProcessCase);
   const qc = useQueryClient();
-  const scroller = useAutoScroll(!!drag);
+  const board = useKanbanScroller(!!drag);
 
   async function commit(c: CaseRow, stage: string, values?: Values) {
     setMoving(c.id);
@@ -82,7 +82,7 @@ export function OperationsBoard(props: Props) {
 
   return (
     <>
-      <div ref={scroller} className="flex items-start gap-4 overflow-x-auto pb-4" aria-label="Kanban de operações">
+      <div ref={board.ref} id="kanban" className="flex items-start gap-4 overflow-x-auto pb-16" aria-label="Kanban de operações">
         {props.stages
           .filter((s) => !props.filters.stage || props.filters.stage === s.key)
           .map((stage) => (
@@ -100,6 +100,7 @@ export function OperationsBoard(props: Props) {
             />
           ))}
       </div>
+      <KanbanNavigator el={board.el} />
       <MoveGate gate={gate} busy={!!moving} onClose={() => setGate(null)} onConfirm={(values) => gate && void commit(gate.card, gate.stage.key, values)} onOpen={(id) => { setGate(null); props.onOpen(id); }} />
     </>
   );
