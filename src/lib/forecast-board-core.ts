@@ -181,6 +181,11 @@ export function quarterCompare(days: string[], today: string) {
   };
 }
 
+const ratio = (num: number, den: number) => ({
+  value: den > 0 ? Math.round((num / den) * 1000) / 10 : null,
+  num,
+  den,
+});
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
 const sum = (xs: (number | null)[]) => xs.reduce<number>((t, x) => t + (x ?? 0), 0);
 
@@ -214,6 +219,7 @@ export function buildBoard(i: BoardInput) {
     return m;
   };
   const scheduled = firstEntry(isScheduledStage);
+  const realized = firstEntry((n) => /reuni[aã]o realizada/i.test(n));
   const proposals = firstEntry(isProposalStage);
   const lostMoves = new Map<string, string>();
   for (const mv of i.moves) if (mv.is_lost) lostMoves.set(mv.deal_id, day(mv.changed_at));
@@ -231,11 +237,17 @@ export function buildBoard(i: BoardInput) {
     });
 
   // ---------- Inbound ----------
+  // HubSpot: origem do lead = Inbound ou vazia
   const inboundContacts = i.contacts
-    .filter((c) => sourceGroup(c.source) === "inbound")
+    .filter((c) => !c.source || sourceGroup(c.source) === "inbound")
     .map((c) => day(c.created_at));
   const inboundDeals = salesDeals.filter(bySource("inbound"));
   const inboundInWindow = inboundDeals.filter((d) => day(d.created_at) >= firstWeek);
+  const qNow = quarterOf(today);
+  const qRange = quarterRange(qNow.year, qNow.quarter);
+  const inQ = inboundDeals.filter(
+    (d) => day(d.created_at) >= qRange.start && day(d.created_at) < qRange.end,
+  );
   const inbound = {
     contacts: weeklyStack(
       inboundContacts.map((d) => ({ day: d, group: "Contatos" })),
@@ -243,7 +255,11 @@ export function buildBoard(i: BoardInput) {
       1,
     ),
     contactsQuarter: quarterCompare(inboundContacts, today),
-    scheduled: weeklyStack(sched(bySource("inbound")), weeks),
+    // HubSpot "Negócios agendados x Semana": negócios inbound do pipeline de vendas pela data de criação
+    scheduled: weeklyStack(
+      inboundDeals.map((d) => ({ day: day(d.created_at), group: owner(d) })),
+      weeks,
+    ),
     created: quarterCompare(
       inboundDeals.map((d) => day(d.created_at)),
       today,
@@ -266,22 +282,18 @@ export function buildBoard(i: BoardInput) {
         props(bySource("inbound")).map((x) => x.day),
         today,
       ).current,
-      goal: i.goals.proposals,
+      goal: i.goals.proposals ?? 110,
     },
-    sqlRate: {
-      value: pct(
-        inboundInWindow.filter((d) => d.qualified === true).length,
-        inboundInWindow.length,
-      ),
-      num: inboundInWindow.filter((d) => d.qualified === true).length,
-      den: inboundInWindow.length,
-    },
+    // HubSpot: negócios inbound criados no trimestre; SQL = entraram em Proposta / entraram em Reunião agendada
+    sqlRate: ratio(
+      inQ.filter((d) => proposals.has(d.id)).length,
+      inQ.filter((d) => scheduled.has(d.id)).length,
+    ),
+    // HubSpot: 1 − (entraram em Reunião realizada / entraram em Reunião agendada)
     noShow: (() => {
-      const base = inboundDeals.filter(
-        (d) => scheduled.has(d.id) && (scheduled.get(d.id) ?? "") >= firstWeek,
-      );
-      const n = base.filter((d) => d.no_show === true).length;
-      return { value: pct(n, base.length), num: n, den: base.length };
+      const den = inQ.filter((d) => scheduled.has(d.id)).length;
+      const done = inQ.filter((d) => realized.has(d.id)).length;
+      return { value: den ? Math.round((1 - done / den) * 1000) / 10 : null, num: den - done, den };
     })(),
     daysToDeal: weeks.map((w) => {
       const xs = inboundDeals
@@ -358,7 +370,14 @@ export function buildBoard(i: BoardInput) {
   const qr = quarterRange(q.year, q.quarter);
   const inQuarter = (d: BoardDeal) =>
     !!d.expected_close_at && d.expected_close_at >= qr.start && d.expected_close_at < qr.end;
-  const openQ = salesDeals.filter((d) => d.status === "aberto" && inQuarter(d) && !d.stage_is_lost);
+  const FORECAST_STAGE = /negocia|proposta aceita|compliance|^contrato$/i;
+  const openQ = salesDeals.filter(
+    (d) =>
+      d.status === "aberto" &&
+      inQuarter(d) &&
+      !d.stage_is_lost &&
+      FORECAST_STAGE.test(d.stage_name.trim()),
+  );
   const partnerQ = openQ.filter(bySource("parcerias"));
   const wonQ = salesDeals.filter(
     (d) => d.status === "ganho" && d.closed_at && d.closed_at >= qr.start && d.closed_at < qr.end,

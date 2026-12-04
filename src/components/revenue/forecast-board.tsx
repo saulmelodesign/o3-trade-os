@@ -83,7 +83,7 @@ export function ForecastMeeting() {
         </Panel>
         <Panel
           title="Inbound: negócios agendados por semana"
-          hint={`${range} · por proprietário`}
+          hint={`Negócios inbound criados no pipeline de vendas · ${range} · por proprietário`}
           wide
         >
           <WeeklyBars data={b.inbound.scheduled} avg />
@@ -125,13 +125,13 @@ export function ForecastMeeting() {
         </Panel>
         <Panel
           title="Inbound: conversão de negócios para SQL"
-          hint={`${b.inbound.sqlRate.num} de ${b.inbound.sqlRate.den} negócios qualificados`}
+          hint={`Criados no tri: ${b.inbound.sqlRate.num} chegaram a Proposta de ${b.inbound.sqlRate.den} que agendaram`}
         >
           <Gauge pct={b.inbound.sqlRate.value} />
         </Panel>
         <Panel
           title="No-show inbound"
-          hint={`${b.inbound.noShow.num} de ${b.inbound.noShow.den} reuniões agendadas`}
+          hint={`Criados no tri: ${b.inbound.noShow.num} de ${b.inbound.noShow.den} agendados não chegaram a Reunião realizada`}
         >
           <Gauge pct={b.inbound.noShow.value} bad />
         </Panel>
@@ -206,7 +206,7 @@ export function ForecastMeeting() {
       </Group>
 
       <Group title={`Forecast · ${b.forecast.label}`}>
-        <Panel title="Forecast: este tri" hint="Abertos com fechamento previsto no trimestre">
+        <Panel title="Forecast: este tri" hint="Negociação, Proposta aceita, Compliance e Contrato com fechamento no trimestre">
           <Kpis
             items={[
               ["Setup", money(b.forecast.setup)],

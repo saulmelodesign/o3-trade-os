@@ -79,6 +79,7 @@ describe("forecast board", () => {
     const deals = [
       deal({
         id: "a",
+        stage_name: "Negociação",
         expected_close_at: "2026-12-20",
         setup_amount: 50000,
         mrr_amount: 20000,
@@ -87,12 +88,19 @@ describe("forecast board", () => {
       }),
       deal({
         id: "b",
+        stage_name: "Compliance",
         source: "Parcerias",
         expected_close_at: "2026-12-31",
         setup_amount: 10000,
         mrr_amount: 5000,
       }),
       deal({ id: "c", expected_close_at: "2027-02-01", setup_amount: 999 }),
+      deal({
+        id: "d",
+        stage_name: "Proposta enviada",
+        expected_close_at: "2026-12-10",
+        setup_amount: 777,
+      }),
     ];
     const moves = [
       {
@@ -122,7 +130,8 @@ describe("forecast board", () => {
     expect(b.forecast.partner.count).toBe(1);
     expect(b.inbound.proposals.total).toBe(1);
     expect(b.inbound.proposalGoal).toEqual({ value: 1, goal: 10 });
+    // agendou e foi direto para proposta, sem passar por "Reunião realizada": conta como no-show no cálculo do HubSpot
     expect(b.inbound.noShow).toMatchObject({ num: 1, den: 1, value: 100 });
-    expect(b.inbound.sqlRate.num).toBe(1);
+    expect(b.inbound.sqlRate).toMatchObject({ num: 1, den: 1, value: 100 });
   });
 });

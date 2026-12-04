@@ -106,11 +106,16 @@ export const getForecastBoard = createServerFn({ method: "POST" })
       ),
       db.from("pipelines").select("id,name").eq("tenant_id", t),
       db.from("stages").select("id,name,is_lost").eq("tenant_id", t),
-      pages<{ created_at: string; source_first: string | null; source_last: string | null }>(
+      pages<{
+        id: string;
+        created_at: string;
+        source_first: string | null;
+        source_last: string | null;
+      }>(
         (a, b) =>
           db
             .from("contacts")
-            .select("created_at,source_first,source_last")
+            .select("id,created_at,source_first,source_last")
             .eq("tenant_id", t)
             .is("archived_at", null)
             .order("id")
@@ -209,9 +214,40 @@ export const getForecastBoard = createServerFn({ method: "POST" })
       qualified: boolProp(props.get(d.id)?.oportunidade_qualificada),
       no_show: boolProp(props.get(d.id)?.no_show),
     }));
+    // Origem do contato: propriedade "Origem do lead" (importada do HubSpot); sem ela, a origem do cadastro.
+    const originField = await db
+      .from("crm_select_fields")
+      .select("id")
+      .eq("tenant_id", t)
+      .eq("entity_type", "contact")
+      .eq("internal_name", "origem_do_lead")
+      .maybeSingle();
+    const contactOrigin = new Map<string, string>();
+    if (originField.data?.id) {
+      const ov = await pages<{ record_id: string; value: unknown }>(
+        (a, b) =>
+          db
+            .from("crm_select_values")
+            .select("record_id,value")
+            .eq("tenant_id", t)
+            .eq("field_id", originField.data!.id)
+            .order("record_id")
+            .range(a, b) as never,
+      );
+      for (const v of ov) {
+        const x = Array.isArray(v.value) ? v.value[0] : v.value;
+        if (typeof x === "string") contactOrigin.set(v.record_id, x);
+      }
+    }
     const boardContacts: BoardContact[] = contacts.map((c) => ({
       created_at: c.created_at,
-      source: c.source_first ?? c.source_last,
+      source:
+        contactOrigin.get(c.id) ??
+        (c.source_first && c.source_first !== "HubSpot"
+          ? c.source_first
+          : c.source_last && c.source_last !== "HubSpot"
+            ? c.source_last
+            : null),
     }));
 
     // Implantação: casos abertos do processo de Onboarding.
