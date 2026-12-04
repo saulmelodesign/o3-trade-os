@@ -147,8 +147,8 @@ export const listDeals = createServerFn({ method: "POST" })
     await assertMember(sb, s.tenantId);
     const pipes=await sb.from('pipelines').select('id,name,is_default').eq('tenant_id',s.tenantId).order('is_default',{ascending:false}).order('created_at');
     if(pipes.error)throw new Error(pipes.error.message);
-    const pipelineId=s.pipelineId==='all'?null:s.pipelineId??pipes.data?.[0]?.id??null;
-    if(pipelineId&&!pipes.data?.some(p=>p.id===pipelineId))throw new Error('Pipeline inválido');
+    const { chooseCrmPipeline } = await import("./crm-pipeline");
+    const pipelineId = chooseCrmPipeline(pipes.data ?? [], s.pipelineId);
     const stageIds = s.status === "open" ? await openStageIds(sb, s.tenantId) : null;
     let q = dealsQuery(sb, s, stageIds).order(s.sort.startsWith('name_')?'title':s.sort==='amount_desc'?'amount':'created_at',{ascending:s.sort==='name_asc'||s.sort==='oldest'}).order('id').limit(500);
     if(pipelineId)q=q.eq('pipeline_id',pipelineId);

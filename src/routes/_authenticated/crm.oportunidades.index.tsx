@@ -2,7 +2,7 @@ import {initialRevenue,moneyTotals} from '@/lib/crm-display';
 import {SortSelect} from '@/components/revenue/sort-select';
 import {OwnerSelect} from '@/components/revenue/owner-select';
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -50,13 +50,24 @@ function Deals() {
   const [term, setTerm] = useState("");
   const [stage, setStage] = useState("all");
   const [pipelineId,setPipelineId]=useState(""); const [sort,setSort]=useState("newest");const [owner,setOwner]=useState("");
+  const pipelineStorageKey = `azify:crm:pipeline:${tenant.id}`;
+  useEffect(() => {
+    setPipelineId(window.localStorage.getItem(pipelineStorageKey) ?? "");
+    setStage("all");
+  }, [pipelineStorageKey]);
+  useEffect(() => {
+    if (search.view === "kanban" && pipelineId === "all") {
+      setPipelineId("");
+      window.localStorage.removeItem(pipelineStorageKey);
+    }
+  }, [pipelineId, pipelineStorageKey, search.view]);
   const [newOpen, setNewOpen] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<string | null>(null);
   const board = useKanbanScroller(!!dragId);
   const stageGate = useDealStageGate();
   const key = ["deals", tenant.id, search.period, search.status,pipelineId,search.view,sort];
-  const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status,pipelineId:pipelineId||(search.view==='table'?'all':null),sort } }) });
+  const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status, pipelineId: pipelineId || null, sort } }) });
 
   /** Move na hora (otimista) e desfaz se o servidor recusar. */
   async function onDrop(dealId: string, stageId: string) {
@@ -92,7 +103,7 @@ function Deals() {
           <SearchIcon className="h-4 w-4 text-muted-foreground" />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar contato ou empresa..." aria-label="Buscar oportunidade" className="min-w-0 flex-1 bg-transparent text-[12px] outline-none" />
         </label>
-        <select aria-label="Pipeline" value={q.data?.pipelineId??'all'} onChange={e=>{setPipelineId(e.target.value);setStage("all");}} className="h-10 rounded-lg border bg-card px-3 text-sm">{search.view==='table'&&<option value="all">Todos os pipelines</option>}{q.data?.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><SortSelect value={sort} onChange={setSort} amount/><OwnerSelect filter onChange={setOwner}/><select aria-label="Etapa" value={stage} onChange={(e) => setStage(e.target.value)} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
+        <select aria-label="Pipeline" value={pipelineId && (pipelineId === "all" || q.data?.pipelines.some((p) => p.id === pipelineId)) ? pipelineId : q.data?.pipelineId ?? ""} onChange={e=>{const next=e.target.value;setPipelineId(next);setStage("all");window.localStorage.setItem(pipelineStorageKey,next);}} className="h-10 rounded-lg border bg-card px-3 text-sm">{search.view==='table'&&<option value="all">Todos os pipelines</option>}{q.data?.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><SortSelect value={sort} onChange={setSort} amount/><OwnerSelect filter onChange={setOwner}/><select aria-label="Etapa" value={stage} onChange={(e) => setStage(e.target.value)} className="h-10 rounded-lg border bg-card px-3 text-[12px]">
           <option value="all">Todas as etapas</option>
           {(q.data?.stages ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
@@ -102,7 +113,7 @@ function Deals() {
         <div className="ml-auto flex items-center gap-3">
           <span className="text-[12px] text-muted-foreground" data-testid="list-total">{rows.length} negócios · Setup {formatBRL(moneyTotals(rows).setup)} · MRR {formatBRL(moneyTotals(rows).mrr)} · Receita inicial {formatBRL(moneyTotals(rows).initial)}{moneyTotals(rows).incomplete>0?` · ${moneyTotals(rows).incomplete} com valores incompletos`:""}</span>
           <div className="inline-flex rounded-lg border bg-muted/50 p-0.5">
-            <button aria-label="Quadro" aria-pressed={search.view === "kanban"} onClick={() => {if(pipelineId==='all')setPipelineId('');navigate({ search: { ...search, view: "kanban" } });}} className={cn("rounded-md p-2", search.view === "kanban" && "bg-card shadow-sm")}><LayoutGrid className="h-4 w-4" /></button>
+            <button aria-label="Quadro" aria-pressed={search.view === "kanban"} onClick={() => {if(pipelineId==='all'){setPipelineId('');window.localStorage.removeItem(pipelineStorageKey);}navigate({ search: { ...search, view: "kanban" } });}} className={cn("rounded-md p-2", search.view === "kanban" && "bg-card shadow-sm")}><LayoutGrid className="h-4 w-4" /></button>
             <button aria-label="Lista" aria-pressed={search.view === "table"} onClick={() => navigate({ search: { ...search, view: "table" } })} className={cn("rounded-md p-2", search.view === "table" && "bg-card shadow-sm")}><List className="h-4 w-4" /></button>
           </div>
         </div>

@@ -95,6 +95,15 @@ describe("hubspot-sync-core", () => {
     expect(request).not.toContain(ASSOC_COL.dealContacts);
   });
 
+  it("usa o nome interno de um campo comercial mesmo quando o rótulo mudou", () => {
+    const result = buildSyncMapping("deal", [
+      { name: "objecoes", label: "Objeções relatadas", type: "string" },
+      { name: "hs_unmapped_metric", label: "Métrica interna", type: "number" },
+    ], [...fields, { id: "f-obj", label: "Objeções", source_label: "Objeções", internal_name: "objecoes", archived: false }], [], []);
+    expect(result.mapping.objecoes).toBe("prop:f-obj");
+    expect(result.mapping.hs_unmapped_metric).toBeUndefined();
+  });
+
   it("converte valores da API para o texto do importador", () => {
     expect(spDateTime("2026-03-04T15:20:00.000Z")).toBe("2026-03-04 12:20:00");
     expect(formatValue({ name: "x", label: "x", type: "datetime" }, "2026-03-04T02:00:00Z")).toBe(

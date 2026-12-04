@@ -98,6 +98,17 @@ export function buildSyncMapping(
       used.add(target);
     }
   }
+  // Campos comerciais personalizados conservam o nome interno do HubSpot.
+  // Esse identificador é mais estável que o rótulo, que pode mudar na conta.
+  for (const p of props) {
+    if (p.name in mapping) continue;
+    const id = byInternal.get(p.name);
+    const target = id ? `prop:${id}` : null;
+    if (target && !used.has(target)) {
+      mapping[p.name] = target;
+      used.add(target);
+    }
+  }
   // Demais propriedades pelo rótulo, sem repetir destino já tomado.
   const rest = props.filter(
     (p) =>
