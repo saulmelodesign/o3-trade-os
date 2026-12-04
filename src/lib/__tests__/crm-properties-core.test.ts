@@ -19,6 +19,8 @@ describe("catálogo da planilha", () => {
       expect(new Set(keys).size).toBe(keys.length);
     }
     for (const p of PRESET_PROPERTIES) if (p.type === "select" || p.type === "multiselect") expect(p.options?.length).toBeGreaterThan(0);
+    // limites do banco: rótulo do campo e da opção até 120 caracteres, chave até 64
+    for (const p of PRESET_PROPERTIES) { expect(p.label.length).toBeLessThanOrEqual(120); expect(p.key.length).toBeLessThanOrEqual(64); for (const o of p.options ?? []) expect(o.length).toBeLessThanOrEqual(120); }
   });
 });
 

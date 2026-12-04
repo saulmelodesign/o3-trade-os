@@ -68,7 +68,8 @@ export async function ensureCrmPresets(tenantId: string) {
     if (found) {
       const r = await db.from("crm_select_fields").update({ ...base, field_type: found.field_type === "select" && p.type !== "multiselect" ? found.field_type : base.field_type, multiple: p.type === "multiselect" }).eq("id", found.id); fail(r.error);
     } else {
-      const r = await db.from("crm_select_fields").insert({ tenant_id: tenantId, entity_type: p.entity, internal_name: p.key, label: p.label, multiple: p.type === "multiselect", required_stage_ids: stageIds(p.requiredIn), ...base }).select("id").single(); fail(r.error);
+      const r = await db.from("crm_select_fields").insert({ tenant_id: tenantId, entity_type: p.entity, internal_name: p.key, label: p.label.slice(0, 120), description: p.description ?? null, multiple: p.type === "multiselect", required_stage_ids: stageIds(p.requiredIn), ...base }).select("id").single();
+      if (r.error) throw new Error(`Não foi possível criar a propriedade "${p.label}": ${r.error.message}`);
       id = r.data!.id;
     }
     if (p.options?.length && id) {

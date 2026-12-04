@@ -38,6 +38,8 @@ export type PresetProperty = {
   options?: string[];
   /** Nome da coluna na exportação do HubSpot (para o importador). */
   hubspot?: string;
+  /** Texto de ajuda (o banco limita o rótulo a 120 caracteres). */
+  description?: string;
   readOnly?: boolean;
   /** Etapas (por nome) em que o campo é exigido para o negócio entrar. */
   requiredIn?: string[];
@@ -130,7 +132,7 @@ export const PRESET_PROPERTIES: PresetProperty[] = [
   { entity: "deal", key: "projecao_contas_pj", label: "Projeção de contas PJ (n° previsto de 12m)", type: "currency", group: G.dProj, hubspot: "Projeção de contas PJ (n° previsto de 12m)" },
   { entity: "deal", key: "projecao_tpv_mensal", label: "Projeção de TPV mensal", type: "currency", group: G.dProj, hubspot: "Projeção de TPV mensal" },
   { entity: "deal", key: "quantidade_pix_mensal", label: "Quantidade de Pix mensal", type: "number", group: G.dProj, hubspot: "Quantidade de Pix mensal" },
-  { entity: "deal", key: "estimativa_volume_operacional", label: "Apresentar a estimativa de volume operacional esperado, contemplando: número de contas a serem abertas (PF e PJ) e volume de transações financeiras, incluindo a projeção de crescimento da operação nos primeiros 12 meses", type: "textarea", group: G.dProj, hubspot: "Apresentar a estimativa de volume operacional esperado, contemplando: número de contas a serem abertas (PF e PJ) e volume de transações financeiras, incluindo a projeção de crescimento da operação nos primeiros 12 meses", requiredIn: ["Compliance"] },
+  { entity: "deal", key: "estimativa_volume_operacional", label: "Estimativa de volume operacional (contas PF/PJ e transações, 12 meses)", description: "Apresentar a estimativa de volume operacional esperado, contemplando: número de contas a serem abertas (PF e PJ) e volume de transações financeiras, incluindo a projeção de crescimento da operação nos primeiros 12 meses", type: "textarea", group: G.dProj, hubspot: "Apresentar a estimativa de volume operacional esperado, contemplando: número de contas a serem abertas (PF e PJ) e volume de transações financeiras, incluindo a projeção de crescimento da operação nos primeiros 12 meses", requiredIn: ["Compliance"] },
   { entity: "deal", key: "cnpj_financeiro", label: "CNPJ Financeiro", type: "cnpj", group: G.dComp, hubspot: "CNPJ Financeiro", requiredIn: ["Compliance"] },
   { entity: "deal", key: "razao_social", label: "Razão Social", type: "text", group: G.dComp, hubspot: "Razão Social", requiredIn: ["Compliance"] },
   { entity: "deal", key: "nome_responsavel_financeiro", label: "Nome do responsável financeiro", type: "text", group: G.dComp, hubspot: "Nome do responsável pelo financeiro", requiredIn: ["Contrato"] },
