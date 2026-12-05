@@ -76,4 +76,7 @@
 - `nav-counts` não entra na atualização ao vivo (custava `support_group_activity`, ~0,7s, a cada mensagem em cada aba): atualiza a cada 60s.
 - Visão geral: mensagens de 7 dias sem junção com conversas; grupos saem por `not in` de IDs (até 200 grupos; acima disso volta à junção).
 - Reunião Forecast: contatos só dos últimos 200 dias, histórico e origem buscados em paralelo, cache de 5 min no navegador.
+- Contador do menu (`navCounts`) não usa mais `support_group_activity`: lê a última mensagem recebida de cada conversa de grupo de suporte pelo índice (cliente do servidor, após checar acesso).
+- Visão geral: média de pontuação busca só pontuações > 0 e divide pelo total de contatos.
+- Sincronização liga `ctx.skipPending` (ordem empresas → contatos → negócios dispensa resolver ligações pendentes).
 - Importador/sincronização: `ctx.memo` guarda campos, nomes de donos e IDs do HubSpot já achados; a sincronização pré-carrega por página (`prefetchHubspot`) os registros existentes e as ligações.

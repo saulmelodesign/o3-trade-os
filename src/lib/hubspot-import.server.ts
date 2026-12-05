@@ -47,6 +47,8 @@ export type Ctx = {
   pipelines: { id: string; name: string; is_default: boolean }[];
   /** Memória da execução (campos, nomes de donos, IDs do HubSpot já achados): evita repetir consultas por linha. */
   memo: Map<string, unknown>;
+  /** A sincronização grava na ordem empresas → contatos → negócios, então não há ligação pendente a resolver. */
+  skipPending?: boolean;
 };
 
 const fail = (e: { message: string } | null) => {
@@ -365,7 +367,7 @@ async function importCompany(
     id = (r.data as { id: string }).id;
   }
   await writeProps(ctx, id!, vals);
-  if (hub) await resolvePendingCompany(ctx, id!, hub);
+  if (hub && !ctx.skipPending) await resolvePendingCompany(ctx, id!, hub);
   return { action: existing ? ("atualizar" as const) : ("criar" as const), id, name };
 }
 
@@ -548,7 +550,7 @@ async function importContact(
     }
   }
   await writeProps(ctx, id!, vals);
-  if (hub) await resolvePendingContact(ctx, id!, hub);
+  if (hub && !ctx.skipPending) await resolvePendingContact(ctx, id!, hub);
   return { action: existing ? ("atualizar" as const) : ("criar" as const), id, name };
 }
 

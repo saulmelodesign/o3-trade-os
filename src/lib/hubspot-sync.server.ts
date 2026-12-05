@@ -267,6 +267,7 @@ async function runPhase(
     userId: s.actorId!,
     ownerMap: meta.ownerMap,
   });
+  ctx.skipPending = true;
   const propMap = new Map(meta.props.map((p) => [p.name, p]));
   // Contatos usam "lastmodifieddate"; empresas e negócios, "hs_lastmodifieddate".
   const modProp = entity === "contact" ? "lastmodifieddate" : "hs_lastmodifieddate";

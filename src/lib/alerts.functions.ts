@@ -16,15 +16,31 @@ export const navCounts = createServerFn({ method: "POST" })
     const { count } = await sb.from("conversations").select("id", { count: "exact", head: true }).eq("tenant_id", data.tenantId).eq("is_group", false).eq("awaiting_reply", true);
     const { data: seller } = await sb.rpc("is_seller", { _tenant: data.tenantId });
     if (seller) return { conversas: count ?? 0, suporte: 0 };
-    const [act, cats, convs] = await Promise.all([
-      (sb.rpc as unknown as (fn: string, a: { _tenant: string }) => Promise<{ data: { chat_key: string; last_received_at: string | null; monitored: boolean }[] | null }>)("support_group_activity", { _tenant: data.tenantId }),
-      sb.from("community_groups").select("chat_key").eq("tenant_id", data.tenantId).eq("category", "suporte"),
-      sb.from("conversations").select("chat_key,last_message_at").eq("tenant_id", data.tenantId).eq("is_group", true).limit(500),
-    ]);
-    const support = new Set((cats.data ?? []).map((c) => c.chat_key));
-    const lastAt = new Map((convs.data ?? []).map((c) => [c.chat_key, c.last_message_at]));
+    // Grupos de suporte monitorados e as conversas deles (poucas linhas, via RLS do usuário).
+    const cats = await sb.from("community_groups").select("chat_key").eq("tenant_id", data.tenantId).eq("category", "suporte").eq("monitored", true);
+    const keys = (cats.data ?? []).map((c) => c.chat_key as string);
+    if (!keys.length) return { conversas: count ?? 0, suporte: 0 };
+    const convs = await sb.from("conversations").select("id,chat_key,last_message_at").eq("tenant_id", data.tenantId).eq("is_group", true).in("chat_key", keys);
+    // Última mensagem recebida de cada conversa: uma leitura pelo índice por conversa, com o cliente do servidor
+    // (o acesso já foi conferido acima). Substitui support_group_activity, que custava ~0,7s por chamada.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const rows = (convs.data ?? []) as { id: string; chat_key: string; last_message_at: string | null }[];
+    const inbound = await Promise.all(
+      rows.map((c) =>
+        supabaseAdmin.from("messages").select("sent_at").eq("tenant_id", data.tenantId).eq("conversation_id", c.id).eq("from_me", false).eq("internal_note", false).order("sent_at", { ascending: false }).limit(1).maybeSingle(),
+      ),
+    );
+    const lastAt = new Map<string, number>();
+    const lastIn = new Map<string, number>();
+    rows.forEach((c, k) => {
+      const at = c.last_message_at ? Date.parse(c.last_message_at) : 0;
+      const got = (inbound[k].data as { sent_at: string } | null)?.sent_at;
+      const inAt = got ? Date.parse(got) : 0;
+      lastAt.set(c.chat_key, Math.max(lastAt.get(c.chat_key) ?? 0, at));
+      lastIn.set(c.chat_key, Math.max(lastIn.get(c.chat_key) ?? 0, inAt));
+    });
     // última mensagem do grupo é a última recebida = cliente esperando a equipe
-    const suporte = (act.data ?? []).filter((g) => g.monitored && support.has(g.chat_key) && g.last_received_at && lastAt.get(g.chat_key) && Math.abs(new Date(lastAt.get(g.chat_key)!).getTime() - new Date(g.last_received_at).getTime()) < 2000).length;
+    const suporte = keys.filter((k) => (lastIn.get(k) ?? 0) > 0 && (lastAt.get(k) ?? 0) > 0 && Math.abs(lastAt.get(k)! - lastIn.get(k)!) < 2000).length;
     return { conversas: count ?? 0, suporte };
   });
 

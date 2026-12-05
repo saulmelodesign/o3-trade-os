@@ -623,7 +623,8 @@ export const getDashboardInsights = createServerFn({ method: "POST" })
       sb.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", t).gte("score", GOOD_FIT_SCORE),
       sb.from("appointments").select("contact_id").eq("tenant_id", t).in("status", ["reserva", "confirmado", "realizado"]),
       sb.from("deals").select("primary_contact_id").eq("tenant_id", t).eq("status", "ganho"),
-      sb.from("contacts").select("score").eq("tenant_id", t).limit(5000),
+      // só pontuações acima de zero: a média divide pelo total de contatos (zeros não precisam vir)
+      sb.from("contacts").select("score").eq("tenant_id", t).gt("score", 0).limit(5000),
       sb.from("appointments").select("id,title,starts_at,status,attendance,contact:contacts(id,name,company:companies(name))").eq("tenant_id", t).in("status", ["reserva", "confirmado"]).gte("starts_at", nowIso).order("starts_at").limit(5),
       sb.from("tickets").select("id", { count: "exact", head: true }).eq("tenant_id", t).in("status", ["aberto", "reaberto"]),
     ]);
@@ -638,7 +639,7 @@ export const getDashboardInsights = createServerFn({ method: "POST" })
       ...((openQ.count ?? 0) > 0 ? [{ kind: "ticket" as const, id: "tickets", title: `${openQ.count} ticket(s) de suporte em aberto`, hint: "Suporte" }] : []),
     ];
     return {
-      avgScore: sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null,
+      avgScore: (base.count ?? 0) > 0 ? Math.round(sc.reduce((a, b) => a + b, 0) / (base.count ?? 1)) : null,
       fitCount: fit.count ?? 0,
       waitingCount: waiting.data?.length ?? 0,
       series,
