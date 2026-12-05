@@ -3,7 +3,7 @@
 // (a primeira volta traz o histórico inteiro). Grava pelo mesmo motor do importador de planilhas.
 // Token: segredo HUBSPOT_PRIVATE_APP_TOKEN (app privado do HubSpot, só leitura do CRM).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { importRow, loadImportCtx } from "./hubspot-import.server";
+import { importRow, loadImportCtx, prefetchHubspot } from "./hubspot-import.server";
 import { fold } from "./crm-properties-core";
 import { ownerName } from "./hubspot-import-core";
 import {
@@ -292,6 +292,28 @@ async function runPhase(
       }),
     });
     const assoc = entity === "deal" ? await dealAssociations(page.results.map((r) => r.id)) : null;
+    // Uma consulta por página para os registros que já existem e para as ligações, em vez de uma por linha.
+    if (entity !== "deal")
+      await prefetchHubspot(
+        ctx,
+        entity === "company" ? "companies" : "contacts",
+        page.results.map((r) => r.id),
+      );
+    if (entity === "contact")
+      await prefetchHubspot(
+        ctx,
+        "companies",
+        page.results.map((r) => r.properties.associatedcompanyid ?? "").filter(Boolean),
+      );
+    if (assoc) {
+      const list = [...assoc.values()];
+      await prefetchHubspot(
+        ctx,
+        "contacts",
+        list.flatMap((a) => a.contacts),
+      );
+      await prefetchHubspot(ctx, "companies", list.map((a) => a.company ?? "").filter(Boolean));
+    }
     const counts = { ok: 0, err: 0, ...(state.counts[entity] ?? {}) };
     const errors = [...state.lastErrors];
     let lastModified: string | null = null;

@@ -71,3 +71,9 @@
 - Sincronização: `hubspot-sync.server.ts` (API do HubSpot com o segredo `HUBSPOT_PRIVATE_APP_TOKEN`, app privado só leitura), regras puras em `hubspot-sync-core.ts` (testes). Roda no revenue-worker em fatias de 30s com trava (`lockedUntil`); estado em `tenants.settings.hubspotSync` (gravado relendo as configurações, só essa chave). Cada volta: empresas → contatos → negócios pela busca ordenada por data de modificação; a primeira traz tudo, as seguintes só o que mudou desde o início da volta anterior, a cada 15 min. Negócios ganham contatos/empresa principal pela API de associações v4 e o histórico pelas propriedades `hs_v2_date_entered_<etapa>`.
 - Mapeamento: propriedades padrão pelo nome interno (`EXPLICIT`), as demais pelo rótulo (mesmo `autoMap` da planilha); etapa e pipeline pelo nome; proprietário pelo e-mail/nome do usuário ativo.
 - Tela: Configurações → Importar do HubSpot → card "Sincronização automática" (`hubspot-sync.tsx`; ligar, testar, sincronizar agora, pausar, recomeçar). Quem liga é o autor do histórico de etapas. Tickets ainda não entram na sincronização.
+
+## Desempenho (05/12)
+- `nav-counts` não entra na atualização ao vivo (custava `support_group_activity`, ~0,7s, a cada mensagem em cada aba): atualiza a cada 60s.
+- Visão geral: mensagens de 7 dias sem junção com conversas; grupos saem por `not in` de IDs (até 200 grupos; acima disso volta à junção).
+- Reunião Forecast: contatos só dos últimos 200 dias, histórico e origem buscados em paralelo, cache de 5 min no navegador.
+- Importador/sincronização: `ctx.memo` guarda campos, nomes de donos e IDs do HubSpot já achados; a sincronização pré-carrega por página (`prefetchHubspot`) os registros existentes e as ligações.

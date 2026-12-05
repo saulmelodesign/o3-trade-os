@@ -92,6 +92,48 @@ export const getForecastBoard = createServerFn({ method: "POST" })
       company: { name: string } | null;
       contact: { created_at: string } | null;
     };
+    const contactsSince = new Date(Date.now() - 200 * 86400000).toISOString();
+    // histórico de etapas e origem dos contatos não dependem do resto: começam já, em paralelo
+    const historyP = pages<{ deal_id: string; to_stage_id: string | null; changed_at: string }>(
+      (a, b) =>
+        db
+          .from("deal_stage_history")
+          .select("deal_id,to_stage_id,changed_at")
+          .eq("tenant_id", t)
+          .order("changed_at")
+          .order("id")
+          .range(a, b) as never,
+    );
+    const originP = (async () => {
+      // Origem do contato: propriedade "Origem do lead" (importada do HubSpot); sem ela, a origem do cadastro.
+      const originField = await db
+        .from("crm_select_fields")
+        .select("id")
+        .eq("tenant_id", t)
+        .eq("entity_type", "contact")
+        .eq("internal_name", "origem_do_lead")
+        .maybeSingle();
+      const out = new Map<string, string>();
+      if (!originField.data?.id) return out;
+      const ov = await pages<{ record_id: string; value: unknown }>(
+        (a, b) =>
+          db
+            .from("crm_select_values")
+            .select("record_id,value")
+            .eq("tenant_id", t)
+            .eq("field_id", originField.data!.id)
+            .order("record_id")
+            .range(a, b) as never,
+      );
+      for (const v of ov) {
+        const x = Array.isArray(v.value) ? v.value[0] : v.value;
+        if (typeof x === "string") out.set(v.record_id, x);
+      }
+      return out;
+    })();
+    // se outra consulta falhar antes, evita rejeição solta (o erro real sobe pelo await)
+    historyP.catch(() => {});
+    originP.catch(() => {});
     const [deals, pipes, stages, contacts, fields, defs] = await Promise.all([
       pages<DealRow>(
         (a, b) =>
@@ -118,6 +160,8 @@ export const getForecastBoard = createServerFn({ method: "POST" })
             .select("id,created_at,source_first,source_last")
             .eq("tenant_id", t)
             .is("archived_at", null)
+            // o painel só usa contatos das últimas 13 semanas e dos dois últimos trimestres
+            .gte("created_at", contactsSince)
             .order("id")
             .range(a, b) as never,
       ),
@@ -158,20 +202,7 @@ export const getForecastBoard = createServerFn({ method: "POST" })
       props.set(v.record_id, { ...(props.get(v.record_id) ?? {}), [k]: v.value });
     }
 
-    const history = await pages<{
-      deal_id: string;
-      to_stage_id: string | null;
-      changed_at: string;
-    }>(
-      (a, b) =>
-        db
-          .from("deal_stage_history")
-          .select("deal_id,to_stage_id,changed_at")
-          .eq("tenant_id", t)
-          .order("changed_at")
-          .order("id")
-          .range(a, b) as never,
-    );
+    const history = await historyP;
     const stageById = new Map(
       (stages.data ?? []).map((s) => [s.id as string, s as { name: string; is_lost: boolean }]),
     );
@@ -214,31 +245,7 @@ export const getForecastBoard = createServerFn({ method: "POST" })
       qualified: boolProp(props.get(d.id)?.oportunidade_qualificada),
       no_show: boolProp(props.get(d.id)?.no_show),
     }));
-    // Origem do contato: propriedade "Origem do lead" (importada do HubSpot); sem ela, a origem do cadastro.
-    const originField = await db
-      .from("crm_select_fields")
-      .select("id")
-      .eq("tenant_id", t)
-      .eq("entity_type", "contact")
-      .eq("internal_name", "origem_do_lead")
-      .maybeSingle();
-    const contactOrigin = new Map<string, string>();
-    if (originField.data?.id) {
-      const ov = await pages<{ record_id: string; value: unknown }>(
-        (a, b) =>
-          db
-            .from("crm_select_values")
-            .select("record_id,value")
-            .eq("tenant_id", t)
-            .eq("field_id", originField.data!.id)
-            .order("record_id")
-            .range(a, b) as never,
-      );
-      for (const v of ov) {
-        const x = Array.isArray(v.value) ? v.value[0] : v.value;
-        if (typeof x === "string") contactOrigin.set(v.record_id, x);
-      }
-    }
+    const contactOrigin = await originP;
     const boardContacts: BoardContact[] = contacts.map((c) => ({
       created_at: c.created_at,
       source:

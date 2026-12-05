@@ -41,6 +41,9 @@ export function ForecastMeeting() {
   const q = useQuery({
     queryKey: ["forecast-board", tenant.id],
     queryFn: () => fn({ data: { tenantId: tenant.id } }),
+    // painel pesado (todos os negócios e o histórico): vale por 5 min e não recarrega ao voltar à aba
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
   const [goalsOpen, setGoalsOpen] = useState(false);
   if (q.isLoading) return <LoadingState />;
@@ -206,7 +209,10 @@ export function ForecastMeeting() {
       </Group>
 
       <Group title={`Forecast · ${b.forecast.label}`}>
-        <Panel title="Forecast: este tri" hint="Negociação, Proposta aceita, Compliance e Contrato com fechamento no trimestre">
+        <Panel
+          title="Forecast: este tri"
+          hint="Negociação, Proposta aceita, Compliance e Contrato com fechamento no trimestre"
+        >
           <Kpis
             items={[
               ["Setup", money(b.forecast.setup)],

@@ -607,8 +607,16 @@ export const getDashboardInsights = createServerFn({ method: "POST" })
     const t = data.tenantId;
     const since = new Date(Date.now() - 7 * 86400000).toISOString();
     const nowIso = new Date().toISOString();
+    // conversas de grupo saem por ID (filtro simples no índice), sem a junção com conversas que custava ~300ms
+    const groupConvs = await sb.from("conversations").select("id").eq("tenant_id", t).eq("is_group", true).limit(1000);
+    const groupIds = (groupConvs.data ?? []).map((c) => c.id);
     const [msgs, deals7, waiting, base, fit, appts, won, scores, upcoming, openQ] = await Promise.all([
-      sb.from("messages").select("conversation_id,created_at,conversations!inner(is_group)").eq("tenant_id", t).eq("from_me", false).eq("conversations.is_group", false).gte("created_at", since).limit(5000),
+      (groupIds.length > 200
+        ? sb.from("messages").select("conversation_id,created_at,conversations!inner(is_group)").eq("tenant_id", t).eq("from_me", false).eq("conversations.is_group", false).gte("created_at", since)
+        : groupIds.length
+        ? sb.from("messages").select("conversation_id,created_at").eq("tenant_id", t).eq("from_me", false).gte("created_at", since).not("conversation_id", "in", `(${groupIds.join(",")})`)
+        : sb.from("messages").select("conversation_id,created_at").eq("tenant_id", t).eq("from_me", false).gte("created_at", since)
+      ).limit(5000),
       sb.from("deals").select("created_at").eq("tenant_id", t).gte("created_at", since),
       sb.from("conversations").select("id,title,handling,last_message_at,contact:contacts(name)").eq("tenant_id", t).eq("is_group", false).in("handling", ["espera"]).order("last_message_at", { ascending: false }).limit(5),
       sb.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", t),

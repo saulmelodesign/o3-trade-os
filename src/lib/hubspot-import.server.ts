@@ -45,6 +45,8 @@ export type Ctx = {
   ownerMap: Record<string, string>;
   stages: { id: string; name: string; pipeline_id: string; is_won: boolean; is_lost: boolean }[];
   pipelines: { id: string; name: string; is_default: boolean }[];
+  /** Memória da execução (campos, nomes de donos, IDs do HubSpot já achados): evita repetir consultas por linha. */
+  memo: Map<string, unknown>;
 };
 
 const fail = (e: { message: string } | null) => {
@@ -82,7 +84,29 @@ export async function loadImportCtx(
     ownerMap: opts.ownerMap,
     stages: st.data ?? [],
     pipelines: pp.data ?? [],
+    memo: new Map(),
   };
+}
+
+/** Busca de uma vez os registros já existentes de uma página (por ID do HubSpot) e guarda na memória. */
+export async function prefetchHubspot(
+  ctx: Ctx,
+  table: "companies" | "contacts" | "deals",
+  ids: string[],
+) {
+  const need = [...new Set(ids)].filter(
+    (h) => /^\d+$/.test(h) && !ctx.memo.has(`hs:${table}:${h}`),
+  );
+  for (let i = 0; i < need.length; i += 200) {
+    const r = await ctx.db
+      .from(table)
+      .select("id,hubspot_id")
+      .eq("tenant_id", ctx.t)
+      .in("hubspot_id", need.slice(i, i + 200));
+    fail(r.error);
+    for (const x of (r.data ?? []) as { id: string; hubspot_id: string }[])
+      ctx.memo.set(`hs:${table}:${x.hubspot_id}`, x.id);
+  }
 }
 
 /** Importa uma linha (cabeçalho → valor) com o mapeamento de colunas. */
@@ -227,6 +251,8 @@ async function writeProps(
 }
 
 async function fieldOf(ctx: Ctx, entity: CrmEntity, key: string) {
+  const mk = `field:${entity}:${key}`;
+  if (ctx.memo.has(mk)) return ctx.memo.get(mk) as string | null;
   const r = await ctx.db
     .from("crm_select_fields")
     .select("id")
@@ -235,17 +261,26 @@ async function fieldOf(ctx: Ctx, entity: CrmEntity, key: string) {
     .eq("internal_name", key)
     .maybeSingle();
   fail(r.error);
-  return (r.data as { id: string } | null)?.id ?? null;
+  const id = (r.data as { id: string } | null)?.id ?? null;
+  ctx.memo.set(mk, id);
+  return id;
 }
 async function byHubspot(ctx: Ctx, table: string, ids: string[]) {
   if (!ids.length) return [] as { id: string; hubspot_id: string }[];
+  const known = ids
+    .filter((h) => ctx.memo.has(`hs:${table}:${h}`))
+    .map((h) => ({ id: ctx.memo.get(`hs:${table}:${h}`) as string, hubspot_id: h }));
+  const missing = ids.filter((h) => !ctx.memo.has(`hs:${table}:${h}`));
+  if (!missing.length) return known;
   const r = await ctx.db
     .from(table)
     .select("id,hubspot_id")
     .eq("tenant_id", ctx.t)
-    .in("hubspot_id", ids);
+    .in("hubspot_id", missing);
   fail(r.error);
-  return (r.data ?? []) as { id: string; hubspot_id: string }[];
+  const found = (r.data ?? []) as { id: string; hubspot_id: string }[];
+  for (const x of found) ctx.memo.set(`hs:${table}:${x.hubspot_id}`, x.id);
+  return [...known, ...found];
 }
 
 // ---------- empresas ----------
@@ -587,7 +622,9 @@ async function importDeal(ctx: Ctx, row: Row, mapping: Record<string, string>, w
   }
   const ownerId = owner(ctx, n.owner_id, warnings);
   let ownerLabel: string | null = null;
-  if (ownerId) {
+  if (ownerId && ctx.memo.has(`owner:${ownerId}`))
+    ownerLabel = ctx.memo.get(`owner:${ownerId}`) as string | null;
+  else if (ownerId) {
     const p = await ctx.db
       .from("profiles")
       .select("display_name,email")
@@ -596,6 +633,7 @@ async function importDeal(ctx: Ctx, row: Row, mapping: Record<string, string>, w
     ownerLabel =
       (p.data as { display_name: string | null; email: string | null } | null)?.display_name ??
       null;
+    ctx.memo.set(`owner:${ownerId}`, ownerLabel);
   }
   const num = (v?: string) => (v ? parseNumberBR(v) : null);
   const mrr = num(n.mrr_amount),
