@@ -5545,6 +5545,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      change_automation_draft: {
+        Args: { _tenant: string; _flow: Json; _delete: boolean }
+        Returns: Json
+      }
+      dashboard_deal_metrics: {
+        Args: { _tenant: string; _since: string | null; _company: string | null }
+        Returns: Json
+      }
       can_access_conversation: { Args: { _conv: string }; Returns: boolean }
       can_access_integration: {
         Args: { _integration: string; _tenant: string }
@@ -5615,7 +5623,15 @@ export type Database = {
       }
       is_seller: { Args: { _tenant: string }; Returns: boolean }
       is_tenant_member: { Args: { _tenant: string }; Returns: boolean }
+      merge_hubspot_sync_state: {
+        Args: { _tenant: string; _patch: Json }
+        Returns: Json
+      }
       my_membership: { Args: { _tenant: string }; Returns: string }
+      sdr_campaign_stats: {
+        Args: { _tenant: string }
+        Returns: { campaign_id: string; total: number; sent: number; suppressed: number; pending: number; failed: number; uncertain: number }[]
+      }
       operations_manage: {
         Args: { _action: string; _input: Json; _tenant: string }
         Returns: Json

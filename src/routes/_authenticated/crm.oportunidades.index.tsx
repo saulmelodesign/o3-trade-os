@@ -68,6 +68,10 @@ function Deals() {
   const stageGate = useDealStageGate();
   const key = ["deals", tenant.id, search.period, search.status,pipelineId,search.view,sort];
   const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { tenantId: tenant.id, period: search.period, status: search.status, pipelineId: pipelineId || null, sort } }) });
+  const refreshDealViews = () => {
+    for (const prefix of ["deals", "dashboard", "dashboard-insights", "report", "forecast-board"])
+      void qc.invalidateQueries({ queryKey: [prefix, tenant.id] });
+  };
 
   /** Move na hora (otimista) e desfaz se o servidor recusar. */
   async function onDrop(dealId: string, stageId: string) {
@@ -79,8 +83,8 @@ function Deals() {
     qc.setQueryData(key, { ...prev, rows: prev.rows.map((d) => d.id === dealId ? { ...d, stage_id: stageId, stage: st ? { ...(d.stage as object), id: st.id, name: st.name } as typeof d.stage : d.stage } : d) });
     // Regra de movimentação: se a etapa exige propriedades (ou motivo de perda), o modal pede antes de mover.
     try {
-      const moved = st ? await stageGate.request({ id: dealId, title: deal.title, loss_reason: (deal as { loss_reason?: string | null }).loss_reason }, st, () => void qc.invalidateQueries()) : false;
-      if (moved) { toast.success(`Movida para ${st?.name ?? "nova etapa"}`); void qc.invalidateQueries(); }
+      const moved = st ? await stageGate.request({ id: dealId, title: deal.title, loss_reason: (deal as { loss_reason?: string | null }).loss_reason }, st, refreshDealViews) : false;
+      if (moved) toast.success(`Movida para ${st?.name ?? "nova etapa"}`);
       else qc.setQueryData(key, prev);
     }
     catch (e) { qc.setQueryData(key, prev); toast.error((e as Error).message); }

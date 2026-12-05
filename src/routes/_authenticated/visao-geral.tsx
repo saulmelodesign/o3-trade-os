@@ -35,8 +35,8 @@ function Overview() {
   const navigate = Route.useNavigate();
   const fetchDash = useServerFn(getDashboard);
   const fetchIns = useServerFn(getDashboardInsights);
-  const q = useQuery({ queryKey: ["dashboard", tenant.id, period], queryFn: () => fetchDash({ data: { tenantId: tenant.id, period } }) });
-  const ins = useQuery({ queryKey: ["dashboard-insights", tenant.id], queryFn: () => fetchIns({ data: { tenantId: tenant.id } }) });
+  const q = useQuery({ queryKey: ["dashboard", tenant.id, period], queryFn: () => fetchDash({ data: { tenantId: tenant.id, period } }), staleTime: 60_000 });
+  const ins = useQuery({ queryKey: ["dashboard-insights", tenant.id], queryFn: () => fetchIns({ data: { tenantId: tenant.id } }), staleTime: 60_000 });
   const i = ins.data;
   return (
     <Page>

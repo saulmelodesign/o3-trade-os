@@ -5,6 +5,7 @@ import {
   autoHandling, cleanChatButtons, handoffAction, handoffNote,
 } from "./revenue-core";
 import { sellerMayList } from "./seller-access";
+import { readReportPages } from "./report-pagination";
 import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,7 +36,7 @@ const TABLES = ["conversations", "messages", "agent_versions", "knowledge_source
 type Table = (typeof TABLES)[number];
 const WRITABLE: (Table | "integrations")[] = ["agent_versions", "knowledge_sources", "evaluation_cases", "sequences", "campaigns", "abm_programs", "abm_stakeholders", "abm_touches", "abm_shipments", "pages", "page_events", "community_groups", "community_posts", "tickets", "conversations", "deals", "tasks", "event_registrations", "integrations", "tracked_links", "abm_accounts", "message_templates"];
 
-type ListIn = { tenantId: string; table: Table; select?: string; eq?: Record<string, string | boolean | null>; order?: string; asc?: boolean; limit?: number; gte?: Record<string, string> };
+type ListIn = { tenantId: string; table: Table; select?: string; eq?: Record<string, string | boolean | null>; order?: string; asc?: boolean; limit?: number; gte?: Record<string, string>; count?: boolean };
 export const listRows = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: ListIn) => {
@@ -46,13 +47,42 @@ export const listRows = createServerFn({ method: "POST" })
     const sb = (context as Ctx).supabase;
     await member(sb, data.tenantId, undefined, { seller: true });
     if (!sellerMayList(data.table) && (await isSeller(sb, data.tenantId))) throw new Error("Seu papel dá acesso apenas a Conversas");
-    let q = sb.from(data.table).select(data.select ?? "*", { count: "exact" }).eq("tenant_id", data.tenantId);
+    let q = sb.from(data.table).select(data.select ?? "*", data.count === false ? undefined : { count: "exact" }).eq("tenant_id", data.tenantId);
     for (const [k, v] of Object.entries(data.eq ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v);
     for (const [k, v] of Object.entries(data.gte ?? {})) q = q.gte(k, v);
     if (data.order) q = q.order(data.order, { ascending: !!data.asc });
     const { data: rows, error, count } = await q.limit(Math.min(data.limit ?? 100, 500));
     if (error) throw new Error(error.message);
     return { rows: (rows ?? []) as Record<string, any>[], total: count ?? 0 };
+  });
+
+/** Totais completos para o SDR. Mantém compatibilidade até a migração 0027 ser aplicada. */
+export const sdrCampaignStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string }) => i)
+  .handler(async ({ data, context }) => {
+    const sb = (context as Ctx).supabase;
+    await member(sb, data.tenantId);
+    const grouped = await sb.rpc("sdr_campaign_stats", { _tenant: data.tenantId });
+    if (!grouped.error) return (grouped.data ?? []) as { campaign_id: string; total: number; sent: number; suppressed: number; pending: number; failed: number; uncertain: number }[];
+    if (!["PGRST202", "42883"].includes(grouped.error.code)) throw new Error(grouped.error.message);
+    const rows = await readReportPages<{ campaign_id: string; status: string }>(async (offset, size) => {
+      const r = await sb.from("campaign_recipients").select("campaign_id,status")
+        .eq("tenant_id", data.tenantId).order("id").range(offset, offset + size - 1);
+      return { rows: r.data ?? [], error: r.error?.message };
+    });
+    const counts = new Map<string, { campaign_id: string; total: number; sent: number; suppressed: number; pending: number; failed: number; uncertain: number }>();
+    for (const r of rows) {
+      const c = counts.get(r.campaign_id) ?? { campaign_id: r.campaign_id, total: 0, sent: 0, suppressed: 0, pending: 0, failed: 0, uncertain: 0 };
+      c.total++;
+      if (r.status === "enviado") c.sent++;
+      if (r.status === "suprimido") c.suppressed++;
+      if (r.status === "pendente") c.pending++;
+      if (r.status === "falhou") c.failed++;
+      if (r.status === "incerto") c.uncertain++;
+      counts.set(r.campaign_id, c);
+    }
+    return [...counts.values()];
   });
 
 export const saveRow = createServerFn({ method: "POST" })

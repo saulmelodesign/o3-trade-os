@@ -70,6 +70,7 @@ function ForecastGoals() {
   const q = useQuery({
     queryKey: ["report", tenant.id, f],
     queryFn: () => fn({ data: { tenantId: tenant.id, ...f } }),
+    staleTime: 60_000,
   });
   const r = q.data;
   const money = (v: number | null | undefined) =>

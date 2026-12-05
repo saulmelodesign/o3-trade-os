@@ -100,28 +100,48 @@ export const getDashboard = createServerFn({ method: "POST" })
   .handler(async ({ data: s, context }) => {
     const sb = context.supabase;
     await assertMember(sb, s.tenantId);
-    const stages = await openStageIds(sb, s.tenantId);
-    const [leads, deals, meetings, byStage] = await Promise.all([
+    let stageDeals = sb.from("deals")
+      .select("amount,setup_amount,mrr_amount,stage_id,stage:stages(name,position,is_closed)")
+      .eq("tenant_id", s.tenantId);
+    const since = periodSince(s.period ?? "all");
+    if (since) stageDeals = stageDeals.gte("created_at", since);
+    if (s.companyId) stageDeals = stageDeals.eq("company_id", s.companyId);
+    const [leads, meetings, metrics] = await Promise.all([
       leadsQuery(sb, s, { count: "exact", head: true }),
-      dealsQuery(sb, s, stages),
-      meetingsQuery(sb, s),
-      dealsQuery(sb, s, null),
+      meetingsQuery(sb, s).order("starts_at", { ascending: true }).limit(5),
+      sb.rpc("dashboard_deal_metrics", {
+        _tenant: s.tenantId,
+        _since: since ?? null,
+        _company: s.companyId && /^[0-9a-f-]{36}$/i.test(s.companyId) ? s.companyId : null,
+      }),
     ]);
-    const openRows = deals.data ?? [];
-    const stageMap = new Map<string, { name: string; position: number; count: number; amount: number }>();
-    for (const d of byStage.data ?? []) {
-      const st = d.stage as { name: string; position: number } | null;
-      if (!st) continue;
-      const e = stageMap.get(d.stage_id) ?? { name: st.name, position: st.position, count: 0, amount: 0 };
-      e.count++;
-      e.amount += initialRevenue(d)??0;
-      stageMap.set(d.stage_id, e);
+    for (const result of [leads, meetings]) if (result.error) throw new Error(result.error.message);
+    let dealMetrics: { openDeals: { count: number; amount: number | null; setup: number | null; mrr: number | null }; stages: { name: string; position: number; count: number; amount: number }[] };
+    if (!metrics.error && metrics.data) {
+      dealMetrics = metrics.data as typeof dealMetrics;
+    } else {
+      if (metrics.error && !["PGRST202", "42883"].includes(metrics.error.code)) throw new Error(metrics.error.message);
+      // Compatibilidade enquanto a migração 0027 não estiver aplicada.
+      const deals = await stageDeals;
+      if (deals.error) throw new Error(deals.error.message);
+      const openRows = (deals.data ?? []).filter((d) => (d.stage as { is_closed?: boolean } | null)?.is_closed === false);
+      const stageMap = new Map<string, { name: string; position: number; count: number; amount: number }>();
+      for (const d of deals.data ?? []) {
+        const st = d.stage as { name: string; position: number } | null;
+        if (!st) continue;
+        const e = stageMap.get(d.stage_id) ?? { name: st.name, position: st.position, count: 0, amount: 0 };
+        e.count++;
+        e.amount += initialRevenue(d) ?? 0;
+        stageMap.set(d.stage_id, e);
+      }
+      const totals = moneyTotals(openRows);
+      dealMetrics = { openDeals: { count: openRows.length, amount: totals.initial, setup: totals.setup, mrr: totals.mrr }, stages: [...stageMap.values()].sort((a, b) => a.position - b.position) };
     }
     return {
       leads: leads.count ?? 0,
-      openDeals: { count: deals.count ?? 0, amount: moneyTotals(openRows).initial, setup:moneyTotals(openRows).setup, mrr:moneyTotals(openRows).mrr },
+      openDeals: dealMetrics.openDeals,
       meetings: meetings.count ?? 0,
-      stages: [...stageMap.values()].sort((a, b) => a.position - b.position),
+      stages: dealMetrics.stages,
       upcoming: (meetings.data ?? []).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 5),
     };
   });

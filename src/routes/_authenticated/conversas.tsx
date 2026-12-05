@@ -36,7 +36,7 @@ function Inbox() {
   const integ = useQuery({ queryKey: ["integration", tenant.id], queryFn: () => integFn({ data: { tenantId: tenant.id } }) });
   const [queue, setQueue] = useState("todas");
   const [sel, setSel] = useState<string | null>(Route.useSearch().c ?? null);
-  const convs = useRows({ table: "conversations", select: "*,contact:contacts(id,name,score,opted_out_at)", eq: { is_group: false }, order: "last_message_at", limit: 200 });
+  const convs = useRows({ table: "conversations", select: "*,contact:contacts(id,name,score,opted_out_at)", eq: { is_group: false }, order: "last_message_at", limit: 200, count: false });
   const rows = (convs.data?.rows ?? []).filter((c) => queue === "todas" || c.queue === queue || c.handling === queue);
   const current = rows.find((c) => c.id === sel) ?? null;
 
@@ -107,7 +107,7 @@ function SimulateButton() {
 function Thread({ conv, central }: { conv: Record<string, any>; central: boolean }) {
   const tenant = useActiveTenant();
   // as 300 mais recentes (desc no banco), exibidas em ordem cronológica
-  const msgs = useRows({ table: "messages", eq: { conversation_id: conv.id }, order: "sent_at", limit: 300 });
+  const msgs = useRows({ table: "messages", eq: { conversation_id: conv.id }, order: "sent_at", limit: 300, count: false });
   const rowsAsc = useMemo(() => [...(msgs.data?.rows ?? [])].reverse(), [msgs.data]);
   const send = useServerFn(sendConversationMessage);
   const draft = useServerFn(draftAssistantReply);

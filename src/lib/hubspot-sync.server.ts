@@ -71,6 +71,10 @@ async function loadState(db: SupabaseClient, t: string) {
 
 /** Grava só a chave hubspotSync, relendo as configurações na hora (não apaga outras chaves). */
 export async function saveState(db: SupabaseClient, t: string, patch: Partial<SyncState>) {
+  const merged = await db.rpc("merge_hubspot_sync_state", { _tenant: t, _patch: patch });
+  if (!merged.error) return readState({ hubspotSync: merged.data });
+  if (!["PGRST202", "42883"].includes(merged.error.code)) throw new Error(merged.error.message);
+  // Compatibilidade enquanto a migração 0027 não estiver aplicada.
   const r = await db.from("tenants").select("settings").eq("id", t).single();
   if (r.error) throw new Error(r.error.message);
   const settings = (r.data?.settings ?? {}) as Record<string, unknown>;

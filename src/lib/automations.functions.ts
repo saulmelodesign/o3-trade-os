@@ -57,6 +57,10 @@ export const saveAutomationDraft = createServerFn({ method: "POST" })
     if (flows.length >= 30 && !flows.some((d) => d.id === flow.id)) throw new Error("Limite de 30 fluxos");
     const saved: AutomationFlow = { ...flow, updatedAt: new Date().toISOString() };
     const next = flows.some((d) => d.id === saved.id) ? flows.map((d) => (d.id === saved.id ? saved : d)) : [...flows, saved];
+    const atomic = await db.rpc("change_automation_draft", { _tenant: data.tenantId, _flow: saved, _delete: false });
+    if (!atomic.error) return saved;
+    if (!["PGRST202", "42883"].includes(atomic.error.code)) throw new Error(atomic.error.message);
+    // Compatibilidade enquanto a migração 0027 não estiver aplicada.
     const { error } = await db.from("tenants").update({ settings: { ...settings, [KEY]: next } as never }).eq("id", data.tenantId);
     if (error) throw new Error(error.message);
     return saved;
@@ -69,6 +73,9 @@ export const deleteAutomationDraft = createServerFn({ method: "POST" })
     await checkAccess(context, data.tenantId, true);
     const { db, settings } = await readSettings(data.tenantId);
     const next = savedFlows(settings).filter((d) => d.id !== data.id);
+    const atomic = await db.rpc("change_automation_draft", { _tenant: data.tenantId, _flow: { id: data.id }, _delete: true });
+    if (!atomic.error) return { ok: true };
+    if (!["PGRST202", "42883"].includes(atomic.error.code)) throw new Error(atomic.error.message);
     const { error } = await db.from("tenants").update({ settings: { ...settings, [KEY]: next } as never }).eq("id", data.tenantId);
     if (error) throw new Error(error.message);
     return { ok: true };

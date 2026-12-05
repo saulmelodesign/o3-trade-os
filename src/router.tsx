@@ -9,7 +9,10 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
+    // Carrega o código da tela quando o usuário aponta para o link do menu.
+    defaultPreload: "intent",
+    defaultPreloadDelay: 120,
+    defaultPreloadStaleTime: 30_000,
   });
 
   return router;

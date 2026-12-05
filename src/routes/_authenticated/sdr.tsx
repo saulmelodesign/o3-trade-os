@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, CalendarDays, Check, ChevronRight, FileText, MessageCircle, Plus, Send, ShieldCheck, Workflow, X } from "lucide-react";
 import { sdrQuickLead } from "@/lib/crm.functions";
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useServerFn } from "@tanstack/react-start";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { useAction, useRows, useSave } from "@/hooks/use-rows";
-import { buildAudience, setCampaignStatus } from "@/lib/revenue.functions";
+import { buildAudience, sdrCampaignStats, setCampaignStatus } from "@/lib/revenue.functions";
 import { renderTemplate, csvSafe } from "@/lib/revenue-core";
 import { EmptyState } from "@/components/revenue/states";
 import { Card, NativeSelect, Pill, Stat, fmtDT } from "@/components/revenue/kit";
@@ -29,7 +29,8 @@ const STATUS_PT: Record<string, string> = { rascunho: "Rascunho", agendada: "Age
 function Campaigns() {
   const tenant = useActiveTenant();
   const camps = useRows({ table: "campaigns", order: "created_at", limit: 100 });
-  const recs = useRows({ table: "campaign_recipients", select: "id,campaign_id,status", order: "updated_at", limit: 5000 });
+  const statsFn = useServerFn(sdrCampaignStats);
+  const stats = useQuery({ queryKey: ["sdr-campaign-stats", tenant.id], queryFn: () => statsFn({ data: { tenantId: tenant.id } }), staleTime: 60_000, refetchInterval: camps.data?.rows?.some((c) => c.status === "em_execucao") ? 30_000 : false });
   const { save } = useSave();
   const act = useAction();
   const audience = useServerFn(buildAudience);
@@ -41,9 +42,12 @@ function Campaigns() {
   const [type, setType] = useState("contato");
   const [picked, setPicked] = useState<{ id: string; name: string; hint: string }[]>([]);
   const list = camps.data?.rows ?? [];
-  const r = recs.data?.rows ?? [];
+  const totals = stats.data ?? [];
   const current = list.find((c) => c.id === sel);
-  const sum = (cid: string) => { const x = r.filter((y) => y.campaign_id === cid); return { total: x.length, sent: x.filter((y) => y.status === "enviado").length, sup: x.filter((y) => y.status === "suprimido").length }; };
+  const sum = (cid: string) => {
+    const x = totals.find((y) => y.campaign_id === cid);
+    return { total: Number(x?.total ?? 0), sent: Number(x?.sent ?? 0), sup: Number(x?.suppressed ?? 0), pending: Number(x?.pending ?? 0), failed: Number(x?.failed ?? 0), uncertain: Number(x?.uncertain ?? 0) };
+  };
   async function createWithSelection() {
     const c = await save("campaigns", { name: `Campanha SDR · ${new Date().toLocaleDateString("pt-BR")}`, target_type: "contato" }, "Campanha criada com os selecionados") as { id?: string };
     if (!c?.id) return;
@@ -57,8 +61,8 @@ function Campaigns() {
       <StatGrid items={[
         { label: "Campanhas", value: list.length, hint: "criadas nesta empresa", icon: Workflow },
         { label: "Agendadas", value: list.filter((c) => c.status === "agendada").length, hint: "execução programada", icon: CalendarDays },
-        { label: "Enviados", value: r.filter((x) => x.status === "enviado").length, hint: "confirmados pelo WhatsApp", icon: Send },
-        { label: "Suprimidos", value: r.filter((x) => x.status === "suprimido").length, hint: "preferências e condições", icon: ShieldCheck },
+        { label: "Enviados", value: totals.reduce((n, x) => n + Number(x.sent), 0), hint: "confirmados pelo WhatsApp", icon: Send },
+        { label: "Suprimidos", value: totals.reduce((n, x) => n + Number(x.suppressed), 0), hint: "preferências e condições", icon: ShieldCheck },
       ]} />
       <QuickAdd picked={picked} setPicked={setPicked} onCreate={createWithSelection} />
       <ol className="mb-5 grid gap-3 sm:grid-cols-3">{["Escolha quem recebe (acima ou em Nova campanha)", "Escreva a mensagem na campanha", "Clique em Enviar agora ou agende"].map((t, i) => <li key={t} className="flex items-center gap-3 rounded-[12px] border bg-card p-3 text-[12px]"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold">{i + 1}</span>{t}</li>)}</ol>
@@ -66,7 +70,7 @@ function Campaigns() {
         {(["campanhas", "historico"] as const).map((t) => <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 pb-3 text-[13px] ${tab === t ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}>{t === "campanhas" ? "Suas campanhas" : "Histórico de envios"}</button>)}
       </div>
       {tab === "historico" ? <OutboxHistory /> : current ? (
-        <div className="space-y-4"><Button variant="ghost" size="sm" onClick={() => setSel(null)}><ArrowLeft className="h-4 w-4" />Voltar para campanhas</Button><CampaignDetail camp={current} /></div>
+        <div className="space-y-4"><Button variant="ghost" size="sm" onClick={() => setSel(null)}><ArrowLeft className="h-4 w-4" />Voltar para campanhas</Button><CampaignDetail camp={current} stats={sum(current.id)} /></div>
       ) : (
         <Section title="Suas campanhas" subtitle="Contatos e grupos em fluxos separados" actions={<span className="text-[12px] text-muted-foreground">{list.length} campanhas</span>} bodyClassName="p-0 pt-3">
           {!list.length ? <div className="p-5"><EmptyState title="Nenhuma campanha ainda">Use “Nova campanha” ou selecione leads acima.</EmptyState></div> : (
@@ -100,7 +104,7 @@ function QuickAdd({ picked, setPicked, onCreate }: { picked: { id: string; name:
   const tenant = useActiveTenant();
   const quick = useServerFn(sdrQuickLead);
   const qc = useQueryClient();
-  const contacts = useRows({ table: "contacts", select: "id,name,company:companies(name)", order: "name", asc: true, limit: 1000 });
+  const contacts = useRows({ table: "contacts", select: "id,name,company:companies(name)", order: "name", asc: true, limit: 500, count: false });
   const [v, setV] = useState({ recipient: "", name: "", company: "" });
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -158,13 +162,13 @@ function OutboxHistory() {
   );
 }
 
-function CampaignDetail({ camp }: { camp: Record<string, any> }) {
+function CampaignDetail({ camp, stats }: { camp: Record<string, any>; stats: { total: number; sent: number; sup: number; pending: number; failed: number; uncertain: number } }) {
   const tenant = useActiveTenant();
   const { save } = useSave();
   const act = useAction();
   const audience = useServerFn(buildAudience);
   const status = useServerFn(setCampaignStatus);
-  const recips = useRows({ table: "campaign_recipients", eq: { campaign_id: camp.id }, order: "updated_at", limit: 500 });
+  const recips = useRows({ table: "campaign_recipients", eq: { campaign_id: camp.id }, order: "updated_at", limit: 500, count: false });
   const contacts = useRows({ table: "contacts", select: "id,name,opted_out_at", order: "name", asc: true, limit: 500 }, camp.target_type === "contato");
   const groups = useRows({ table: "community_groups", order: "name", asc: true }, camp.target_type === "grupo");
   const [tpl, setTpl] = useState(camp.template);
@@ -172,7 +176,6 @@ function CampaignDetail({ camp }: { camp: Record<string, any> }) {
   const [when, setWhen] = useState("");
   const draft = camp.status === "rascunho";
   const list = recips.data?.rows ?? [];
-  const count = (s: string) => list.filter((r) => r.status === s).length;
   const options = camp.target_type === "grupo" ? (groups.data?.rows ?? []).map((g) => ({ id: g.id, name: g.name })) : (contacts.data?.rows ?? []).filter((c) => !c.opted_out_at).map((c) => ({ id: c.id, name: c.name }));
   function exportCsv() {
     const csv = ["destinatario,status,motivo", ...list.map((r) => [r.label, r.status, r.reason].map(csvSafe).join(","))].join("\n");
@@ -184,7 +187,7 @@ function CampaignDetail({ camp }: { camp: Record<string, any> }) {
         {draft && <><Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="w-52" aria-label="Agendar para" />
           <Button size="sm" variant="outline" disabled={!when} onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "agendar", scheduledAt: new Date(when).toISOString() } }), "Agendada")}>Agendar</Button>
           <Button size="sm" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "iniciar" } }), "Campanha em execução")}>Enviar agora</Button></>}
-        {camp.status === "em_execucao" && count("pendente") > 0 && <Button size="sm" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "retomar" } }), "Pendentes processados")}>Enviar pendentes</Button>}
+        {camp.status === "em_execucao" && stats.pending > 0 && <Button size="sm" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "retomar" } }), "Pendentes processados")}>Enviar pendentes</Button>}
         {["em_execucao", "agendada"].includes(camp.status) && <Button size="sm" variant="outline" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "pausar" } }), "Pausada")}>Pausar</Button>}
         {camp.status === "pausada" && <Button size="sm" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "retomar" } }), "Retomada")}>Retomar</Button>}
         {!["concluida", "cancelada"].includes(camp.status) && <Button size="sm" variant="ghost" onClick={() => act(status({ data: { tenantId: tenant.id, id: camp.id, action: "cancelar" } }), "Cancelada")}>Cancelar</Button>}
@@ -203,11 +206,12 @@ function CampaignDetail({ camp }: { camp: Record<string, any> }) {
           {camp.target_type === "grupo" && <p className="mt-2 text-xs text-muted-foreground">Envio vai para o grupo, não para os membros no privado.</p>}
         </Card>
       )}
-      <Card title="Relatório" actions={<Button size="sm" variant="ghost" onClick={exportCsv}>Exportar CSV</Button>}>
+      <Card title="Relatório" actions={<Button size="sm" variant="ghost" onClick={exportCsv}>Exportar itens exibidos</Button>}>
         <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-6">
-          <Stat label="Público" value={list.length} /><Stat label="Pendentes" value={count("pendente")} /><Stat label="Enviados" value={count("enviado")} hint={`de ${list.length - count("suprimido")} elegíveis`} />
-          <Stat label="Suprimidos" value={count("suprimido")} /><Stat label="Falhas" value={count("falhou")} /><Stat label="Incertos" value={count("incerto")} />
+          <Stat label="Público" value={stats.total} /><Stat label="Pendentes" value={stats.pending} /><Stat label="Enviados" value={stats.sent} hint={`de ${stats.total - stats.sup} elegíveis`} />
+          <Stat label="Suprimidos" value={stats.sup} /><Stat label="Falhas" value={stats.failed} /><Stat label="Incertos" value={stats.uncertain} />
         </div>
+        {stats.total > list.length && <p className="mb-2 text-xs text-muted-foreground">Exibindo {list.length} de {stats.total} destinatários. Os totais acima incluem todos.</p>}
         <ul className="max-h-72 divide-y overflow-y-auto text-sm">{list.map((r) => <li key={r.id} className="flex justify-between py-1"><span>{r.label ?? r.chat_key}</span><span className="text-xs"><Pill>{r.status}</Pill> {r.reason}</span></li>)}</ul>
       </Card>
     </div>
