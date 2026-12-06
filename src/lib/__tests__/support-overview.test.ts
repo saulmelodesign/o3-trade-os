@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { supportThreadStats, pct, supportGroupAlert, mergeCommon } from "../mvp-insights";
+import { isSupportTeamMessage, supportThreadStats, pct, supportGroupAlert, mergeCommon } from "../mvp-insights";
 
 const m = (from_me: boolean, body: string, sender_phone: string | null, min: number) => ({ from_me, body, sender_phone, sent_at: new Date(2026, 0, 1, 10, min).toISOString() });
 
@@ -14,6 +14,16 @@ describe("indicadores de suporte", () => {
     ]);
     expect(s).toMatchObject({ questions: 3, answered: 2, resolved: 1 });
     expect(s.pending).toHaveLength(1);
+  });
+  it("reconhece respostas de outro número conectado da equipe", () => {
+    const teamReply = m(false, "Vamos resolver hoje", "5511998888777", 1);
+    expect(isSupportTeamMessage(teamReply, ["+55 (11) 99888-8777"])).toBe(true);
+    expect(isSupportTeamMessage(m(false, "Preciso de ajuda?", "5511998888666", 0), ["5511998888777"])).toBe(false);
+    const s = supportThreadStats([
+      m(false, "Preciso de ajuda?", "5511998888666", 0),
+      { ...teamReply, from_team: true },
+    ]);
+    expect(s).toMatchObject({ questions: 1, answered: 1, resolved: 1 });
   });
   it("sem base mostra vazio, não 0%", () => {
     expect(pct(0, 0)).toBeNull();

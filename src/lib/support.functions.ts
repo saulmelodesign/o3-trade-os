@@ -174,6 +174,9 @@ export const getSupportOverview = createServerFn({ method: "POST" })
     const sb = context.supabase as DB;
     await access(sb, data.tenantId);
     const groups = await supportGroupsOf(sb, data.tenantId);
+    const { data: teamConnections, error: teamError } = await sb.from("integrations").select("phone").eq("tenant_id", data.tenantId).not("phone", "is", null);
+    if (teamError) throw new Error(teamError.message);
+    const teamPhones = (teamConnections ?? []).flatMap((x) => x.phone ? [x.phone] : []);
     const { getSupportInsightsImpl } = await import("./support-insights.server");
     const { pct, supportGroupAlert, mergeCommon } = await import("./mvp-insights");
     const { data: conversations, error: conversationError } = groups.length
@@ -191,7 +194,7 @@ export const getSupportOverview = createServerFn({ method: "POST" })
           : { data: [], error: null };
         if (error) throw new Error(error.message);
         const messages = (rows ?? []).filter((m) => m.body?.trim()).reverse();
-        return { g, r: await getSupportInsightsImpl(g.chat_key, 7, data.refresh && i + j < 8, { messages, userId: context.userId, sourceId: `${data.tenantId}:${g.id}` }) };
+        return { g, r: await getSupportInsightsImpl(g.chat_key, 7, data.refresh && i + j < 8, { messages, userId: context.userId, sourceId: `${data.tenantId}:${g.id}`, teamPhones }) };
       }))));
     }
     const ok = res.filter((x) => x.r.analyzed > 0);

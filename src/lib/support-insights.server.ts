@@ -1,6 +1,6 @@
 // Análise de humor/suporte de um grupo via IA (server-only).
 import { generateCached } from "./ai.server";
-import { supportThreadStats, type PendingQuestion } from "./mvp-insights";
+import { isSupportTeamMessage, supportThreadStats, type PendingQuestion } from "./mvp-insights";
 
 export type SupportInsights = {
   analyzed: number;
@@ -33,7 +33,7 @@ const EMPTY: SupportInsights = {
   pending: [],
 };
 
-type NativeScope = {messages:{body:string|null;sender_name:string|null;sender_phone:string|null;sent_at:string;from_me:boolean}[];userId:string;sourceId:string;playbook?:string};
+type NativeScope = {messages:{body:string|null;sender_name:string|null;sender_phone:string|null;sent_at:string;from_me:boolean}[];userId:string;sourceId:string;teamPhones?:string[];playbook?:string};
 
 export async function getSupportInsightsImpl(groupId: string, days: number, force = false, native?:NativeScope): Promise<SupportInsights> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -46,7 +46,8 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
     .order("sent_at", { ascending: false })
     .limit(300);
 
-  const msgs = (rows ?? []).filter((r) => r.body && r.body.trim().length > 1).reverse();
+  const msgs = (rows ?? []).filter((r) => r.body && r.body.trim().length > 1).reverse()
+    .map((m) => ({ ...m, from_team: isSupportTeamMessage(m, native?.teamPhones) }));
   if (msgs.length === 0) return EMPTY;
 
   const st = supportThreadStats(msgs);
@@ -54,7 +55,7 @@ export async function getSupportInsightsImpl(groupId: string, days: number, forc
   const stats = { unanswered, questions: st.questions, answered: st.answered, resolved: st.resolved, pending: st.pending.slice(-5) };
 
   const transcript = msgs
-    .map((m) => `[${m.sent_at.slice(0, 16)}] ${m.from_me ? "EMPRESA" : `${m.sender_name ?? "?"} (${m.sender_phone ?? "-"})`}: ${m.body!.slice(0, 300)}`)
+    .map((m) => `[${m.sent_at.slice(0, 16)}] ${m.from_team ? "EMPRESA" : `${m.sender_name ?? "?"} (${m.sender_phone ?? "-"})`}: ${m.body!.slice(0, 300)}`)
     .join("\n");
 
   const system =

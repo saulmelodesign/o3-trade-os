@@ -625,6 +625,7 @@ export const getDashboardInsights = createServerFn({ method: "POST" })
     const sb = context.supabase;
     await assertMember(sb, data.tenantId);
     const t = data.tenantId;
+    const allActive: Scope = { tenantId: t, sort: "newest", archived: false, pipelineId: null };
     const since = new Date(Date.now() - 7 * 86400000).toISOString();
     const nowIso = new Date().toISOString();
     // conversas de grupo saem por ID (filtro simples no índice), sem a junção com conversas que custava ~300ms
@@ -639,12 +640,12 @@ export const getDashboardInsights = createServerFn({ method: "POST" })
       ).limit(5000),
       sb.from("deals").select("created_at").eq("tenant_id", t).gte("created_at", since),
       sb.from("conversations").select("id,title,handling,last_message_at,contact:contacts(name)").eq("tenant_id", t).eq("is_group", false).in("handling", ["espera"]).order("last_message_at", { ascending: false }).limit(5),
-      sb.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", t),
-      sb.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", t).gte("score", GOOD_FIT_SCORE),
+      leadsQuery(sb, allActive, { count: "exact", head: true }),
+      sb.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", t).is("archived_at", null).gte("score", GOOD_FIT_SCORE),
       sb.from("appointments").select("contact_id").eq("tenant_id", t).in("status", ["reserva", "confirmado", "realizado"]),
       sb.from("deals").select("primary_contact_id").eq("tenant_id", t).eq("status", "ganho"),
       // só pontuações acima de zero: a média divide pelo total de contatos (zeros não precisam vir)
-      sb.from("contacts").select("score").eq("tenant_id", t).gt("score", 0).limit(5000),
+      sb.from("contacts").select("score").eq("tenant_id", t).is("archived_at", null).gt("score", 0).limit(5000),
       sb.from("appointments").select("id,title,starts_at,status,attendance,contact:contacts(id,name,company:companies(name))").eq("tenant_id", t).in("status", ["reserva", "confirmado"]).gte("starts_at", nowIso).order("starts_at").limit(5),
       sb.from("tickets").select("id", { count: "exact", head: true }).eq("tenant_id", t).in("status", ["aberto", "reaberto"]),
     ]);

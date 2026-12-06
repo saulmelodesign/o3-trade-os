@@ -24,7 +24,9 @@ export const nativeGroupSupport=createServerFn({method:'POST'}).middleware([requ
   const r=conv.data?await sb.from('messages').select('body,sender_name,sender_phone,from_me,sent_at').eq('tenant_id',data.tenantId).eq('conversation_id',conv.data.id).eq('internal_note',false).gte('sent_at',new Date(Date.now()-data.days*86400000).toISOString()).order('sent_at',{ascending:false}).limit(data.reply?40:300):{data:[],error:null};
   if(r.error)throw new Error(r.error.message);
   const messages=(r.data??[]).filter(m=>m.body?.trim()).reverse();
-  const scope={messages,userId:context.userId,sourceId:`${data.tenantId}:${data.groupId}`};
+  const {data:teamConnections,error:teamError}=await sb.from('integrations').select('phone').eq('tenant_id',data.tenantId).not('phone','is',null);
+  if(teamError)throw new Error(teamError.message);
+  const scope={messages,userId:context.userId,sourceId:`${data.tenantId}:${data.groupId}`,teamPhones:(teamConnections??[]).flatMap(x=>x.phone?[x.phone]:[])};
   const impl=await import('./support-insights.server');
   if(!data.reply){
     const insights=await impl.getSupportInsightsImpl(g.data.chat_key,data.days,data.force,scope);

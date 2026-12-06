@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Bot, Megaphone, RefreshCw, Search, Tag } from "lucide-react";
+import { BarChart3, Bot, Megaphone, RefreshCw, Search, Tag, X } from "lucide-react";
 import { getGeneralPlaybook } from "@/lib/support.functions";
 import {supportGroupActivity} from '@/lib/native-group-support.functions';
 import { SupportInsightsPanel } from "@/components/revenue/support-overview";
@@ -90,6 +90,7 @@ function ClassifyCard({ all, onDone }: { all: G[]; onDone: () => void }) {
 
 function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean; onClassify: () => void }) {
   const [sel, setSel] = useState<string | null>(null);
+  const [showInsights, setShowInsights] = useState(false);
   const [term, setTerm] = useState("");
   const setCat = useServerFn(setGroupCategory);
   const qc = useQueryClient();
@@ -105,7 +106,7 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
   if (!loading && !groups.length) return <EmptyState title="Nenhum grupo de suporte"><p className="text-sm text-muted-foreground">Use “Classificar grupo” para trazer um grupo da Comunidade para cá.</p><Button size="sm" onClick={onClassify}>Classificar grupo</Button></EmptyState>;
   return (
     <>
-      <div className="grid min-h-[620px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(100vh-230px)] lg:grid-cols-[260px_minmax(0,1fr)_280px]">
+      <div className="grid min-h-[620px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(100vh-230px)] lg:grid-cols-[260px_minmax(0,1fr)] 2xl:grid-cols-[260px_minmax(0,1fr)_320px]">
         <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
           <div className="p-4">
             <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-display text-[14px] font-extrabold">Grupos de suporte</h2><Badge tone="blue">{groups.length}</Badge></div>
@@ -126,12 +127,17 @@ function Groups({ groups, loading, onClassify }: { groups: G[]; loading: boolean
               <div className="flex items-center gap-3 border-b px-5 py-4">
                 <Initials name={g.name} className="h-9 w-9" />
                 <div className="min-w-0 flex-1"><p className="truncate font-display text-[14px] font-extrabold">{g.name}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{g.chat_key} · Suporte</p></div>
+                <Button variant="outline" size="sm" className="2xl:hidden" aria-expanded={showInsights} onClick={() => setShowInsights(true)}><BarChart3 className="h-4 w-4" />Insights</Button>
                 <Button variant="ghost" size="sm" onClick={async () => { await setCat({ data: { groupId: g.chat_key, category: null } }); qc.invalidateQueries({ queryKey: ["gcats"] }); toast.success("Grupo voltou para a Comunidade"); }}>Devolver à Comunidade</Button>
               </div>
               <SupportHealthStrip key={`h-${g.id}`} tenantId={g.tenant_id} groupId={g.id} />
               <GroupConversation key={g.id} g={g} tenantId={g.tenant_id} support />
             </section>
-            <InsightsRail key={`r-${g.id}`} g={g} support />
+            {showInsights && <button type="button" aria-label="Fechar insights" className="fixed inset-0 z-40 bg-black/30 2xl:hidden" onClick={() => setShowInsights(false)} />}
+            <div className={`${showInsights ? "fixed inset-y-0 right-0 z-50 flex w-[min(380px,90vw)] flex-col bg-card shadow-xl" : "hidden"} 2xl:static 2xl:flex 2xl:min-h-0 2xl:flex-col 2xl:border-l 2xl:shadow-none`}>
+              <div className="flex justify-end border-b p-2 2xl:hidden"><Button variant="ghost" size="icon" aria-label="Fechar insights" onClick={() => setShowInsights(false)}><X className="h-4 w-4" /></Button></div>
+              <InsightsRail key={`r-${g.id}`} g={g} support />
+            </div>
           </>
         ) : <div className="col-span-2 flex items-center justify-center p-10 text-sm text-muted-foreground">Selecione um grupo</div>}
       </div>

@@ -165,7 +165,7 @@ export const getProcesses = createServerFn({ method: "POST" })
         name:
           people.data?.find((p) => p.id === m.user_id)?.display_name ||
           people.data?.find((p) => p.id === m.user_id)?.email ||
-          m.user_id.slice(0, 8),
+          "Usuário sem perfil",
       })),
     };
   });

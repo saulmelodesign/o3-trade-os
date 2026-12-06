@@ -552,6 +552,8 @@ async function refreshSupportMoods(db: DB, tenantId: string, last: Map<string, s
   const { data: groups, error } = await db.from("community_groups").select("id,chat_key,mood_at").eq("tenant_id", tenantId).eq("monitored", true).eq("category", "suporte");
   if (error) return 0; // coluna de humor ainda não migrada
   const todo = ((groups ?? []) as { id: string; chat_key: string; mood_at: string | null }[]).filter((g) => { const l = last.get(g.chat_key); return l && (!g.mood_at || l > g.mood_at); }).slice(0, max);
+  const { data: teamConnections } = await db.from("integrations").select("phone").eq("tenant_id", tenantId).not("phone", "is", null);
+  const teamPhones = ((teamConnections ?? []) as { phone: string | null }[]).flatMap((x) => x.phone ? [x.phone] : []);
   const { getSupportInsightsImpl } = await import("./support-insights.server");
   const { moodIndex, moodTone } = await import("./gauge-core");
   let n = 0;
@@ -561,7 +563,7 @@ async function refreshSupportMoods(db: DB, tenantId: string, last: Map<string, s
       if (!conv) continue;
       const { data: msgs } = await db.from("messages").select("body,sender_name,sender_phone,from_me,sent_at").eq("conversation_id", conv.id).eq("internal_note", false).gte("sent_at", new Date(Date.now() - 7 * 86400000).toISOString()).order("sent_at", { ascending: false }).limit(300);
       const list = ((msgs ?? []) as { body: string | null; sender_name: string | null; sender_phone: string | null; from_me: boolean; sent_at: string }[]).filter((m) => m.body?.trim()).reverse();
-      const ins = await getSupportInsightsImpl(g.chat_key, 7, false, { messages: list, userId: "00000000-0000-0000-0000-000000000000", sourceId: `${tenantId}:${g.id}` });
+      const ins = await getSupportInsightsImpl(g.chat_key, 7, false, { messages: list, userId: "00000000-0000-0000-0000-000000000000", sourceId: `${tenantId}:${g.id}`, teamPhones });
       const idx = moodIndex(ins.sentiment);
       await db.from("community_groups").update({ mood_index: idx, mood_label: idx === null ? null : moodTone(idx).label, mood_at: new Date().toISOString() }).eq("id", g.id);
       n++;

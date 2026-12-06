@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BarChart3, CalendarDays, Plus, RefreshCw, Search, Settings2, Ticket, UsersRound } from "lucide-react";
+import { BarChart3, CalendarDays, Plus, RefreshCw, Search, Settings2, Ticket, UsersRound, X } from "lucide-react";
 import { Page, PageHeading, Badge, Initials } from "@/components/revenue/page";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,7 +66,7 @@ function Groups({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
   const g = (groups.data?.rows ?? []).find((x) => x.id === sel) ?? (groups.data?.rows ?? []).find((x) => x.monitored);
   const monitored = (groups.data?.rows ?? []).filter((x) => x.monitored).length;
   return (
-    <div className="grid min-h-[768px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(120vh-276px)] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+    <div className="grid min-h-[768px] overflow-hidden rounded-[14px] border bg-card lg:h-[calc(120vh-276px)] lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[280px_minmax(0,1fr)_320px]">
       <aside className="flex min-h-0 flex-col border-b lg:border-b-0 lg:border-r">
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-[14px] font-extrabold">Seus grupos</h2><Badge tone="blue">{groups.data?.rows.length ?? 0}</Badge></div>
@@ -96,12 +96,14 @@ function GroupView({ g, tab, setTab }: { g: Record<string, any>; tab: string; se
   const cat = useQuery({ queryKey: ["gcat", g.chat_key], queryFn: () => getCat({ data: { groupId: g.chat_key } }) });
   const category = cat.data?.category ?? null;
   const [cfg, setCfg] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
   return (
     <>
       <section className="flex min-h-[672px] min-w-0 flex-col border-b lg:min-h-0 lg:border-b-0 lg:border-r">
         <div className="flex items-center gap-3 border-b px-5 py-4">
           <Initials name={g.name} className="h-9 w-9" />
           <div className="min-w-0 flex-1"><p className="truncate font-display text-[14px] font-extrabold">{g.name}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{g.chat_key}{category ? ` · ${CAT_LABEL[category]}` : ""}</p></div>
+          <Button variant="outline" size="sm" className="2xl:hidden" aria-expanded={showInsights} onClick={() => setShowInsights(true)}><BarChart3 className="h-4 w-4" />Insights</Button>
           <Button variant="outline" size="icon" aria-label="Configurar grupo" aria-expanded={cfg} onClick={() => setCfg(!cfg)}><Settings2 className="h-4 w-4" /></Button>
         </div>
         {cfg && (
@@ -129,7 +131,11 @@ function GroupView({ g, tab, setTab }: { g: Record<string, any>; tab: string; se
           {category === "suporte" && <TabsContent value="playbook" className="mt-0 min-h-0 flex-1 overflow-y-auto p-5"><GroupPlaybookPanel groupId={g.chat_key} /></TabsContent>}
         </Tabs>
       </section>
-      <InsightsRail g={g} onSchedule={() => setTab("posts")} />
+      {showInsights && <button type="button" aria-label="Fechar insights" className="fixed inset-0 z-40 bg-black/30 2xl:hidden" onClick={() => setShowInsights(false)} />}
+      <div className={`${showInsights ? "fixed inset-y-0 right-0 z-50 flex w-[min(380px,90vw)] flex-col bg-card shadow-xl" : "hidden"} 2xl:static 2xl:flex 2xl:min-h-0 2xl:flex-col 2xl:border-l 2xl:shadow-none`}>
+        <div className="flex justify-end border-b p-2 2xl:hidden"><Button variant="ghost" size="icon" aria-label="Fechar insights" onClick={() => setShowInsights(false)}><X className="h-4 w-4" /></Button></div>
+        <InsightsRail g={g} onSchedule={() => setTab("posts")} />
+      </div>
     </>
   );
 }

@@ -64,8 +64,8 @@ export function GroupConversation({ g, tenantId, support=false }: { g: Record<st
             </div>))}
         </div>
       </div>
-      <div className="max-h-[55%] shrink-0 overflow-y-auto border-t p-3">
-        <MessageComposer placeholder="Escrever para o grupo…" value={text} onValueChange={setText} onSubmit={submit} busy={busy} allowPoll allowButtons allowLink allowDocument />
+      <div className="max-h-[42%] shrink-0 overflow-y-auto border-t p-3">
+        <MessageComposer compact placeholder="Escrever para o grupo…" value={text} onValueChange={setText} onSubmit={submit} busy={busy} allowPoll allowButtons allowLink allowDocument />
       </div>
     </>
   );

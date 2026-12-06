@@ -50,8 +50,21 @@ export function workWeek(day: string) {
 }
 
 // ---------- Suporte: indicadores consolidados ----------
-export type SupportMsg = { from_me: boolean | null; body: string | null; sender_phone?: string | null; sender_name?: string | null; sent_at: string };
+export type SupportMsg = { from_me: boolean | null; from_team?: boolean; body: string | null; sender_phone?: string | null; sender_name?: string | null; sent_at: string };
 export type PendingQuestion = { text: string; sender: string | null; at: string };
+
+/** O grupo pode receber respostas de outros números da equipe, além do número conectado. */
+export function isSupportTeamMessage(m: SupportMsg, teamPhones: readonly string[] = []) {
+  if (m.from_me || m.from_team) return true;
+  const digits = m.sender_phone?.replace(/\D/g, "") ?? "";
+  if (digits.length < 10) return false;
+  const local = digits.startsWith("55") && digits.length >= 12 ? digits.slice(2) : digits;
+  return teamPhones.some((phone) => {
+    const known = phone.replace(/\D/g, "");
+    const knownLocal = known.startsWith("55") && known.length >= 12 ? known.slice(2) : known;
+    return knownLocal.length >= 10 && local === knownLocal;
+  });
+}
 
 /**
  * Perguntas de membros (mensagem com "?") em ordem cronológica.
@@ -63,13 +76,13 @@ export function supportThreadStats(msgs: SupportMsg[]) {
   const pending: PendingQuestion[] = [];
   for (let i = 0; i < msgs.length; i++) {
     const m = msgs[i]!;
-    if (m.from_me || !m.body || !m.body.includes("?")) continue;
+    if (isSupportTeamMessage(m) || !m.body || !m.body.includes("?")) continue;
     questions++;
-    const replyIdx = msgs.findIndex((n, j) => j > i && n.from_me);
+    const replyIdx = msgs.findIndex((n, j) => j > i && isSupportTeamMessage(n));
     if (replyIdx < 0) { pending.push({ text: m.body.slice(0, 200), sender: m.sender_name ?? m.sender_phone ?? null, at: m.sent_at }); continue; }
     answered++;
     const who = m.sender_phone ?? m.sender_name;
-    const askedAgain = msgs.some((n, j) => j > replyIdx && !n.from_me && !!n.body?.includes("?") && (n.sender_phone ?? n.sender_name) === who);
+    const askedAgain = msgs.some((n, j) => j > replyIdx && !isSupportTeamMessage(n) && !!n.body?.includes("?") && (n.sender_phone ?? n.sender_name) === who);
     if (!askedAgain) resolved++;
   }
   return { questions, answered, resolved, pending };

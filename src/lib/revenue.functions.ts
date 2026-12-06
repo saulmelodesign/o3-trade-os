@@ -5,6 +5,7 @@ import {
   autoHandling, cleanChatButtons, handoffAction, handoffNote,
 } from "./revenue-core";
 import { sellerMayList } from "./seller-access";
+import { isSupportTeamMessage } from "./mvp-insights";
 import { readReportPages } from "./report-pagination";
 import { SEQUENCE_PRESETS, TEMPLATE_PRESETS, missingPresets } from "./revenue-presets";
 
@@ -705,12 +706,16 @@ export const groupInsights = createServerFn({ method: "POST" })
     const { data: conv } = await sb.from("conversations").select("id").eq("tenant_id", data.tenantId).eq("chat_key", g.chat_key).maybeSingle();
     const since = new Date(Date.now() - data.days * 86400000).toISOString();
     const { data: msgs } = conv ? await sb.from("messages").select("id,body,from_me,sender_name,sender_phone,sender_lid,sent_at").eq("conversation_id", conv.id).eq("internal_note", false).gte("sent_at", since).order("sent_at", { ascending: false }).limit(1000) : { data: [] };
+    const { data: teamConnections } = g.category === "suporte"
+      ? await sb.from("integrations").select("phone").eq("tenant_id", data.tenantId).not("phone", "is", null)
+      : { data: [] };
+    const teamPhones = (teamConnections ?? []).flatMap((x: { phone: string | null }) => x.phone ? [x.phone] : []);
     // as 1.000 mais recentes do período, em ordem cronológica
     const list = [...((msgs ?? []) as { id: string; body: string; from_me: boolean; sender_name: string | null; sender_phone: string | null; sender_lid: string | null; sent_at: string }[])].reverse();
     const by = new Map<string, { name: string; count: number }>();
-    for (const m of list) { if (m.from_me) continue; const k = m.sender_phone ?? m.sender_lid ?? "?"; const e = by.get(k) ?? { name: m.sender_name ?? k, count: 0 }; e.count++; by.set(k, e); }
+    for (const m of list) { if (isSupportTeamMessage(m, teamPhones)) continue; const k = m.sender_phone ?? m.sender_lid ?? "?"; const e = by.get(k) ?? { name: m.sender_name ?? k, count: 0 }; e.count++; by.set(k, e); }
     // pergunta aberta = termina com "?" e nenhuma mensagem da empresa depois dela (regra rastreável)
-    const open = list.filter((m, i) => !m.from_me && /\?\s*$/.test(m.body ?? "") && !list.slice(i + 1).some((n) => n.from_me)).slice(-10);
+    const open = list.filter((m, i) => !isSupportTeamMessage(m, teamPhones) && /\?\s*$/.test(m.body ?? "") && !list.slice(i + 1).some((n) => isSupportTeamMessage(n, teamPhones))).slice(-10);
     return { conversationId: conv?.id ?? null, messages: list.slice(-200), total: list.length, participants: by.size, top: [...by.values()].sort((a, b) => b.count - a.count).slice(0, 5), openQuestions: open.map((m) => ({ id: m.id, body: m.body, at: m.sent_at, who: m.sender_name })), summary: g.summary, summaryAt: g.summary_at, insights: g.insights };
   });
 
