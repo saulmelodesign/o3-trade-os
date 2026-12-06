@@ -41,6 +41,23 @@ export function blankStep(type: FlowStep["type"]): FlowStep {
   return { id: newStepId(), type, kind: "transacional", subject: "", preheader: "", blocks: { label: "Azify", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: DEFAULT_FOOTER } };
 }
 
+/** Destino é o espaço entre cards: 0 antes do primeiro, length após o último. */
+export function moveFlowStep(steps: FlowStep[], id: string, destination: number): FlowStep[] {
+  const source = steps.findIndex((step) => step.id === id);
+  if (source < 0 || destination < 0 || destination > steps.length || source === destination || source + 1 === destination) return steps;
+  const next = [...steps];
+  const [item] = next.splice(source, 1);
+  next.splice(destination > source ? destination - 1 : destination, 0, item);
+  return next;
+}
+
+export function insertFlowStep(steps: FlowStep[], step: FlowStep, destination: number): FlowStep[] {
+  if (steps.length >= FLOW_LIMITS.steps || destination < 0 || destination > steps.length) return steps;
+  const next = [...steps];
+  next.splice(destination, 0, step);
+  return next;
+}
+
 // ---------- Modelos prontos ----------
 export type AutomationModel = { key: string; name: string; area: string; description: string; entries: Entry[]; steps: Omit<FlowStep, "id">[]; guard: string; exit: string };
 const email = (kind: EmailStep["kind"], subject: string, label: string, title: string, text: string, extra: Partial<SimpleEmail> = {}): Omit<EmailStep, "id"> => ({ type: "email", kind, subject, preheader: "", blocks: { label, title, text, footer: DEFAULT_FOOTER, ...extra } });

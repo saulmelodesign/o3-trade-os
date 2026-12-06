@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Clock3, Copy, Eye, LogIn, Mail, MessageCircle, Plus, Save, Search, ShieldCheck, Trash2, Workflow, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Clock3, Copy, Eye, GripVertical, LogIn, Mail, MessageCircle, Plus, Save, Search, ShieldCheck, Trash2, Workflow, X } from "lucide-react";
 import { toast } from "sonner";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { Page, PageHeading, Section, Badge, Banner } from "@/components/revenue/page";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  AUTOMATION_MODELS, FLOW_LIMITS, FLOW_VARS, TRIGGERS, WAIT_UNITS, blankFlow, blankStep, entryLabel, fillVars, flowProblems, modelFlow, newStepId, sampleVars, stepSummary, triggerDef,
+  AUTOMATION_MODELS, FLOW_LIMITS, FLOW_VARS, TRIGGERS, WAIT_UNITS, blankFlow, blankStep, entryLabel, fillVars, flowProblems, insertFlowStep, modelFlow, moveFlowStep, newStepId, sampleVars, stepSummary, triggerDef,
   type AutomationFlow, type AutomationModel, type EmailStep, type Entry, type FlowStep, type TriggerKey, type WaitUnit,
 } from "@/lib/automations-core";
 import type { SimpleEmail } from "@/lib/email-core";
@@ -144,41 +144,75 @@ function FlowOutline({ flow }: { flow: AutomationFlow }) {
 const fillBlocks = (b: SimpleEmail, vars: Record<string, string>): SimpleEmail => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === "string" && !/url|image/i.test(k) ? fillVars(v, vars) : v])) as SimpleEmail;
 
 // ---------- Editor do fluxo ----------
+type DragBlock = { kind: "step"; id: string } | { kind: "preset"; key: string };
+const BLOCKS: { key: string; label: string; detail: string; type: FlowStep["type"]; create: () => FlowStep }[] = [
+  { key: "email", label: "Enviar e-mail", detail: "Mensagem transacional ou marketing", type: "email", create: () => blankStep("email") },
+  { key: "whatsapp", label: "Enviar WhatsApp", detail: "Mensagem pelo número conectado", type: "whatsapp", create: () => blankStep("whatsapp") },
+  { key: "wait", label: "Esperar", detail: "Minutos, horas ou dias úteis", type: "wait", create: () => blankStep("wait") },
+  { key: "site-confirmation", label: "Confirmar formulário", detail: "E-mail de recebimento pronto", type: "email", create: () => modelFlow(AUTOMATION_MODELS[0]).steps[0]! },
+  { key: "proposal-followup", label: "Retomar proposta", detail: "Follow-up por e-mail pronto", type: "email", create: () => modelFlow(AUTOMATION_MODELS[1]).steps[1]! },
+];
+
 function FlowEditor({ flow, setFlow, saving, onSave, onBack }: { flow: AutomationFlow; setFlow: (f: AutomationFlow) => void; saving: boolean; onSave: (s: AutomationFlow["status"]) => void; onBack: () => void }) {
   const [sel, setSel] = useState<string | null>(flow.steps.find((s) => s.type !== "wait")?.id ?? flow.steps[0]?.id ?? null);
+  const [dragged, setDragged] = useState<DragBlock | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const [showEntries, setShowEntries] = useState(false);
   const step = flow.steps.find((s) => s.id === sel) ?? null;
   const problems = flowProblems(flow);
   const setSteps = (steps: FlowStep[]) => setFlow({ ...flow, steps });
   const updateStep = (s: FlowStep) => setSteps(flow.steps.map((x) => (x.id === s.id ? s : x)));
-  const insertAt = (i: number, type: FlowStep["type"]) => {
+  const insertAt = (i: number, key: string) => {
     if (flow.steps.length >= FLOW_LIMITS.steps) { toast.error(`No máximo ${FLOW_LIMITS.steps} etapas`); return; }
-    const s = blankStep(type); const next = [...flow.steps]; next.splice(i, 0, s); setSteps(next); setSel(s.id);
+    const s = BLOCKS.find((block) => block.key === key)?.create();
+    if (!s) return;
+    setSteps(insertFlowStep(flow.steps, s, i)); setSel(s.id);
   };
-  const move = (i: number, d: -1 | 1) => { const next = [...flow.steps]; const j = i + d; if (j < 0 || j >= next.length) return; [next[i], next[j]] = [next[j], next[i]]; setSteps(next); };
+  const move = (i: number, d: -1 | 1) => setSteps(moveFlowStep(flow.steps, flow.steps[i].id, d < 0 ? i - 1 : i + 2));
+  const dropAt = (i: number) => {
+    if (dragged?.kind === "preset") insertAt(i, dragged.key);
+    if (dragged?.kind === "step") setSteps(moveFlowStep(flow.steps, dragged.id, i));
+    setDragged(null); setOver(null);
+  };
+  const startDrag = (e: DragEvent, block: DragBlock) => {
+    setDragged(block);
+    e.dataTransfer.effectAllowed = block.kind === "preset" ? "copy" : "move";
+    e.dataTransfer.setData("application/x-azify-flow", JSON.stringify(block));
+  };
   return <>
     <PageHeading title={flow.name || "Fluxo"} actions={<Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button>} />
+    <Section title="Identificação do fluxo" className="mb-4" bodyClassName="pt-3"><label className="block max-w-xl text-xs font-medium">Nome<Input className="mt-1" value={flow.name} onChange={(e) => setFlow({ ...flow, name: e.target.value })} /></label></Section>
+    <Section title="Blocos prontos" subtitle="Arraste um bloco para um ponto do fluxo ou clique em Adicionar." className="mb-4" bodyClassName="flex gap-3 overflow-x-auto pt-3">
+      {BLOCKS.map((block) => { const M = STEP_META[block.type]; return <div key={block.key} draggable onDragStart={(e) => startDrag(e, { kind: "preset", key: block.key })} onDragEnd={() => { setDragged(null); setOver(null); }} className="flex w-48 shrink-0 cursor-grab items-start gap-2 rounded-xl border bg-background p-3 shadow-sm active:cursor-grabbing">
+        <span className={`rounded-lg p-2 ${M.tone}`}><M.icon className="h-4 w-4" /></span>
+        <div className="min-w-0"><p className="text-xs font-semibold">{block.label}</p><p className="mt-1 text-[11px] leading-4 text-muted-foreground">{block.detail}</p><button type="button" onClick={() => insertAt(flow.steps.length, block.key)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">+ Adicionar</button></div>
+      </div>; })}
+    </Section>
+    <Section title={`Fluxo visual · ${flow.steps.length} etapas`} subtitle="Arraste para reordenar ou encaixe um bloco entre as etapas." className="mb-4" bodyClassName="overflow-x-auto pt-3">
+          <ol className="flex min-h-44 w-max min-w-full items-stretch gap-1 pb-2">
+            <li className="w-60 shrink-0 rounded-xl border border-primary/30 bg-primary/5 p-4"><div className="flex h-full flex-col gap-3"><span className="w-fit rounded-lg bg-accent p-2 text-primary"><LogIn className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Entrada</p><p className="mt-1 text-sm font-semibold">{flow.entries.map(entryLabel).join(" ou ") || "Defina uma entrada"}</p><p className="mt-1 text-xs text-muted-foreground">O lead começa o fluxo quando a condição acontece.</p></div><Button size="sm" variant="outline" onClick={() => setShowEntries(!showEntries)}>{showEntries ? "Fechar" : "Editar entrada"}</Button></div></li>
+            {Array.from({ length: flow.steps.length + 1 }, (_, i) => <Fragment key={`slot-${i}`}>
+              <DropSlot index={i} active={over === i} dragKind={dragged?.kind ?? null} onOver={() => setOver(i)} onLeave={() => setOver((current) => current === i ? null : current)} onDrop={() => dropAt(i)} onAdd={(key) => insertAt(i, key)} />
+              {flow.steps[i] && (() => { const s = flow.steps[i]!; const M = STEP_META[s.type]; const active = s.id === sel; return <li key={s.id} draggable onDragStart={(e) => startDrag(e, { kind: "step", id: s.id })} onDragEnd={() => { setDragged(null); setOver(null); }} className={`group flex w-64 shrink-0 cursor-grab flex-col rounded-xl border p-3 shadow-sm transition active:cursor-grabbing ${active ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "bg-background hover:border-primary/40"} ${dragged?.kind === "step" && dragged.id === s.id ? "opacity-40" : ""}`}>
+                <button type="button" onClick={() => setSel(s.id)} className="flex w-full min-w-0 flex-1 items-start gap-3 text-left" aria-current={active || undefined}>
+                  <span className={`rounded-lg p-2 ${M.tone}`}><M.icon className="h-4 w-4" /></span>
+                  <span className="min-w-0"><span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{i + 1}. {M.label}</span><span className="mt-1 block line-clamp-3 text-sm font-medium">{stepSummary(s)}</span></span>
+                </button>
+                <div className="mt-3 flex shrink-0 items-center justify-between border-t pt-2">
+                  <GripVertical className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Mover etapa ${i + 1} para cima`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Mover etapa ${i + 1} para baixo`} disabled={i === flow.steps.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Duplicar etapa ${i + 1}`} onClick={() => { const c = { ...JSON.parse(JSON.stringify(s)), id: newStepId() } as FlowStep; if (flow.steps.length >= FLOW_LIMITS.steps) return void toast.error(`No máximo ${FLOW_LIMITS.steps} etapas`); setSteps(insertFlowStep(flow.steps, c, i + 1)); setSel(c.id); }}><Copy className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Remover etapa ${i + 1}`} onClick={() => { setSteps(flow.steps.filter((x) => x.id !== s.id)); if (active) setSel(null); }}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              </li>; })()}
+            </Fragment>)}
+            <li className="flex w-28 shrink-0 items-center justify-center rounded-xl border border-dashed bg-muted/30 px-4 py-3 text-center text-xs font-medium text-muted-foreground">Fim do fluxo</li>
+          </ol>
+    </Section>
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
       <div className="space-y-4">
-        <Section title="Fluxo"><label className="block text-sm font-medium">Nome<Input className="mt-1" value={flow.name} onChange={(e) => setFlow({ ...flow, name: e.target.value })} /></label></Section>
-        <EntriesEditor entries={flow.entries} onChange={(entries) => setFlow({ ...flow, entries })} />
-        <Section title={`Etapas · ${flow.steps.length}`}>
-          <ol className="space-y-1">
-            <InsertBar onAdd={(t) => insertAt(0, t)} />
-            {flow.steps.map((s, i) => { const M = STEP_META[s.type]; const active = s.id === sel; return <Fragment key={s.id}>
-              <li className={`flex items-center gap-2 rounded-xl border p-2 ${active ? "border-primary bg-primary/5" : "bg-background"}`}>
-                <button type="button" onClick={() => setSel(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-current={active || undefined}>
-                  <span className={`rounded-lg p-2 ${M.tone}`}><M.icon className="h-4 w-4" /></span>
-                  <span className="min-w-0"><span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{i + 1}. {M.label}</span><span className="block truncate text-sm font-medium">{stepSummary(s)}</span></span>
-                </button>
-                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Subir etapa" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" /></Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Descer etapa" disabled={i === flow.steps.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" /></Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Duplicar etapa" onClick={() => { const c = { ...JSON.parse(JSON.stringify(s)), id: newStepId() } as FlowStep; const next = [...flow.steps]; next.splice(i + 1, 0, c); setSteps(next); setSel(c.id); }}><Copy className="h-4 w-4" /></Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Remover etapa" onClick={() => { setSteps(flow.steps.filter((x) => x.id !== s.id)); if (active) setSel(null); }}><Trash2 className="h-4 w-4" /></Button>
-              </li>
-              <InsertBar onAdd={(t) => insertAt(i + 1, t)} />
-            </Fragment>; })}
-          </ol>
-        </Section>
+        {showEntries && <EntriesEditor entries={flow.entries} onChange={(entries) => setFlow({ ...flow, entries })} />}
         <Section title="Proteções e saída">
           <div className="space-y-3 text-sm">
             <label className="block font-medium">Condições antes de cada envio<Textarea className="mt-1" rows={2} value={flow.guard} onChange={(e) => setFlow({ ...flow, guard: e.target.value })} placeholder="Ex.: só se a proposta ainda estiver nessa etapa e sem resposta" /></label>
@@ -197,13 +231,20 @@ function FlowEditor({ flow, setFlow, saving, onSave, onBack }: { flow: Automatio
   </>;
 }
 
-function InsertBar({ onAdd }: { onAdd: (t: FlowStep["type"]) => void }) {
+function DropSlot({ index, active, dragKind, onOver, onLeave, onDrop, onAdd }: { index: number; active: boolean; dragKind: DragBlock["kind"] | null; onOver: () => void; onLeave: () => void; onDrop: () => void; onAdd: (key: string) => void }) {
   const [open, setOpen] = useState(false);
-  return <li className="flex items-center justify-center py-0.5">
-    {open ? <div className="flex flex-wrap items-center gap-1 rounded-full border bg-card px-2 py-1 shadow-sm">
-      {(["email", "whatsapp", "wait"] as const).map((t) => { const M = STEP_META[t]; return <Button key={t} size="sm" variant="ghost" className="h-7" onClick={() => { onAdd(t); setOpen(false); }}><M.icon className="mr-1 h-3.5 w-3.5" />{M.label}</Button>; })}
+  return <li
+    aria-label={`Encaixar bloco na posição ${index + 1}`}
+    onDragOver={(e) => { if (!dragKind) return; e.preventDefault(); e.dataTransfer.dropEffect = dragKind === "preset" ? "copy" : "move"; onOver(); }}
+    onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }}
+    onDrop={(e) => { e.preventDefault(); if (dragKind) onDrop(); }}
+    className={`flex shrink-0 flex-col items-center justify-center rounded-xl border-2 border-dashed transition ${open ? "w-56" : "w-16"} ${active ? "border-primary bg-primary/10" : dragKind ? "border-primary/30 bg-primary/5" : "border-transparent"}`}
+  >
+    {active && <span className="mb-2 text-center text-[10px] font-semibold text-primary">Soltar aqui</span>}
+    {open ? <div className="flex flex-wrap items-center justify-center gap-1 rounded-xl border bg-card p-2 shadow-lg">
+      {BLOCKS.map((block) => { const M = STEP_META[block.type]; return <Button key={block.key} size="sm" variant="ghost" className="h-7" onClick={() => { onAdd(block.key); setOpen(false); }}><M.icon className="mr-1 h-3.5 w-3.5" />{block.label}</Button>; })}
       <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Fechar" onClick={() => setOpen(false)}><X className="h-3.5 w-3.5" /></Button>
-    </div> : <button type="button" onClick={() => setOpen(true)} className="flex h-6 w-6 items-center justify-center rounded-full border bg-card text-muted-foreground hover:border-primary hover:text-primary" aria-label="Adicionar etapa aqui"><Plus className="h-3.5 w-3.5" /></button>}
+    </div> : <button type="button" onClick={() => setOpen(true)} className="flex h-6 w-6 items-center justify-center rounded-full border bg-card text-muted-foreground hover:border-primary hover:text-primary" aria-label={`Adicionar etapa na posição ${index + 1}`}><Plus className="h-3.5 w-3.5" /></button>}
   </li>;
 }
 

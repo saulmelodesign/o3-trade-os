@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { AUTOMATION_MODELS, blankFlow, cleanFlow, entryLabel, fillVars, flowProblems, modelFlow, stepSummary } from "../automations-core";
+import { AUTOMATION_MODELS, blankFlow, cleanFlow, entryLabel, fillVars, flowProblems, insertFlowStep, modelFlow, moveFlowStep, stepSummary } from "../automations-core";
 
 describe("fluxos de automação", () => {
+  it("encaixa blocos nas extremidades e reordena sem perder o conteúdo", () => {
+    const original = modelFlow(AUTOMATION_MODELS[0]).steps;
+    const moved = moveFlowStep(original, original[0].id, 3);
+    expect(moved.map((s) => s.type)).toEqual(["wait", "whatsapp", "email"]);
+    expect(moved[2]).toBe(original[0]);
+    expect(moveFlowStep(original, original[0].id, 1)).toBe(original);
+    expect(moveFlowStep(original, original[2].id, 0).map((s) => s.type)).toEqual(["whatsapp", "email", "wait"]);
+    const inserted = insertFlowStep(original, { id: "s-new", type: "wait", amount: 2, unit: "dias úteis" }, 1);
+    expect(inserted.map((s) => s.id)).toEqual([original[0].id, "s-new", original[1].id, original[2].id]);
+    expect(original).toHaveLength(3);
+  });
   it("modelos viram fluxos válidos com entradas e etapas", () => {
     for (const m of AUTOMATION_MODELS.filter((x) => x.key !== "pix")) {
       const f = modelFlow(m);
