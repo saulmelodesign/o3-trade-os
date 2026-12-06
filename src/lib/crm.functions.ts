@@ -253,6 +253,50 @@ export const getLead = createServerFn({ method: "POST" })
     return { ...c, address, notes: notes.data ?? [], tasks: tasks.data ?? [], deals: deals.data ?? [], abm: abm.data ?? [], conversions: conversions.data ?? [], conversationId: convs.data?.[0]?.id ?? null };
   });
 
+export const getLeadWhatsappAvatar = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { tenantId: string; id: string }) => ({ tenantId: str(i.tenantId, 64), id: str(i.id, 64) }))
+  .handler(async ({ data, context }) => {
+    await assertMember(context.supabase, data.tenantId);
+    const { data: contact, error } = await context.supabase
+      .from("contacts")
+      .select("id,identities:contact_identities(channel,normalized_value)")
+      .eq("tenant_id", data.tenantId)
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!contact) return null;
+    const identities = contact.identities ?? [];
+    const phone = normalizePhone(identities.find((i) => i.channel === "whatsapp")?.normalized_value
+      ?? identities.find((i) => i.channel === "phone")?.normalized_value);
+    if (!phone) return null;
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: cached } = await supabaseAdmin.from("whatsapp_contact_identity")
+      .select("avatar_url,last_attempt_at").eq("phone", phone).maybeSingle();
+    const fresh = cached?.last_attempt_at && Date.now() - new Date(cached.last_attempt_at).getTime() < 24 * 60 * 60 * 1000;
+    if (fresh) return cached.avatar_url;
+
+    try {
+      const { getProfilePicture } = await import("./zapi.server");
+      const result = await getProfilePicture(phone);
+      if (!result.ok) return cached?.avatar_url ?? null;
+      const link = /^https?:\/\//i.test(result.data?.link ?? "") ? result.data!.link! : null;
+      const now = new Date().toISOString();
+      if (cached) {
+        await supabaseAdmin.from("whatsapp_contact_identity")
+          .update({ avatar_url: link, last_attempt_at: now }).eq("phone", phone);
+      } else {
+        await supabaseAdmin.from("whatsapp_contact_identity")
+          .insert({ phone, avatar_url: link, last_attempt_at: now });
+      }
+      return link;
+    } catch {
+      // A ficha continua utilizável quando a instância está desconectada.
+      return cached?.avatar_url ?? null;
+    }
+  });
+
 async function findOrCreateCompany(sb: DB, tenantId: string, name: string) {
   if (!name) return null;
   const { data: found } = await sb.from("companies").select("id").eq("tenant_id", tenantId).ilike("name", name.replace(/[%_]/g, "")).maybeSingle();

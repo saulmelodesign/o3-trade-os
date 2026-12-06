@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { CalendarDays, CheckSquare, ChevronLeft, Mail, MessageCircle, StickyNote, User } from "lucide-react";
-import { createDeal, findMergeCandidates, getLead, mergeLeads, updateLead } from "@/lib/crm.functions";
+import { createDeal, findMergeCandidates, getLead, getLeadWhatsappAvatar, mergeLeads, updateLead } from "@/lib/crm.functions";
 import { saveNativeProperty } from "@/lib/crm-properties.functions";
 import { LIFECYCLE } from "@/lib/crm-properties-core";
 import { metaAttribution, visibleFormFields } from "@/lib/revenue-core";
@@ -35,10 +35,14 @@ function LeadPage() {
   const { id } = Route.useParams();
   const tenant = useActiveTenant();
   const fn = useServerFn(getLead);
+  const loadAvatar = useServerFn(getLeadWhatsappAvatar);
   const saveNative = useServerFn(saveNativeProperty);
   const qc = useQueryClient();
   const owners = useOwners();
   const q = useQuery({ queryKey: ["lead", tenant.id, id], queryFn: () => fn({ data: { tenantId: tenant.id, id } }), retry: 3, retryDelay: (n) => 400 * (n + 1) });
+  const hasWhatsappPhone = !!q.data?.identities?.some((i) => (i.channel === "whatsapp" || i.channel === "phone") && i.normalized_value);
+  const avatar = useQuery({ queryKey: ["lead-whatsapp-avatar", tenant.id, id], queryFn: () => loadAvatar({ data: { tenantId: tenant.id, id } }), enabled: hasWhatsappPhone, staleTime: 24 * 60 * 60 * 1000, retry: false });
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [tab, setTab] = useState<"overview" | "activities">("overview");
   const [actTab, setActTab] = useState("all");
   const [note, setNote] = useState(false);
@@ -89,7 +93,7 @@ function LeadPage() {
             title={c.name}
             subtitle={mail || (phone ? fmtPhone(phone) : null)}
             copy={mail || phone || null}
-            icon={<User className="h-5 w-5" />}
+            icon={avatar.data && !avatarFailed ? <img src={avatar.data} alt={`Foto de ${c.name} no WhatsApp`} className="h-10 w-10 rounded-full object-cover" onError={() => setAvatarFailed(true)} /> : <User className="h-5 w-5" />}
             extra={company && <Link to="/crm/empresa/$id" params={{ id: company.id }} className="mt-0.5 block text-xs text-muted-foreground hover:text-primary">{c.role ? `${c.role} · ` : ""}{company.name}</Link>}
             actions={[{ label: "Unificar com outro contato", onClick: () => setMerge(true) }, { label: "Criar negócio", onClick: () => setNewDeal(true) }]}
             quick={[
@@ -136,7 +140,7 @@ function LeadPage() {
             {deals.map((d) => <AssociationItem key={d.id} to="/crm/oportunidades/$id" id={d.id} title={d.title} lines={[`Valor: ${d.mrr_amount != null ? formatBRL(d.mrr_amount) : formatBRL(d.amount)}`, `Data de fechamento: ${d.expected_close_at ? new Date(d.expected_close_at + "T12:00").toLocaleDateString("pt-BR") : "--"}`, `Etapa: ${d.stage?.name ?? "--"}`]} />)}
           </AssociationCard>
           {c.abm.length > 0 && <AssociationCard title="Conta ABM" count={c.abm.length} empty="">{c.abm.map((a) => <p key={a.id} className="rounded-lg border p-3 text-sm">Onda {a.wave} · {a.cluster} · {a.phase}</p>)}</AssociationCard>}
-          <Card title="Endereço de entrega" defaultOpen={false}><AddressForm key={c.address?.version ?? 0} contactId={c.id} address={c.address} /></Card>
+          <Card title="Endereço de entrega (ABM)" defaultOpen={false}><AddressForm key={c.address?.version ?? 0} contactId={c.id} address={c.address} /></Card>
         </>}
       />
       <EmailSheet contactId={c.id} open={email} onOpenChange={setEmail} />
