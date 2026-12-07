@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Users, Briefcase, CalendarDays, ArrowRight, Target, Plus, MessageCircle, LifeBuoy, ChevronRight } from "lucide-react";
+import { Users, CalendarDays, TrendingUp, ArrowRight, Target, Plus, MessageCircle, LifeBuoy, ChevronRight } from "lucide-react";
 import { getDashboard, getDashboardInsights } from "@/lib/crm.functions";
 import { Page, PageHeading, StatGrid, Section, Badge, Initials } from "@/components/revenue/page";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ function Overview() {
   const q = useQuery({ queryKey: ["dashboard", tenant.id, period], queryFn: () => fetchDash({ data: { tenantId: tenant.id, period } }), staleTime: 60_000 });
   const ins = useQuery({ queryKey: ["dashboard-insights", tenant.id], queryFn: () => fetchIns({ data: { tenantId: tenant.id } }), staleTime: 60_000 });
   const i = ins.data;
+  const periodBadge = period === "all" ? "agendadas" : (PERIODS.find((p) => p.value === period)?.label ?? "").replace("Últimos", "últimos");
   return (
     <Page>
       <PageHeading
@@ -56,10 +57,14 @@ function Overview() {
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <>
           <StatGrid items={[
-            { label: "Leads na base", value: q.data.leads, hint: "contatos únicos", icon: Users, to: "/crm/leads", search: { period, q: "", page: 0 } },
-            { label: "Pipeline · receita inicial", value: formatBRL(q.data.openDeals.amount), hint: `${q.data.openDeals.count} oportunidades · setup ${formatBRL(q.data.openDeals.setup)} + MRR ${formatBRL(q.data.openDeals.mrr)}`, icon: Briefcase, to: "/crm/oportunidades", search: { period, status: "open", view: "table" } },
-            { label: "Reuniões agendadas", value: q.data.meetings, hint: "agendadas ou confirmadas", icon: CalendarDays, to: "/agenda", search: { period } },
-            { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, hint: "score dos leads", icon: Target },
+            { label: "Leads na base", value: q.data.leads.toLocaleString("pt-BR"), badge: "contatos únicos", icon: Users, action: { label: "Novo lead", icon: "plus", to: "/crm/leads", search: { period: "all", q: "", page: 0 } } },
+            { label: "Pipeline", value: shortMoney(q.data.openDeals.amount ?? 0), badge: `${q.data.openDeals.count} oport.`, icon: TrendingUp,
+              progress: { value: q.data.openDeals.amount ? (q.data.openDeals.setup ?? 0) / q.data.openDeals.amount : 0, caption: `Setup ${formatBRL(q.data.openDeals.setup)} · MRR ${formatBRL(q.data.openDeals.mrr)}` },
+              action: { label: "Abrir funil", icon: "arrow", to: "/crm/oportunidades", search: { period: "all", status: "all", view: "kanban" } } },
+            { label: "Reuniões agendadas", value: q.data.meetings, badge: periodBadge, icon: CalendarDays, action: { label: "Agendar reunião", icon: "plus", to: "/agenda", search: { novo: "1" } } },
+            { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, badge: "score", icon: Target,
+              progress: i?.avgScore == null ? undefined : { value: i.avgScore / 100, caption: "Quanto os leads combinam com o perfil ideal" },
+              action: { label: "Ver leads", icon: "arrow", to: "/crm/leads", search: { period: "all", q: "", page: 0 } } },
           ]} variant="soft" />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"

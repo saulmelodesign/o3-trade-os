@@ -20,7 +20,7 @@ import { CloserAvatar, MeetingScheduler } from "@/components/revenue/presale-pan
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/agenda")({
-  validateSearch: (s: Record<string, unknown>): { period?: string; contactId?: string; dealId?: string } => ({ period: s.period as string | undefined, contactId: s.contactId as string | undefined, dealId: s.dealId as string | undefined }),
+  validateSearch: (s: Record<string, unknown>): { period?: string; contactId?: string; dealId?: string; novo?: string } => ({ novo: s.novo as string | undefined, period: s.period as string | undefined, contactId: s.contactId as string | undefined, dealId: s.dealId as string | undefined }),
   head: () => ({ meta: [{ title: "Agenda — Azify Revenue" }, { name: "description", content: "Agenda dos closers: reuniões, horários livres, convites e lembretes." }] }),
   component: Agenda,
 });
@@ -45,7 +45,7 @@ function Agenda() {
   const closers: Person[] = people.data?.closers ?? [];
   const tz = people.data?.timezone ?? "America/Sao_Paulo";
   const [filter, setFilter] = useState<string>("todos");
-  const [newOpen, setNewOpen] = useState(!!search.contactId);
+  const [newOpen, setNewOpen] = useState(!!search.contactId || !!search.novo);
   const [cfgOpen, setCfgOpen] = useState(false);
   const [open, setOpen] = useState<Appt | null>(null);
   const all = (appts.data?.rows ?? []) as Appt[];

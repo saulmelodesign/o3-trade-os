@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, type LucideIcon } from "lucide-react";
+import { ArrowRight, Plus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Topo padrão do MVP: título grande, subtítulo e ações à direita. */
@@ -29,25 +29,55 @@ export function AppFooter() {
   );
 }
 
-export type StatItem = { label: string; value: ReactNode; hint?: string; icon: LucideIcon; to?: string; search?: Record<string, unknown>; tone?: "default" | "warn" };
+export type StatItem = {
+  label: string; value: ReactNode; hint?: string; icon: LucideIcon; to?: string; search?: Record<string, unknown>; tone?: "default" | "warn";
+  /** variante soft: selo no canto, barra de progresso (0–1) com legenda e ação no rodapé */
+  badge?: string; progress?: { value: number; caption?: string }; action?: { label: string; icon?: "plus" | "arrow"; to: string; search?: Record<string, unknown> };
+};
+// cartões de destaque: gradientes suaves e rodapé com ação (estilo do painel principal)
+const SOFT = [
+  "bg-gradient-to-br from-[#dfe7ff] via-[#e8edff] to-[#f1f3ff]",
+  "bg-gradient-to-r from-[#d9eefb] via-[#e2efff] to-[#eaf0ff]",
+  "bg-gradient-to-br from-[#e6e3fb] via-[#eeecfd] to-[#f5f4fe]",
+  "bg-gradient-to-br from-[#dcf3ee] via-[#e6f5f6] to-[#f0f7fb]",
+];
 export function StatGrid({ items, variant = "default" }: { items: StatItem[]; variant?: "default" | "soft" }) {
-  const soft = ["border-blue-100 bg-blue-50/80", "border-cyan-100 bg-cyan-50/80", "border-violet-100 bg-violet-50/80", "border-emerald-100 bg-emerald-50/80"];
-  return (
+  if (variant === "soft") return (
     <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {items.map((s, index) => {
-        const body = variant === "soft" ? (
-          <>
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card text-primary shadow-sm"><s.icon className="h-[18px] w-[18px]" /></span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium text-muted-foreground">{s.label}</p>
-                <p className={cn("mt-1 break-words font-display text-[23px] font-extrabold leading-tight tracking-tight tabular-nums", s.tone === "warn" ? "text-warning" : "text-foreground")}>{s.value}</p>
-              </div>
-              {s.to && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary/60 transition group-hover:translate-x-0.5" />}
+        const ActionIcon = s.action?.icon === "arrow" ? ArrowRight : Plus;
+        const pct = s.progress ? Math.max(0, Math.min(1, s.progress.value)) : null;
+        return (
+          <div key={s.label} className={cn("flex min-h-[188px] flex-col rounded-[22px] border border-white/70 px-5 pb-4 pt-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]", SOFT[index % SOFT.length])}>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-primary shadow-sm"><s.icon className="h-4 w-4" aria-hidden /></span>
+              <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/80">{s.label}</p>
+              {s.badge && <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-primary shadow-sm">{s.badge}</span>}
             </div>
-            <p className="mt-2 line-clamp-2 text-[11px] leading-snug text-muted-foreground">{s.hint ?? "\u00a0"}</p>
-          </>
-        ) : (
+            <p className={cn("mt-4 break-words font-display text-[32px] font-semibold leading-none tracking-tight tabular-nums", s.tone === "warn" ? "text-warning" : "text-foreground")}>{s.value}</p>
+            {pct != null ? (
+              <div className="mt-4">
+                <div className="h-1.5 overflow-hidden rounded-full bg-primary/25"><div className="h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} /></div>
+                {s.progress?.caption && <p className="mt-2 truncate text-[11px] text-foreground/60">{s.progress.caption}</p>}
+              </div>
+            ) : s.hint ? <p className="mt-3 line-clamp-2 text-[11px] text-foreground/60">{s.hint}</p> : null}
+            <div className="mt-auto flex items-center justify-between gap-3 border-t border-foreground/10 pt-3.5">
+              {s.action ? (
+                <>
+                  <Link to={s.action.to as never} search={s.action.search as never} className="text-[13px] font-medium text-foreground hover:underline">{s.action.label}</Link>
+                  <Link to={s.action.to as never} search={s.action.search as never} aria-label={s.action.label} className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition hover:scale-105"><ActionIcon className="h-4 w-4" /></Link>
+                </>
+              ) : <span className="text-[12px] text-foreground/60">{s.hint ?? "\u00a0"}</span>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+  return (
+    <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {items.map((s) => {
+        const body = (
           <>
             <div className="flex items-start justify-between text-[13px] text-muted-foreground">
               <span>{s.label}</span>
@@ -60,7 +90,7 @@ export function StatGrid({ items, variant = "default" }: { items: StatItem[]; va
             </div>
           </>
         );
-        const cls = cn("group block rounded-[14px] border bg-card p-5 transition", variant === "soft" && soft[index % soft.length]);
+        const cls = "group block rounded-[14px] border bg-card p-5 transition";
         return s.to ? (
           <Link key={s.label} to={s.to as never} search={s.search as never} className={cn(cls, "hover:border-primary/50 hover:shadow-md")}>{body}</Link>
         ) : (
