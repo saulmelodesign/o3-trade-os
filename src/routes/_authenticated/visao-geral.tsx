@@ -65,11 +65,11 @@ function Overview() {
           ]} variant="soft" />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"
-              actions={<div className="flex gap-3 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary" />Conversas</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary/25" />Qualificadas</span></div>}
+              actions={<ChartTotals data={i?.series ?? []} />}
               bodyClassName="p-0">
               <BarChart data={i?.series ?? []} />
               <div className="flex items-center justify-between border-t px-5 py-3 text-[11px] text-muted-foreground">
-                <span>Conversas com mensagem do contato · oportunidades abertas no dia</span>
+                <span className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-primary/30" />Conversas com mensagem do contato</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-primary" />Qualificadas (oportunidades abertas no dia)</span></span>
                 <Link to="/crm/oportunidades" search={{ period: "all", status: "all", view: "kanban" }} className="flex items-center gap-1 font-semibold text-primary">Ver oportunidades <ArrowRight className="h-4 w-4" /></Link>
               </div>
             </Section>
@@ -123,21 +123,50 @@ function Overview() {
   );
 }
 
-function BarChart({ data }: { data: { label: string; values: Record<string, number> }[] }) {
-  const max = Math.max(4, ...data.map((d) => d.values.conversas ?? 0), ...data.map((d) => d.values.qualificadas ?? 0));
-  const top = Math.ceil(max / 4) * 4;
+type Day = { label: string; values: Record<string, number> };
+function ChartTotals({ data }: { data: Day[] }) {
+  const conv = data.reduce((sum, d) => sum + (d.values.conversas ?? 0), 0);
+  const qual = data.reduce((sum, d) => sum + (d.values.qualificadas ?? 0), 0);
   return (
-    <div className="flex h-[250px] gap-3 px-5 pb-8 pt-6" role="img" aria-label="Conversas e conversas qualificadas nos últimos sete dias">
-      <div className="flex flex-col justify-between text-[9px] text-muted-foreground">{[4, 3, 2, 1, 0].map((k) => <span key={k}>{(top / 4) * k}</span>)}</div>
-      <div className="relative flex flex-1 items-end justify-around border-b border-primary/10">
-        <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col justify-between">{[0, 1, 2, 3].map((line) => <div key={line} className="w-full border-t border-dashed border-primary/10" />)}</div>
-        {data.map((d) => (
-          <div key={d.label} className="relative z-10 flex h-full w-full items-end justify-center gap-1.5">
-            <div className="w-4 rounded-t-md bg-gradient-to-t from-primary to-primary/65" style={{ height: `${((d.values.conversas ?? 0) / top) * 100}%` }} title={`${d.values.conversas} conversas`} />
-            <div className="w-4 rounded-t-md bg-primary/20" style={{ height: `${((d.values.qualificadas ?? 0) / top) * 100}%` }} title={`${d.values.qualificadas} qualificadas`} />
-            <span className="absolute -bottom-6 text-[9px] text-muted-foreground">{d.label}</span>
-          </div>
-        ))}
+    <div className="flex items-baseline gap-1.5 text-[12px] text-muted-foreground">
+      <span className="font-display text-[26px] font-semibold leading-none text-foreground tabular-nums">{conv}</span>{conv === 1 ? "conversa" : "conversas"} ·
+      <span className="font-display text-[26px] font-semibold leading-none text-primary tabular-nums">{qual}</span>{qual === 1 ? "qualificada" : "qualificadas"}
+    </div>
+  );
+}
+
+/** Colunas com trilho listrado: barra clara = conversas, parte sólida = qualificadas; selo com o valor acima de cada barra. */
+function BarChart({ data }: { data: Day[] }) {
+  const peakOf = (d: Day) => Math.max(d.values.conversas ?? 0, d.values.qualificadas ?? 0);
+  const max = Math.max(0, ...data.map(peakOf));
+  const top = Math.max(4, Math.ceil(max / 2) * 2);
+  const best = max > 0 ? data.findIndex((d) => peakOf(d) === max) : -1;
+  return (
+    <div className="flex gap-3 px-5 pb-4 pt-6" role="img" aria-label="Conversas e conversas qualificadas nos últimos sete dias">
+      <div className="flex h-[220px] flex-col justify-between text-[10px] text-muted-foreground tabular-nums">{[top, top / 2, 0].map((k) => <span key={k}>{k}</span>)}</div>
+      <div className="flex flex-1 gap-2 sm:gap-3">
+        {data.map((d, idx) => {
+          const c = d.values.conversas ?? 0;
+          const q = d.values.qualificadas ?? 0;
+          const h = (peakOf(d) / top) * 100;
+          const qh = peakOf(d) ? (q / peakOf(d)) * 100 : 0;
+          const isBest = idx === best;
+          const isToday = idx === data.length - 1;
+          const pill = peakOf(d) === 0 ? "–" : q > 0 ? `${c} · ${q} qual.` : String(c);
+          return (
+            <div key={d.label} className="flex min-w-0 flex-1 flex-col items-center gap-2.5">
+              <div className="relative h-[220px] w-full rounded-[14px] bg-[repeating-linear-gradient(135deg,var(--muted)_0_6px,color-mix(in_oklab,var(--muted)_40%,transparent)_6px_12px)]">
+                {h > 0 && (
+                  <div className={`absolute inset-x-[12%] bottom-0 flex flex-col justify-end overflow-hidden rounded-xl ${isBest ? "bg-gradient-to-b from-primary/55 to-primary/20" : "bg-gradient-to-b from-primary/35 to-primary/10"}`} style={{ height: `${h}%` }}>
+                    {q > 0 && <div className="bg-primary" style={{ height: `${qh}%` }} />}
+                  </div>
+                )}
+                <span className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] tabular-nums ${isBest ? "bg-primary font-semibold text-primary-foreground" : "bg-card text-muted-foreground shadow-sm"}`} style={{ bottom: `calc(${h}% + 8px)` }}>{pill}</span>
+              </div>
+              <span className={`whitespace-nowrap text-[12px] ${isToday ? "font-semibold text-primary" : isBest ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{d.label}{isToday ? " · hoje" : ""}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
