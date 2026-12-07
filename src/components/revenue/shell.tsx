@@ -43,6 +43,7 @@ import { ensureIntegration } from "@/lib/revenue.functions";
 import { cn } from "@/lib/utils";
 import { isSellerRole, sellerCanOpen } from "@/lib/seller-access";
 import { useLiveSync, useNavCounts } from "./live-sync";
+import { profileName, useMyProfile } from "@/hooks/use-my-profile";
 
 const NAV = [
   { to: "/visao-geral", label: "Visão geral", icon: LayoutDashboard },
@@ -71,6 +72,8 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
   const { tenant, tenants, setTenantId } = useTenant();
   useLiveSync(tenant?.id);
   const counts = useNavCounts(tenant?.id).data;
+  const me = useMyProfile();
+  const myName = me.data ? profileName(me.data) : (email?.split("@")[0] ?? "—");
   const badge: Record<string, number> = { "/conversas": counts?.conversas ?? 0, "/suporte": counts?.suporte ?? 0 };
 
   useEffect(() => {
@@ -193,29 +196,23 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                 </TooltipTrigger>
                 <TooltipContent>Notificações — implementação pendente</TooltipContent>
               </Tooltip>
-              <Link
-                to="/configuracoes"
-                aria-label="Configurações"
-                className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-sidebar-border"
-              >
-                <Settings className="h-4 w-4" />
-              </Link>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label="Conta"
                   className="flex h-9 items-center gap-2 rounded-lg px-2 hover:bg-sidebar-border"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
-                    <User className="h-4 w-4" />
-                  </span>
+                  {me.data?.avatarUrl
+                    ? <img src={me.data.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
+                    : <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sidebar-primary text-[11px] font-semibold text-sidebar-primary-foreground">{myName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || <User className="h-4 w-4" />}</span>}
                   <span className="hidden text-left text-xs leading-tight md:block">
-                    <span className="block font-medium">{tenant?.name ?? "—"}</span>
-                    <span className="block opacity-70">{tenant ? ROLE_LABELS[tenant.role] : ""}</span>
+                    <span className="block max-w-[160px] truncate font-medium">{myName}</span>
+                    <span className="block max-w-[160px] truncate opacity-70">{tenant ? `${ROLE_LABELS[tenant.role]} · ${tenant.name}` : ""}</span>
                   </span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-64">
-                  <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">
-                    {email}
+                  <DropdownMenuLabel className="text-xs font-normal">
+                    <span className="block truncate font-medium text-foreground">{myName}</span>
+                    <span className="block truncate text-muted-foreground">{email}</span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs">Empresa</DropdownMenuLabel>
@@ -233,7 +230,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={()=>{window.location.href="/auth?mode=password";}}>Minha conta · alterar senha</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate({ to: "/configuracoes", search: { tab: "conta" } })}>Minha conta · perfil e senha</DropdownMenuItem>
                   <DropdownMenuItem onClick={signOut}>
                     <LogOut className="mr-2 h-4 w-4" /> Sair
                   </DropdownMenuItem>

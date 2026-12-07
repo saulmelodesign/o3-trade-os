@@ -1,5 +1,6 @@
 import { AssistantSettings } from "./assistente";
 import { AccountSettings } from "@/components/revenue/account-settings";
+import { ProfileSettings } from "@/components/revenue/profile-settings";
 import { PrivacySettingsSection } from "@/components/revenue/privacy-settings";
 import { BrandSettingsSection } from "@/components/revenue/brand-settings";
 import { QuarterGoalsSection } from "@/components/revenue/quarter-goals";
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
 
 function Settings() {
   const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [section,setSection]=useState(search.tab==="campos"?"propriedades":search.tab??"geral");const [pipeline,setPipeline]=useState("");
   const tenant = useActiveTenant();
   const fn = useServerFn(getSettings);
@@ -50,9 +52,11 @@ function Settings() {
   return (
     <div className="p-6 lg:px-8">
       <PageTitle title="Configurações" subtitle={`Integrações, equipe e regras da ${tenant.name}.`} />
-      <nav aria-label="Seções de configurações" className="mb-6 flex flex-wrap gap-2 border-b pb-4">{[['geral','Geral'],['privacidade','Privacidade e LGPD'],['marca','Marca'],['equipe','Usuários'],['whatsapp','WhatsApp'],['assistente','Assistente inteligente'],['email','E-mail'],['operacao','Operação'],['propriedades','Propriedades'],['importar','Importar do HubSpot'],['pipeline','Pipeline'],['notificacoes','Notificações'],['conta','Minha conta']].map(([id,label])=><Button key={id} variant={section===id?'default':'ghost'} onClick={()=>setSection(id)}>{label}</Button>)}</nav>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <SettingsMenu section={section} onSelect={(id)=>{setSection(id);navigate({search:(prev)=>({...prev,tab:id}),replace:true});}} />
+      <div className="min-w-0 flex-1">
       {section==='assistente'&&<AssistantSettings/>}
-      {section==='conta'&&<AccountSettings/>}
+      {section==='conta'&&<div className="grid gap-4 lg:grid-cols-2 lg:items-start"><ProfileSettings/><AccountSettings/></div>}
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <div className="grid gap-4 lg:grid-cols-2">
           {section==='geral'&&<section className="rounded-2xl border bg-card p-5 shadow-sm">
@@ -111,7 +115,39 @@ function Settings() {
           </section>}
         </div>
       )}
+      </div>
+      </div>
     </div>
+  );
+}
+
+/** Menu lateral das configurações, em grupos (substitui as abas). */
+const SETTINGS_GROUPS: { title: string; items: [string, string][] }[] = [
+  { title: "Sua conta", items: [["conta", "Minha conta"]] },
+  { title: "Empresa", items: [["geral", "Geral e site"], ["marca", "Marca"], ["equipe", "Usuários"], ["privacidade", "Privacidade e LGPD"], ["notificacoes", "Notificações"]] },
+  { title: "Canais", items: [["whatsapp", "WhatsApp"], ["email", "E-mail"]] },
+  { title: "Vendas e CRM", items: [["pipeline", "Pipeline e metas"], ["propriedades", "Propriedades"], ["importar", "HubSpot"]] },
+  { title: "Inteligência", items: [["assistente", "Assistente inteligente"], ["operacao", "Operação e consumo"]] },
+];
+function SettingsMenu({ section, onSelect }: { section: string; onSelect: (id: string) => void }) {
+  return (
+    <nav aria-label="Seções de configurações" className="w-full shrink-0 rounded-2xl border bg-card p-3 lg:sticky lg:top-20 lg:w-60">
+      {SETTINGS_GROUPS.map((g) => (
+        <div key={g.title} className="mb-2 last:mb-0">
+          <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.title}</p>
+          <ul className="grid gap-0.5">
+            {g.items.map(([id, label]) => (
+              <li key={id}>
+                <button type="button" onClick={() => onSelect(id)} aria-current={section === id ? "page" : undefined}
+                  className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${section === id ? "bg-primary/10 font-semibold text-primary" : "text-foreground/80 hover:bg-muted"}`}>
+                  {label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
   );
 }
 
