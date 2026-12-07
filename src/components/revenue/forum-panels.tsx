@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Bot, Loader2, Plus, Save, Search, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  deleteForumOccurrence, deleteForumTheme, forumEvidence, forumOccurrenceEvidence, generateForumReport, getForumReport, reclassifyForumIncidents,
+  clearForumLearning, deleteForumOccurrence, deleteForumTheme, forumEvidence, forumOccurrenceEvidence, generateForumReport, getForumReport, reclassifyForumIncidents,
   saveForumEvidenceLinks, saveForumOccurrence, saveForumPartner, saveForumSettings, saveForumTheme,
 } from "@/lib/forum.functions";
 import {
@@ -73,7 +73,7 @@ export function BaseTab({ rows, loading, partners, settings, onChanged }: { rows
           <Button size="sm" disabled={busy} onClick={async () => { setBusy(true); try { const r = await reclass({ data: { tenantId: tenant.id } }); toast.success(`${r.updated} reclassificados pela Gabi${r.left ? ` · faltam ${r.left}` : ""}. Confirme na validação.`); onChanged(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Reclassificar com a Gabi (60 por vez)</Button>
         </div>
       )}
-      {loading ? <LoadingState /> : !filtered.length ? <EmptyState title="Nenhuma ocorrência">Importe a planilha ou aguarde a sessão da Gabi.</EmptyState> : (
+      {loading ? <LoadingState /> : !filtered.length ? <EmptyState title="Nenhuma ocorrência nova ainda">Aparecem aqui as ocorrências que a Gabi registrar nas sessões (ou que a equipe criar). O histórico da planilha fica como aprendizado, em Parâmetros.</EmptyState> : (
         <div className="overflow-x-auto rounded-[14px] border bg-card">
           <table className="w-full min-w-[980px] text-[12px]">
             <thead className="border-b bg-muted/40 text-left text-[10px] uppercase tracking-wide text-muted-foreground"><tr>
@@ -355,10 +355,10 @@ function Rows({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
 
 // ---------------- Parâmetros ----------------
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-export function ParamsTab({ settings, partners, groups, canManage, onChanged }: { settings: ForumSettings; partners: Partner[]; groups: { chat_key: string; name: string; monitored: boolean }[]; canManage: boolean; onChanged: () => void }) {
+export function ParamsTab({ settings, partners, groups, canManage, learning, onImport, onChanged }: { settings: ForumSettings; partners: Partner[]; groups: { chat_key: string; name: string; monitored: boolean }[]; canManage: boolean; learning: { occurrences: number; evidence: number }; onImport: () => void; onChanged: () => void }) {
   const tenant = useActiveTenant();
   const qc = useQueryClient();
-  const save = useServerFn(saveForumSettings);
+  const save = useServerFn(saveForumSettings), clear = useServerFn(clearForumLearning);
   const [cfg, setCfg] = useState(settings);
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -377,6 +377,13 @@ export function ParamsTab({ settings, partners, groups, canManage, onChanged }: 
   const setBand = (i: number, b: Partial<MatrixBand>) => setCfg({ ...cfg, bands: cfg.bands.map((x, k) => (k === i ? { ...x, ...b } : x)) });
   return (
     <div className="space-y-5">
+      <Card title="Aprendizado da Gabi" actions={canManage && <div className="flex gap-2">
+        <Button size="sm" variant="outline" onClick={onImport}>Importar planilha</Button>
+        {learning.occurrences + learning.evidence > 0 && <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => { if (!confirm("Apagar o aprendizado importado? O que a Gabi e a equipe registraram continua.")) return; try { await clear({ data: { tenantId: tenant.id } }); toast.success("Aprendizado apagado"); onChanged(); } catch (e) { toast.error((e as Error).message); } }}>Apagar aprendizado</Button>}
+      </div>}>
+        <p className="text-[13px]">{learning.occurrences ? <><b>{learning.occurrences.toLocaleString("pt-BR")}</b> ocorrências e <b>{learning.evidence.toLocaleString("pt-BR")}</b> evidências do histórico servem de referência para a Gabi.</> : "Nenhum histórico carregado ainda."}</p>
+        <p className="mt-1 text-[12px] text-muted-foreground">A planilha importada não aparece na Base tratada, nas Evidências, no Excel nem no report: a Gabi usa os casos já classificados pela equipe (de preferência os validados) como exemplo para classificar as conversas novas, e continua a numeração dos IDs a partir do histórico. Parâmetros, parceiros e temas relevantes da planilha entram como configuração.</p>
+      </Card>
       <div className="grid gap-5 xl:grid-cols-2">
         <Card title="Sessão diária da Gabi">
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={cfg.enabled} disabled={!canManage} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} />Rodar a sessão automaticamente</label>

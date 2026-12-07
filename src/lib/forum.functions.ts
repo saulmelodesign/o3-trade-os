@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { idSchema } from "./ids";
-import { OCC_FIELDS, cleanForumSettings, nextCodes, partnerPrefix, type ForumSettings } from "./forum-core";
+import { LEARNING, OCC_FIELDS, cleanForumSettings, nextCodes, partnerPrefix, type ForumSettings } from "./forum-core";
 
 // Fórum de Clientes: leitura pelo cliente do usuário (RLS) e escrita após conferir o papel.
 // Vendedores não têm acesso (RLS restritiva nas tabelas forum_*).
@@ -47,16 +47,20 @@ export const forumBootstrap = createServerFn({ method: "POST" }).middleware([req
       sb.from("forum_themes").select("*").eq("tenant_id", data.tenantId).order("name"),
       sb.from("forum_runs").select("*").eq("tenant_id", data.tenantId).order("created_at", { ascending: false }).limit(60),
       sb.from("forum_reports").select("id,title,period_start,period_end,created_at").eq("tenant_id", data.tenantId).order("created_at", { ascending: false }).limit(20),
-      sb.from("forum_evidence").select("id", { count: "exact", head: true }).eq("tenant_id", data.tenantId),
+      sb.from("forum_evidence").select("id", { count: "exact", head: true }).eq("tenant_id", data.tenantId).neq("origin", LEARNING),
       sb.from("community_groups").select("chat_key,name,monitored").eq("tenant_id", data.tenantId).eq("category", "suporte"),
       sb.rpc("has_tenant_role", { _tenant: data.tenantId, _roles: ["admin", "gestor"] }),
     ]);
     for (const r of [partners, themes, runs, reports]) if (r.error) throw new Error(r.error.message);
+    const [lo, le] = await Promise.all([
+      sb.from("forum_occurrences").select("id", { count: "exact", head: true }).eq("tenant_id", data.tenantId).eq("origin", LEARNING),
+      sb.from("forum_evidence").select("id", { count: "exact", head: true }).eq("tenant_id", data.tenantId).eq("origin", LEARNING),
+    ]);
     const { data: pending } = await sb.from("jobs").select("id,status,created_at").eq("tenant_id", data.tenantId).eq("kind", "forum_session").in("status", ["pendente", "processando"]).limit(1);
     return {
       settings: cleanForumSettings(t.data?.settings), timezone: t.data?.timezone || "America/Sao_Paulo",
       partners: partners.data ?? [], themes: themes.data ?? [], runs: runs.data ?? [], reports: reports.data ?? [],
-      evidenceCount: evCount.count ?? 0, groups: groups.data ?? [], canManage: !!role.data, sessionQueued: !!pending?.length,
+      evidenceCount: evCount.count ?? 0, learning: { occurrences: lo.count ?? 0, evidence: le.count ?? 0 }, groups: groups.data ?? [], canManage: !!role.data, sessionQueued: !!pending?.length,
     };
   });
 
@@ -65,14 +69,14 @@ export const forumOccurrences = createServerFn({ method: "POST" }).middleware([r
   .inputValidator((i: unknown) => T.parse(i))
   .handler(async ({ data, context }) => {
     const sb = await staff(context, data.tenantId);
-    return pageAll<Row<"forum_occurrences">>((from, to) => sb.from("forum_occurrences").select("*").eq("tenant_id", data.tenantId).order("code").range(from, to));
+    return pageAll<Row<"forum_occurrences">>((from, to) => sb.from("forum_occurrences").select("*").eq("tenant_id", data.tenantId).neq("origin", LEARNING).order("code").range(from, to));
   });
 
 export const forumOccurrenceEvidence = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ tenantId: idSchema, code: z.string().min(1).max(40) }).parse(i))
   .handler(async ({ data, context }) => {
     const sb = await staff(context, data.tenantId);
-    const { data: rows, error } = await sb.from("forum_evidence").select("*").eq("tenant_id", data.tenantId).contains("occurrence_codes", [data.code]).order("sent_at").limit(200);
+    const { data: rows, error } = await sb.from("forum_evidence").select("*").eq("tenant_id", data.tenantId).contains("occurrence_codes", [data.code]).neq("origin", LEARNING).order("sent_at").limit(200);
     if (error) throw new Error(error.message);
     return rows ?? [];
   });
@@ -123,7 +127,7 @@ export const forumEvidence = createServerFn({ method: "POST" }).middleware([requ
   .inputValidator((i: unknown) => z.object({ tenantId: idSchema, q: z.string().max(200).default(""), partnerId: idSchema.nullish(), page: z.number().int().min(0).max(1000).default(0), unlinked: z.boolean().default(false) }).parse(i))
   .handler(async ({ data, context }) => {
     const sb = await staff(context, data.tenantId);
-    let q = sb.from("forum_evidence").select("*", { count: "exact" }).eq("tenant_id", data.tenantId);
+    let q = sb.from("forum_evidence").select("*", { count: "exact" }).eq("tenant_id", data.tenantId).neq("origin", LEARNING);
     if (data.partnerId) q = q.eq("partner_id", data.partnerId);
     if (data.unlinked) q = q.filter("occurrence_codes", "eq", "{}");
     const term = data.q.trim().replace(/[%,()]/g, " ");
@@ -234,22 +238,33 @@ export const importForum = createServerFn({ method: "POST" }).middleware([requir
         if (p && !p.code_prefix && /^[A-Z0-9]{2,6}$/.test(prefix)) { await sb.from("forum_partners").update({ code_prefix: prefix }).eq("id", p.id); p.code_prefix = prefix; }
         const clean: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(rec)) if (OCC_KEYS.has(k)) clean[k] = v;
-        rows.push({ ...clean, code: rec.code, tenant_id, partner_id: p?.id ?? null, partner_name: p?.name ?? pn ?? null, origin: "importacao", updated_at: new Date().toISOString() });
+        rows.push({ ...clean, code: rec.code, tenant_id, partner_id: p?.id ?? null, partner_name: p?.name ?? pn ?? null, origin: LEARNING, updated_at: new Date().toISOString() });
       }
-      const { error } = await sb.from("forum_occurrences").upsert(rows as never, { onConflict: "tenant_id,code" });
-      if (error) throw new Error(error.message);
-      return { imported: rows.length };
+      // códigos que já são ocorrências novas (Gabi/equipe) nunca são sobrescritos pelo aprendizado
+      const { data: taken } = await sb.from("forum_occurrences").select("code").eq("tenant_id", tenant_id).neq("origin", LEARNING).in("code", rows.map((r) => String(r.code)));
+      const busy = new Set((taken ?? []).map((t) => t.code));
+      const learn = rows.filter((r) => !busy.has(String(r.code)));
+      if (learn.length) {
+        const { error } = await sb.from("forum_occurrences").upsert(learn as never, { onConflict: "tenant_id,code" });
+        if (error) throw new Error(error.message);
+      }
+      return { imported: learn.length };
     }
     if (data.kind === "evidence") {
       const rows = data.rows.map((r) => ({
         tenant_id, code: String(r.code), occurrence_codes: Array.isArray(r.occurrence_codes) ? (r.occurrence_codes as string[]) : [], sent_at: (r.sent_at as string) || null,
         author: (r.author as string) || null, role: (r.role as string) || null, excerpt: (r.excerpt as string) || null, line_ref: (r.line_ref as string) || null,
-        source: (r.source as string) || null, triage_status: (r.triage_status as string) || null, origin: "importacao",
+        source: (r.source as string) || null, triage_status: (r.triage_status as string) || null, origin: LEARNING,
         partner_id: r.partner ? partners.get(String(r.partner).toLowerCase())?.id ?? null : null,
       })).filter((r) => r.code);
-      const { error } = await sb.from("forum_evidence").upsert(rows as never, { onConflict: "tenant_id,code" });
-      if (error) throw new Error(error.message);
-      return { imported: rows.length };
+      const { data: taken } = await sb.from("forum_evidence").select("code").eq("tenant_id", tenant_id).neq("origin", LEARNING).in("code", rows.map((r) => r.code));
+      const busy = new Set((taken ?? []).map((t) => t.code));
+      const learn = rows.filter((r) => !busy.has(r.code));
+      if (learn.length) {
+        const { error } = await sb.from("forum_evidence").upsert(learn as never, { onConflict: "tenant_id,code" });
+        if (error) throw new Error(error.message);
+      }
+      return { imported: learn.length };
     }
     const rows = data.rows.map((r) => themeIn.safeParse(r)).filter((x) => x.success).map((x) => ({ ...x.data!, tenant_id, updated_at: new Date().toISOString() }));
     let n = 0;
@@ -259,6 +274,17 @@ export const importForum = createServerFn({ method: "POST" }).middleware([requir
       if (!res.error) n++;
     }
     return { imported: n };
+  });
+
+/** Apaga o aprendizado importado (ocorrências e evidências da planilha). Não toca no que a Gabi e a equipe registraram. */
+export const clearForumLearning = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => T.parse(i))
+  .handler(async ({ data, context }) => {
+    const sb = await staff(context, data.tenantId, true);
+    const a = await sb.from("forum_evidence").delete().eq("tenant_id", data.tenantId).eq("origin", LEARNING);
+    const b = await sb.from("forum_occurrences").delete().eq("tenant_id", data.tenantId).eq("origin", LEARNING);
+    if (a.error || b.error) throw new Error((a.error ?? b.error)!.message);
+    return { ok: true };
   });
 
 /** Pede a sessão da Gabi agora (vai para a fila; o worker roda em até 1 minuto). */
@@ -309,7 +335,7 @@ export const forumExportData = createServerFn({ method: "POST" }).middleware([re
       sb.from("forum_reports").select("*").eq("tenant_id", data.tenantId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       sb.from("forum_runs").select("*").eq("tenant_id", data.tenantId).order("created_at", { ascending: false }).limit(500),
     ]);
-    const occurrences = await pageAll<Row<"forum_occurrences">>((from, to) => sb.from("forum_occurrences").select("*").eq("tenant_id", data.tenantId).order("code").range(from, to));
-    const evidence = await pageAll<Row<"forum_evidence">>((from, to) => sb.from("forum_evidence").select("*").eq("tenant_id", data.tenantId).order("sent_at").range(from, to));
+    const occurrences = await pageAll<Row<"forum_occurrences">>((from, to) => sb.from("forum_occurrences").select("*").eq("tenant_id", data.tenantId).neq("origin", LEARNING).order("code").range(from, to));
+    const evidence = await pageAll<Row<"forum_evidence">>((from, to) => sb.from("forum_evidence").select("*").eq("tenant_id", data.tenantId).neq("origin", LEARNING).order("sent_at").range(from, to));
     return { company: t.data?.name ?? "", settings: cleanForumSettings(t.data?.settings), partners: partners.data ?? [], themes: themes.data ?? [], report: report.data ?? null, runs: runs.data ?? [], occurrences, evidence };
   });

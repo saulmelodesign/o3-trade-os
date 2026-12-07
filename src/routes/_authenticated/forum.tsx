@@ -62,7 +62,7 @@ function Forum() {
     setBusy("import"); setProgress("Lendo a planilha…");
     try {
       const r = await importForumFile(file, tenant.id, d.settings, { importer: importer as never, saveSettings: saveSettings as never }, setProgress);
-      toast.success(`Importado: ${r.occurrences} ocorrências, ${r.evidence} evidências, ${r.partners} parceiros, ${r.themes} temas${r.review ? ` · ${r.review} incidentes para reclassificar` : ""}`);
+      toast.success(`Aprendizado da Gabi carregado: ${r.occurrences} ocorrências e ${r.evidence} evidências do histórico, ${r.partners} parceiros e ${r.themes} temas. As telas mostram só o que for registrado daqui em diante.`, { duration: 9000 });
       refresh();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); setProgress(null); if (fileRef.current) fileRef.current.value = ""; }
   };
@@ -77,7 +77,7 @@ function Forum() {
         actions={<>
           {d.canManage && <>
             <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
-            <Button variant="outline" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Importar planilha</Button>
+            <Button variant="outline" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Importar aprendizado</Button>
           </>}
           <Button variant="outline" disabled={!!busy} onClick={doExport}>{busy === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Exportar Excel</Button>
           {d.canManage && <Button disabled={!!busy || d.sessionQueued} onClick={async () => { try { await run({ data: { tenantId: tenant.id } }); toast.success("Sessão na fila. A Gabi começa em até 1 minuto."); refresh(); } catch (e) { toast.error((e as Error).message); } }}><Bot className="h-4 w-4" />Rodar sessão agora</Button>}
@@ -95,11 +95,11 @@ function Forum() {
       {tab === "evidencias" && <EvidenceTab partners={d.partners as Partner[]} />}
       {tab === "temas" && <ThemesTab themes={d.themes as Theme[]} occurrences={rows} settings={d.settings} canManage={d.canManage} onChanged={refresh} />}
       {tab === "report" && <ReportTab reports={d.reports} onChanged={refresh} />}
-      {tab === "parametros" && <ParamsTab settings={d.settings} partners={d.partners as Partner[]} groups={d.groups} canManage={d.canManage} onChanged={refresh} />}
+      {tab === "parametros" && <ParamsTab settings={d.settings} partners={d.partners as Partner[]} groups={d.groups} canManage={d.canManage} learning={d.learning} onImport={() => fileRef.current?.click()} onChanged={refresh} />}
       {tab === "sessoes" && <RunsTab runs={d.runs as Run[]} />}
       <Dialog open={!!progress}>
         <DialogContent className="max-w-sm" onInteractOutside={(e) => e.preventDefault()}>
-          <DialogHeader><DialogTitle>Importando a planilha</DialogTitle><DialogDescription className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{progress}</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Carregando o aprendizado</DialogTitle><DialogDescription className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{progress}</DialogDescription></DialogHeader>
         </DialogContent>
       </Dialog>
     </Page>

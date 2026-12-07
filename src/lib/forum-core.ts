@@ -14,6 +14,9 @@ export const LIST_LABELS: Record<ForumListKey, string> = {
 };
 export const LIST_LIMITS: Partial<Record<ForumListKey, number>> = { subcategories: 60, recurringThemes: 20 };
 
+/** Ocorrências e evidências vindas da planilha: ficam só como aprendizado da Gabi (fora das telas, do Excel e do report). */
+export const LEARNING = "aprendizado";
+
 export const INCIDENT_TYPES = ["Incidente Parcial", "Incidente Total"] as const;
 
 export const DEFAULT_LISTS: Record<ForumListKey, string[]> = {

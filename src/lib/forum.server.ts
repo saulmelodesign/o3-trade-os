@@ -2,7 +2,7 @@
 // Evidências → Base tratada), report executivo e reclassificação de incidentes. Regras puras em forum-core.
 import { generateCached } from "./ai.server";
 import {
-  AI_KEYS, OCC_FIELDS, cleanForumSettings, cleanReport, forumStats, matchPartner, nextCodes, partnerFromGroupName, partnerPrefix,
+  AI_KEYS, LEARNING, OCC_FIELDS, cleanForumSettings, cleanReport, forumStats, matchPartner, nextCodes, partnerFromGroupName, partnerPrefix,
   pickFromList, sanitizeAiOccurrence, type ForumSettings, type OccLite,
 } from "./forum-core";
 
@@ -49,7 +49,24 @@ async function partnerForGroup(db: DB, tenantId: string, partners: Partner[], ch
 const fmtTime = (iso: string, tz: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: tz, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
 /** Monta o pedido para a Gabi: transcrição numerada, ocorrências abertas do parceiro e as listas permitidas. */
-function buildPrompt(cfg: ForumSettings, partner: string, groupName: string, msgs: Msg[], open: { code: string; description: string | null; occurrence_type: string | null; category: string | null }[], tz: string) {
+type Example = { partner_name: string | null; description: string | null; occurrence_type: string | null; category: string | null; subcategory: string | null; recurring_theme: string | null; product: string | null; criticality: number | null; recurrence: string | null; regulatory_risk: string | null; human_validation: string | null };
+
+/**
+ * Aprendizado: ocorrências da planilha importada (origin "aprendizado"), de preferência validadas pela equipe.
+ * Até 12 do mesmo parceiro + 24 de outros, variando o tema, como exemplos de classificação.
+ */
+async function learningExamples(db: DB, tenantId: string, partnerId: string): Promise<Example[]> {
+  const cols = "partner_name,description,occurrence_type,category,subcategory,recurring_theme,product,criticality,recurrence,regulatory_risk,human_validation";
+  const [own, all] = await Promise.all([
+    db.from("forum_occurrences").select(cols).eq("tenant_id", tenantId).eq("origin", LEARNING).eq("partner_id", partnerId).not("occurrence_type", "is", null).order("human_validation", { ascending: false }).order("first_report_at", { ascending: false }).limit(12),
+    db.from("forum_occurrences").select(cols).eq("tenant_id", tenantId).eq("origin", LEARNING).neq("partner_id", partnerId).not("occurrence_type", "is", null).eq("human_validation", "Validado").order("first_report_at", { ascending: false }).limit(300),
+  ]);
+  const seen = new Set<string>();
+  const varied = ((all.data ?? []) as Example[]).filter((e) => { const k = `${e.recurring_theme}|${e.occurrence_type}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 24);
+  return [...((own.data ?? []) as Example[]), ...varied];
+}
+
+function buildPrompt(cfg: ForumSettings, partner: string, groupName: string, msgs: Msg[], open: { code: string; description: string | null; occurrence_type: string | null; category: string | null }[], tz: string, examples: Example[] = []) {
   const L = cfg.lists;
   const system = [
     "Você é a Gabi, analista de suporte B2B da Azify (infraestrutura financeira: BaaS e White Label para parceiros).",
@@ -79,7 +96,10 @@ function buildPrompt(cfg: ForumSettings, partner: string, groupName: string, msg
   ].join("\n");
   const openTxt = open.length ? open.map((o) => `${o.code} · ${o.occurrence_type ?? "-"} · ${o.category ?? "-"} · ${(o.description ?? "").slice(0, 220)}`).join("\n") : "(nenhuma)";
   const transcript = msgs.map((m, i) => `[${i + 1}] ${fmtTime(m.sent_at, tz)} ${m.from_me ? "EQUIPE AZIFY" : `${m.sender_name ?? "Parceiro"}`}: ${(m.body ?? "").replace(/\s+/g, " ").slice(0, 900)}`).join("\n");
-  const prompt = `Parceiro: ${partner}\nGrupo: ${groupName}\n\nLISTAS PERMITIDAS\n${lists}\n\nOCORRÊNCIAS ABERTAS DESTE PARCEIRO\n${openTxt}\n\nMENSAGENS\n${transcript}`;
+  const exTxt = examples.length
+    ? examples.map((e) => `- [${e.partner_name ?? "-"}${e.human_validation === "Validado" ? ", validado" : ""}] "${String(e.description ?? "").replace(/\s+/g, " ").slice(0, 220)}" → tipo ${e.occurrence_type ?? "-"} · categoria ${e.category ?? "-"} · subcategoria ${e.subcategory ?? "-"} · tema ${e.recurring_theme ?? "-"} · produto ${e.product ?? "-"} · criticidade ${e.criticality ?? "-"} · recorrência ${e.recurrence ?? "-"} · risco ${e.regulatory_risk ?? "-"}`).join("\n")
+    : "(sem exemplos)";
+  const prompt = `Parceiro: ${partner}\nGrupo: ${groupName}\n\nLISTAS PERMITIDAS\n${lists}\n\nAPRENDIZADO — como a equipe classificou casos parecidos no histórico (siga o mesmo critério; não crie ocorrência para estes casos antigos)\n${exTxt}\n\nOCORRÊNCIAS ABERTAS DESTE PARCEIRO\n${openTxt}\n\nMENSAGENS\n${transcript}`;
   return { system, prompt };
 }
 
@@ -117,9 +137,10 @@ export async function runForumSession(tenantId: string, opts: { trigger?: string
       const lastAt = msgs[msgs.length - 1].sent_at;
 
       const { data: openRaw } = await db.from("forum_occurrences").select("code,description,occurrence_type,category")
-        .eq("tenant_id", tenantId).eq("partner_id", partner.id).or("theme_status.is.null,theme_status.neq.Concluído").order("updated_at", { ascending: false }).limit(40);
+        .eq("tenant_id", tenantId).eq("partner_id", partner.id).neq("origin", LEARNING).or("theme_status.is.null,theme_status.neq.Concluído").order("updated_at", { ascending: false }).limit(40);
       const open = (openRaw ?? []) as { code: string; description: string | null; occurrence_type: string | null; category: string | null }[];
-      const { system, prompt } = buildPrompt(cfg, partner.name, groupName, msgs, open, timezone);
+      const examples = await learningExamples(db, tenantId, partner.id);
+      const { system, prompt } = buildPrompt(cfg, partner.name, groupName, msgs, open, timezone, examples);
       const { text } = await generateCached({ userId: SYSTEM_USER, system, prompt, generationType: "forum_session", sourceType: "group", sourceId: `${tenantId}:${g.chat_key}` });
       const json = parseJson(text);
 
@@ -219,7 +240,7 @@ export async function scheduleForumSessions(db: DB, tenants: { id: string; timez
 export async function allOccurrences(db: DB, tenantId: string, select = "*") {
   const out: Record<string, unknown>[] = [];
   for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await db.from("forum_occurrences").select(select).eq("tenant_id", tenantId).order("code").range(from, from + 999);
+    const { data, error } = await db.from("forum_occurrences").select(select).eq("tenant_id", tenantId).neq("origin", LEARNING).order("code").range(from, from + 999);
     if (error) throw new Error(error.message);
     out.push(...((data ?? []) as unknown as Record<string, unknown>[]));
     if ((data ?? []).length < 1000) break;
@@ -266,7 +287,7 @@ export async function buildForumReport(tenantId: string, userId: string, period:
 /** Incidentes antigos sem paralisação: a Gabi sugere Parcial ou Total pela descrição (até 60 por vez). */
 export async function reclassifyIncidents(tenantId: string, userId: string) {
   const db = await admin();
-  const { data } = await db.from("forum_occurrences").select("id,code,description,evidence_refs").eq("tenant_id", tenantId).eq("needs_review", true).is("occurrence_type", null).limit(60);
+  const { data } = await db.from("forum_occurrences").select("id,code,description,evidence_refs").eq("tenant_id", tenantId).neq("origin", LEARNING).eq("needs_review", true).is("occurrence_type", null).limit(60);
   const rows = data ?? [];
   if (!rows.length) return { updated: 0, left: 0 };
   const system = "Classifique cada incidente de suporte de infraestrutura financeira como 'Incidente Total' (parceiro sem conseguir operar o produto, paralisação total) ou 'Incidente Parcial' (falha que afeta só parte: alguns clientes, uma funcionalidade, intermitência, homologação). Na dúvida, Parcial. Responda APENAS JSON: {\"items\":[{\"code\":\"\",\"type\":\"Incidente Parcial|Incidente Total\"}]}";
@@ -280,7 +301,7 @@ export async function reclassifyIncidents(tenantId: string, userId: string) {
     const { error } = await db.from("forum_occurrences").update({ occurrence_type: type, needs_review: false, ai_notes: `Tipo sugerido pela Gabi (${type}) a partir da descrição; confirmar na validação.`, updated_at: new Date().toISOString() }).eq("tenant_id", tenantId).eq("code", it.code);
     if (!error) updated++;
   }
-  const { count } = await db.from("forum_occurrences").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("needs_review", true).is("occurrence_type", null);
+  const { count } = await db.from("forum_occurrences").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).neq("origin", LEARNING).eq("needs_review", true).is("occurrence_type", null);
   return { updated, left: count ?? 0 };
 }
 

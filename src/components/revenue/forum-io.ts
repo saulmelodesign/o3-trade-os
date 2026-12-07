@@ -39,8 +39,8 @@ export async function importForumFile(file: File, tenantId: string, current: For
     return done;
   };
   const partners = await send("partners", parsed.partners, 100, "Parceiros");
-  const occurrences = await send("occurrences", parsed.occurrences as unknown as Record<string, unknown>[], 150, "Base tratada");
-  const evidence = await send("evidence", parsed.evidence, 300, "Evidências");
+  const occurrences = await send("occurrences", parsed.occurrences as unknown as Record<string, unknown>[], 150, "Histórico de ocorrências");
+  const evidence = await send("evidence", parsed.evidence, 300, "Histórico de evidências");
   const themes = await send("themes", parsed.themes, 50, "Temas relevantes");
   return { partners, occurrences, evidence, themes, review: parsed.occurrences.filter((o) => o.record.needs_review).length, warnings: parsed.warnings };
 }
