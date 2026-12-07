@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Users, CalendarDays, TrendingUp, ArrowRight, Target, Plus, MessageCircle, LifeBuoy, ChevronRight } from "lucide-react";
+import { Users, CalendarDays, TrendingUp, ArrowRight, Plus, MessageCircle, LifeBuoy, ChevronRight } from "lucide-react";
 import { getDashboard, getDashboardInsights } from "@/lib/crm.functions";
 import { Page, PageHeading, StatGrid, Section, Badge, Initials } from "@/components/revenue/page";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,7 @@ function Overview() {
             { label: "Leads na base", value: q.data.leads.toLocaleString("pt-BR"), badge: "contatos únicos", icon: Users, action: { label: "Novo lead", icon: "plus", to: "/crm/leads", search: { period: "all", q: "", page: 0 } } },
             { label: "Reuniões agendadas", value: q.data.meetings, badge: periodBadge, icon: CalendarDays, action: { label: "Agendar reunião", icon: "plus", to: "/agenda", search: { novo: "1" } } },
           ]} variant="soft" />
+          <DashGoals />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"
               actions={<ChartTotals data={i?.series ?? []} />}
@@ -87,7 +88,6 @@ function Overview() {
               )}
             </Section>
           </div>
-          <DashGoals />
           <SupportDashRow />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Próximas conversas" subtitle="Horário de Brasília · America/Sao_Paulo" actions={<Link to="/agenda" search={{ period: "all" }} className="flex items-center gap-1 text-[12px] font-semibold text-primary">Ver agenda <ArrowRight className="h-4 w-4" /></Link>} bodyClassName="p-0 pt-3">
@@ -240,26 +240,31 @@ function DashGoals() {
     return { goal: goals.length ? goals.reduce((sum, value) => sum + value, 0) : null, won: r.sellers.reduce((sum, seller) => sum + (seller[kind].won ?? 0), 0) };
   };
   return (
-    <section className="my-5 rounded-[14px] border bg-card p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div><h2 className="font-display text-[15px] font-extrabold">Metas do trimestre</h2><p className="mt-0.5 text-[11px] text-muted-foreground">{r.goalQuarter.label} · realizado pela equipe</p></div>
-        <Link to="/relatorios" className="flex items-center gap-1 text-[12px] font-semibold text-primary">Ver relatório <ArrowRight className="h-4 w-4" /></Link>
+    <section className="-mt-2 mb-6 flex flex-wrap items-center gap-x-8 gap-y-4 rounded-[20px] border bg-card px-6 py-5">
+      <div className="min-w-[180px] flex-1">
+        <h2 className="text-[20px] font-normal leading-tight">Metas do trimestre</h2>
+        <p className="mt-1 text-[13px] text-[#5B6275]">{r.goalQuarter.label} · realizado pela equipe</p>
       </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        {(["setup", "mrr"] as const).map((kind) => {
-          const { goal, won } = total(kind);
-          const pct = goalPct(won, goal);
-          const label = kind === "setup" ? "Setup" : "MRR";
-          return <div key={kind} className="rounded-xl border border-primary/10 bg-primary/[0.035] px-4 py-3">
-            <div className="flex items-start justify-between gap-4">
-              <div><p className="text-xs font-semibold text-muted-foreground">Meta de {label}</p><p className="mt-1 font-display text-[22px] font-extrabold leading-none tabular-nums">{pct == null ? "—" : `${pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`}</p></div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-card text-primary shadow-sm"><Target className="h-4 w-4" /></span>
+      {(["setup", "mrr"] as const).map((kind) => {
+        const { goal, won } = total(kind);
+        const pct = goalPct(won, goal);
+        const label = kind === "setup" ? "Setup" : "MRR";
+        const C = 2 * Math.PI * 21;
+        const fill = Math.min(1, Math.max(0, (pct ?? 0) / 100));
+        return (
+          <div key={kind} className="flex min-w-[220px] flex-1 items-center gap-3">
+            <svg role="img" aria-label={`Meta de ${label}: ${pct == null ? "sem meta" : `${Math.round(pct)}%`}`} width="52" height="52" viewBox="0 0 52 52" className="shrink-0">
+              <circle cx="26" cy="26" r="21" fill="none" stroke="#EEF0F5" strokeWidth="6" />
+              <circle cx="26" cy="26" r="21" fill="none" stroke={kind === "setup" ? "#0054E6" : "#0B7285"} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${Math.max(1, fill * C)} ${C}`} transform="rotate(-90 26 26)" />
+            </svg>
+            <div className="min-w-0">
+              <p className="text-[13px] text-[#5B6275]">Meta de {label}</p>
+              <p className="text-[22px] leading-tight tabular-nums">{pct == null ? "—" : `${pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`} <span className="text-[12px] text-[#5B6275]">· {goal == null || goal <= 0 ? "meta não definida" : `${shortMoney(won, r.currency)} de ${shortMoney(goal, r.currency)}`}</span></p>
             </div>
-            <div role={pct == null ? undefined : "progressbar"} aria-label={`Meta de ${label}`} aria-valuenow={pct == null ? undefined : Math.min(100, Math.round(pct))} aria-valuemin={pct == null ? undefined : 0} aria-valuemax={pct == null ? undefined : 100} className="mt-3 h-2 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }} /></div>
-            <p className="mt-2 text-[11px] text-muted-foreground">{goal == null || goal <= 0 ? "Meta ainda não definida" : `${shortMoney(won, r.currency)} de ${shortMoney(goal, r.currency)}`}</p>
-          </div>;
-        })}
-      </div>
+          </div>
+        );
+      })}
+      <Link to="/relatorios" className="flex items-center gap-1 text-[14px] font-medium text-[#0054E6]">Ver relatório <ArrowRight className="h-4 w-4" /></Link>
     </section>
   );
 }
