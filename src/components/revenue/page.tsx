@@ -18,7 +18,7 @@ export function PageHeading({ title, actions, meta }: { title: string; subtitle?
 }
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("px-4 py-6 md:px-8 md:py-8", className)}>{children}<AppFooter /></div>;
+  return <div className={cn("min-h-full rounded-tl-2xl bg-[#F2F2F2] px-4 py-6 md:px-8 md:py-8 dark:bg-background", className)}>{children}<AppFooter /></div>;
 }
 
 export function AppFooter() {
@@ -41,14 +41,18 @@ const SOFT = [
   "bg-gradient-to-br from-[#e6e3fb] via-[#eeecfd] to-[#f5f4fe]",
   "bg-gradient-to-r from-[#d6e6f7] via-[#e3eefa] to-[#f0f5fb]",
 ];
-export function StatGrid({ items, variant = "default" }: { items: StatItem[]; variant?: "default" | "soft" }) {
+const COLS: Record<number, string> = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4", 5: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", 6: "sm:grid-cols-2 lg:grid-cols-3" };
+/** Cartões de indicador. Padrão = estilo do painel principal (gradiente azul suave, selo, ação no rodapé); "plain" = cartão branco antigo. */
+export function StatGrid({ items, variant = "soft" }: { items: StatItem[]; variant?: "soft" | "plain" | "default" }) {
   if (variant === "soft") return (
-    <div className={cn("mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2", items.length === 3 ? "lg:grid-cols-3" : "xl:grid-cols-4")}>
+    <div className={cn("mb-6 grid grid-cols-1 gap-4", COLS[items.length] ?? "sm:grid-cols-2 xl:grid-cols-4")}>
       {items.map((s, index) => {
-        const ActionIcon = s.action?.icon === "arrow" ? ArrowRight : Plus;
+        const action = s.action ?? (s.to ? { label: s.hint ?? "Ver detalhes", icon: "arrow" as const, to: s.to, search: s.search } : undefined);
+        const ActionIcon = action?.icon === "arrow" ? ArrowRight : Plus;
         const pct = s.progress ? Math.max(0, Math.min(1, s.progress.value)) : null;
+        const hintAbove = s.action && s.hint && pct == null;
         return (
-          <div key={s.label} className={cn("flex min-h-[188px] flex-col rounded-[22px] border border-white/70 px-5 pb-4 pt-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]", SOFT[index % SOFT.length])}>
+          <div key={s.label} className={cn("flex min-h-[172px] flex-col rounded-[22px] border border-white/70 px-5 pb-4 pt-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]", SOFT[index % SOFT.length])}>
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-primary shadow-sm"><s.icon className="h-4 w-4" aria-hidden /></span>
               <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/80">{s.label}</p>
@@ -60,14 +64,14 @@ export function StatGrid({ items, variant = "default" }: { items: StatItem[]; va
                 <div className="h-1.5 overflow-hidden rounded-full bg-primary/25"><div className="h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} /></div>
                 {s.progress?.caption && <p className="mt-2 truncate text-[11px] text-foreground/60">{s.progress.caption}</p>}
               </div>
-            ) : s.hint ? <p className="mt-3 line-clamp-2 text-[11px] text-foreground/60">{s.hint}</p> : null}
-            <div className="mt-auto flex items-center justify-between gap-3 border-t border-foreground/10 pt-3.5">
-              {s.action ? (
+            ) : hintAbove ? <p className="mt-3 line-clamp-2 text-[11px] text-foreground/60">{s.hint}</p> : null}
+            <div className="mt-auto flex min-h-9 items-center justify-between gap-3 border-t border-foreground/10 pt-3.5">
+              {action ? (
                 <>
-                  <Link to={s.action.to as never} search={s.action.search as never} className="text-[13px] font-medium text-foreground hover:underline">{s.action.label}</Link>
-                  <Link to={s.action.to as never} search={s.action.search as never} aria-label={s.action.label} className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition hover:scale-105"><ActionIcon className="h-4 w-4" /></Link>
+                  <Link to={action.to as never} search={action.search as never} className="min-w-0 truncate text-[13px] font-medium text-foreground hover:underline">{action.label}</Link>
+                  <Link to={action.to as never} search={action.search as never} aria-label={action.label} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition hover:scale-105"><ActionIcon className="h-4 w-4" /></Link>
                 </>
-              ) : <span className="text-[12px] text-foreground/60">{s.hint ?? "\u00a0"}</span>}
+              ) : <span className="min-w-0 truncate text-[12px] text-foreground/60">{s.hint ?? "\u00a0"}</span>}
             </div>
           </div>
         );

@@ -1,5 +1,4 @@
 // Indicadores consolidados dos grupos de suporte — mesma fonte no Suporte e na Visão geral.
-import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -7,7 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, HelpCircle, MessageSquareReply, RefreshCw, Smile } from "lucide-react";
 import { getSupportOverview, type SupportOverview } from "@/lib/support.functions";
 import { useActiveTenant } from "@/hooks/use-tenant";
-import { Badge, Section } from "@/components/revenue/page";
+import { Badge, Section, StatGrid } from "@/components/revenue/page";
 import { Button } from "@/components/ui/button";
 import { fmtDT } from "@/components/revenue/kit";
 import { GaugeCard } from "@/components/revenue/gauge";
@@ -41,20 +40,7 @@ export function SupportStatRow({ data, link }: { data: SupportOverview | undefin
     { label: "Taxa de resolução", value: rate(data?.resolutionRate ?? null), hint: "respondidas sem nova dúvida", icon: CheckCircle2 },
     { label: "Taxa de resposta", value: rate(data?.responseRate ?? null), hint: "perguntas respondidas", icon: MessageSquareReply },
   ];
-  return (
-    <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-      {items.map((s) => {
-        const body = (<>
-          <div className="flex items-start justify-between text-[13px] text-muted-foreground"><span>{s.label}</span><s.icon className="h-4 w-4 text-primary" /></div>
-          <p className="mt-2 font-display text-[24px] font-extrabold">{s.value}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{s.hint}</p>
-        </>);
-        return link
-          ? <Link key={s.label} to="/suporte" className="rounded-[14px] border bg-card p-5 transition-colors hover:border-primary/40">{body}</Link>
-          : <div key={s.label} className="rounded-[14px] border bg-card p-5">{body}</div>;
-      })}
-    </div>
-  );
+  return <StatGrid items={link ? items.map((s) => ({ ...s, to: "/suporte" })) : items} />;
 }
 
 export function SupportInsightsPanel() {

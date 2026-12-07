@@ -241,7 +241,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
               </DropdownMenu>
             </div>
           </header>
-          <main className="min-w-0 flex-1 rounded-tl-2xl bg-background">{children}</main>
+          <main className="min-w-0 flex-1 rounded-tl-2xl bg-[#F2F2F2] dark:bg-background">{children}</main>
         </div>
       </div>
     </TooltipProvider>
