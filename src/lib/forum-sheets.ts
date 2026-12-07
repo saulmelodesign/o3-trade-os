@@ -33,7 +33,8 @@ export function parseForumWorkbook(sheets: { name: string; grid: Grid }[]): Pars
   const cad = findSheet(sheets, "Cadastro Parceiros");
   if (cad) {
     const h = headerRow(cad.grid, "Parceiro");
-    for (const r of cad.grid.slice(h + 1)) if (s(r[0])) out.partners.push({ name: s(r[0]), model: s(r[1]) || null, status: s(r[2]) || null, setup_started_on: cellDate(r[3])?.slice(0, 10) ?? null, note: s(r[4]) || null });
+    // notas de rodapé da aba (texto longo ou com quebra de linha) não são parceiros
+    for (const r of cad.grid.slice(h + 1)) if (s(r[0]) && s(r[0]).length <= 80 && !/\n/.test(s(r[0]))) out.partners.push({ name: s(r[0]), model: s(r[1]) || null, status: s(r[2]) || null, setup_started_on: cellDate(r[3])?.slice(0, 10) ?? null, note: s(r[4]) || null });
   } else out.warnings.push("Aba \"Cadastro Parceiros\" não encontrada");
 
   const base = findSheet(sheets, "Base Tratada");
