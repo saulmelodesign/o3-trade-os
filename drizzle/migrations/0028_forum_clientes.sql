@@ -1,7 +1,8 @@
 -- Fórum de Clientes: inteligência dos grupos de suporte (evidências → base tratada → temas relevantes → report executivo).
 -- Parâmetros (listas e matriz de criticidade) ficam em tenants.settings.forum.
+-- Idempotente: já aplicada direto no banco em 07/12; rodar de novo não altera nada.
 
-CREATE TABLE public.forum_partners (
+CREATE TABLE IF NOT EXISTS public.forum_partners (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   name text NOT NULL,
@@ -15,13 +16,13 @@ CREATE TABLE public.forum_partners (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.forum_partners ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "members read" ON public.forum_partners FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id));
-CREATE POLICY "members insert" ON public.forum_partners FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "members update" ON public.forum_partners FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "managers delete" ON public.forum_partners FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY['admin','gestor']::public.tenant_role[]));
-CREATE POLICY "seller blocked" ON public.forum_partners AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id));
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_partners' AND policyname = 'members read') THEN EXECUTE 'CREATE POLICY "members read" ON public.forum_partners FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_partners' AND policyname = 'members insert') THEN EXECUTE 'CREATE POLICY "members insert" ON public.forum_partners FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_partners' AND policyname = 'members update') THEN EXECUTE 'CREATE POLICY "members update" ON public.forum_partners FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_partners' AND policyname = 'managers delete') THEN EXECUTE 'CREATE POLICY "managers delete" ON public.forum_partners FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY[''admin'',''gestor'']::public.tenant_role[]))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_partners' AND policyname = 'seller blocked') THEN EXECUTE 'CREATE POLICY "seller blocked" ON public.forum_partners AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id))'; END IF; END $$;
 
-CREATE TABLE public.forum_occurrences (
+CREATE TABLE IF NOT EXISTS public.forum_occurrences (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   code text NOT NULL,
@@ -63,13 +64,13 @@ CREATE TABLE public.forum_occurrences (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.forum_occurrences ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "members read" ON public.forum_occurrences FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id));
-CREATE POLICY "members insert" ON public.forum_occurrences FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "members update" ON public.forum_occurrences FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "managers delete" ON public.forum_occurrences FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY['admin','gestor']::public.tenant_role[]));
-CREATE POLICY "seller blocked" ON public.forum_occurrences AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id));
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_occurrences' AND policyname = 'members read') THEN EXECUTE 'CREATE POLICY "members read" ON public.forum_occurrences FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_occurrences' AND policyname = 'members insert') THEN EXECUTE 'CREATE POLICY "members insert" ON public.forum_occurrences FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_occurrences' AND policyname = 'members update') THEN EXECUTE 'CREATE POLICY "members update" ON public.forum_occurrences FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_occurrences' AND policyname = 'managers delete') THEN EXECUTE 'CREATE POLICY "managers delete" ON public.forum_occurrences FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY[''admin'',''gestor'']::public.tenant_role[]))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_occurrences' AND policyname = 'seller blocked') THEN EXECUTE 'CREATE POLICY "seller blocked" ON public.forum_occurrences AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id))'; END IF; END $$;
 
-CREATE TABLE public.forum_evidence (
+CREATE TABLE IF NOT EXISTS public.forum_evidence (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   code text NOT NULL,
@@ -88,13 +89,13 @@ CREATE TABLE public.forum_evidence (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.forum_evidence ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "members read" ON public.forum_evidence FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id));
-CREATE POLICY "members insert" ON public.forum_evidence FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "members update" ON public.forum_evidence FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "managers delete" ON public.forum_evidence FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY['admin','gestor']::public.tenant_role[]));
-CREATE POLICY "seller blocked" ON public.forum_evidence AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id));
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_evidence' AND policyname = 'members read') THEN EXECUTE 'CREATE POLICY "members read" ON public.forum_evidence FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_evidence' AND policyname = 'members insert') THEN EXECUTE 'CREATE POLICY "members insert" ON public.forum_evidence FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_evidence' AND policyname = 'members update') THEN EXECUTE 'CREATE POLICY "members update" ON public.forum_evidence FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_evidence' AND policyname = 'managers delete') THEN EXECUTE 'CREATE POLICY "managers delete" ON public.forum_evidence FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY[''admin'',''gestor'']::public.tenant_role[]))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_evidence' AND policyname = 'seller blocked') THEN EXECUTE 'CREATE POLICY "seller blocked" ON public.forum_evidence AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id))'; END IF; END $$;
 
-CREATE TABLE public.forum_themes (
+CREATE TABLE IF NOT EXISTS public.forum_themes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   name text NOT NULL,
@@ -113,13 +114,13 @@ CREATE TABLE public.forum_themes (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.forum_themes ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "members read" ON public.forum_themes FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id));
-CREATE POLICY "members insert" ON public.forum_themes FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "members update" ON public.forum_themes FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "managers delete" ON public.forum_themes FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY['admin','gestor']::public.tenant_role[]));
-CREATE POLICY "seller blocked" ON public.forum_themes AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id));
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_themes' AND policyname = 'members read') THEN EXECUTE 'CREATE POLICY "members read" ON public.forum_themes FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_themes' AND policyname = 'members insert') THEN EXECUTE 'CREATE POLICY "members insert" ON public.forum_themes FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_themes' AND policyname = 'members update') THEN EXECUTE 'CREATE POLICY "members update" ON public.forum_themes FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_themes' AND policyname = 'managers delete') THEN EXECUTE 'CREATE POLICY "managers delete" ON public.forum_themes FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY[''admin'',''gestor'']::public.tenant_role[]))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_themes' AND policyname = 'seller blocked') THEN EXECUTE 'CREATE POLICY "seller blocked" ON public.forum_themes AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id))'; END IF; END $$;
 
-CREATE TABLE public.forum_reports (
+CREATE TABLE IF NOT EXISTS public.forum_reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   title text NOT NULL,
@@ -131,13 +132,13 @@ CREATE TABLE public.forum_reports (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.forum_reports ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "members read" ON public.forum_reports FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id));
-CREATE POLICY "members insert" ON public.forum_reports FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "members update" ON public.forum_reports FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "managers delete" ON public.forum_reports FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY['admin','gestor']::public.tenant_role[]));
-CREATE POLICY "seller blocked" ON public.forum_reports AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id));
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_reports' AND policyname = 'members read') THEN EXECUTE 'CREATE POLICY "members read" ON public.forum_reports FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_reports' AND policyname = 'members insert') THEN EXECUTE 'CREATE POLICY "members insert" ON public.forum_reports FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_reports' AND policyname = 'members update') THEN EXECUTE 'CREATE POLICY "members update" ON public.forum_reports FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_reports' AND policyname = 'managers delete') THEN EXECUTE 'CREATE POLICY "managers delete" ON public.forum_reports FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY[''admin'',''gestor'']::public.tenant_role[]))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_reports' AND policyname = 'seller blocked') THEN EXECUTE 'CREATE POLICY "seller blocked" ON public.forum_reports AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id))'; END IF; END $$;
 
-CREATE TABLE public.forum_runs (
+CREATE TABLE IF NOT EXISTS public.forum_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   day date NOT NULL,
@@ -156,20 +157,20 @@ CREATE TABLE public.forum_runs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.forum_runs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "members read" ON public.forum_runs FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id));
-CREATE POLICY "members insert" ON public.forum_runs FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "members update" ON public.forum_runs FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id));
-CREATE POLICY "managers delete" ON public.forum_runs FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY['admin','gestor']::public.tenant_role[]));
-CREATE POLICY "seller blocked" ON public.forum_runs AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id));
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_runs' AND policyname = 'members read') THEN EXECUTE 'CREATE POLICY "members read" ON public.forum_runs FOR SELECT TO authenticated USING (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_runs' AND policyname = 'members insert') THEN EXECUTE 'CREATE POLICY "members insert" ON public.forum_runs FOR INSERT TO authenticated WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_runs' AND policyname = 'members update') THEN EXECUTE 'CREATE POLICY "members update" ON public.forum_runs FOR UPDATE TO authenticated USING (public.is_tenant_member(tenant_id)) WITH CHECK (public.is_tenant_member(tenant_id))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_runs' AND policyname = 'managers delete') THEN EXECUTE 'CREATE POLICY "managers delete" ON public.forum_runs FOR DELETE TO authenticated USING (public.has_tenant_role(tenant_id, ARRAY[''admin'',''gestor'']::public.tenant_role[]))'; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'forum_runs' AND policyname = 'seller blocked') THEN EXECUTE 'CREATE POLICY "seller blocked" ON public.forum_runs AS RESTRICTIVE FOR ALL TO authenticated USING (NOT public.is_seller(tenant_id))'; END IF; END $$;
 
-CREATE UNIQUE INDEX forum_partners_name_uniq ON public.forum_partners (tenant_id, lower(name));
-CREATE UNIQUE INDEX forum_occurrences_code_uniq ON public.forum_occurrences (tenant_id, code);
-CREATE INDEX forum_occurrences_partner_idx ON public.forum_occurrences (tenant_id, partner_id, theme_status);
-CREATE INDEX forum_occurrences_updated_idx ON public.forum_occurrences (tenant_id, updated_at DESC);
-CREATE UNIQUE INDEX forum_evidence_code_uniq ON public.forum_evidence (tenant_id, code);
-CREATE UNIQUE INDEX forum_evidence_message_uniq ON public.forum_evidence (tenant_id, message_id) WHERE message_id IS NOT NULL;
-CREATE INDEX forum_evidence_occ_idx ON public.forum_evidence USING gin (occurrence_codes);
-CREATE INDEX forum_evidence_sent_idx ON public.forum_evidence (tenant_id, sent_at DESC);
-CREATE UNIQUE INDEX forum_themes_name_uniq ON public.forum_themes (tenant_id, lower(name));
-CREATE INDEX forum_reports_tenant_idx ON public.forum_reports (tenant_id, created_at DESC);
-CREATE INDEX forum_runs_tenant_idx ON public.forum_runs (tenant_id, chat_key, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS forum_partners_name_uniq ON public.forum_partners (tenant_id, lower(name));
+CREATE UNIQUE INDEX IF NOT EXISTS forum_occurrences_code_uniq ON public.forum_occurrences (tenant_id, code);
+CREATE INDEX IF NOT EXISTS forum_occurrences_partner_idx ON public.forum_occurrences (tenant_id, partner_id, theme_status);
+CREATE INDEX IF NOT EXISTS forum_occurrences_updated_idx ON public.forum_occurrences (tenant_id, updated_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS forum_evidence_code_uniq ON public.forum_evidence (tenant_id, code);
+CREATE UNIQUE INDEX IF NOT EXISTS forum_evidence_message_uniq ON public.forum_evidence (tenant_id, message_id) WHERE message_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS forum_evidence_occ_idx ON public.forum_evidence USING gin (occurrence_codes);
+CREATE INDEX IF NOT EXISTS forum_evidence_sent_idx ON public.forum_evidence (tenant_id, sent_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS forum_themes_name_uniq ON public.forum_themes (tenant_id, lower(name));
+CREATE INDEX IF NOT EXISTS forum_reports_tenant_idx ON public.forum_reports (tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS forum_runs_tenant_idx ON public.forum_runs (tenant_id, chat_key, created_at DESC);
