@@ -40,7 +40,7 @@ function Overview() {
   const i = ins.data;
   const periodBadge = period === "all" ? "agendadas" : (PERIODS.find((p) => p.value === period)?.label ?? "").replace("Últimos", "últimos");
   return (
-    <Page>
+    <Page className="min-h-full rounded-tl-2xl bg-[#F2F2F2]">
       <PageHeading
         title="Sua operação, em movimento."
         meta={<p className="mt-1 text-[13px] text-muted-foreground">{new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · Uma visão do que merece sua atenção.</p>}
