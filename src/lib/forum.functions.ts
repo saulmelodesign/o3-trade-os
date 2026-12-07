@@ -56,7 +56,7 @@ export const forumBootstrap = createServerFn({ method: "POST" }).middleware([req
       sb.from("forum_occurrences").select("id", { count: "exact", head: true }).eq("tenant_id", data.tenantId).eq("origin", LEARNING),
       sb.from("forum_evidence").select("id", { count: "exact", head: true }).eq("tenant_id", data.tenantId).eq("origin", LEARNING),
     ]);
-    const { data: pending } = await sb.from("jobs").select("id,status,created_at").eq("tenant_id", data.tenantId).eq("kind", "forum_session").in("status", ["pendente", "processando"]).limit(1);
+    const { data: pending } = await sb.from("jobs").select("id,status,created_at").eq("tenant_id", data.tenantId).in("kind", ["forum_session", "forum_group"]).in("status", ["pendente", "executando"]).limit(1);
     return {
       settings: cleanForumSettings(t.data?.settings), timezone: t.data?.timezone || "America/Sao_Paulo",
       partners: partners.data ?? [], themes: themes.data ?? [], runs: runs.data ?? [], reports: reports.data ?? [],
@@ -293,9 +293,10 @@ export const runForumNow = createServerFn({ method: "POST" }).middleware([requir
   .handler(async ({ data, context }) => {
     await staff(context, data.tenantId, true);
     const db = await admin();
-    const { error } = await db.from("jobs").insert({ tenant_id: data.tenantId, kind: "forum_session", exec_key: `forum:manual:${Date.now()}`, run_at: new Date().toISOString(), payload: { trigger: "manual" } });
-    if (error) throw new Error(error.message);
-    return { queued: true };
+    const { enqueueForumGroups } = await import("./forum.server");
+    const groups = await enqueueForumGroups(db, data.tenantId, `forum:manual:${Date.now()}`, "manual");
+    if (!groups) throw new Error("Nenhum grupo de suporte monitorado");
+    return { queued: true, groups };
   });
 
 export const generateForumReport = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

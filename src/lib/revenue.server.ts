@@ -417,6 +417,7 @@ export async function processJobs(limit = 20) {
   const { data: jobs, error } = await db.rpc("claim_jobs", { _limit: limit });
   if (error) throw new Error(error.message);
   const out: { id: string; kind: string; status: string }[] = [];
+  let forumThisTick = 0;
   for (const j of jobs ?? []) {
     try {
       const p = j.payload as J;
@@ -477,8 +478,17 @@ export async function processJobs(limit = 20) {
       } else if (j.kind === "weekly_report") {
         await (await import("./alerts.server")).sendWeekly(db as never, j.tenant_id);
       } else if (j.kind === "forum_session") {
-        // Fórum de Clientes: sessão da Gabi (evidências → base tratada) dos grupos de suporte
-        await (await import("./forum.server")).runForumSession(j.tenant_id, { trigger: String((j.payload as { trigger?: string } | null)?.trigger ?? "agendado") });
+        // pedido antigo (sessão inteira): vira uma tarefa por grupo
+        await (await import("./forum.server")).enqueueForumGroups(db as never, j.tenant_id, `forum:job:${j.id}`, String((j.payload as { trigger?: string } | null)?.trigger ?? "agendado"));
+      } else if (j.kind === "forum_group") {
+        // Fórum de Clientes: no máximo 2 grupos por volta do worker, para não atrasar a fila de WhatsApp
+        if (forumThisTick >= 2) {
+          await db.from("jobs").update({ status: "pendente", lease_until: null, attempts: Math.max(0, j.attempts - 1), run_at: new Date(Date.now() + 60000).toISOString() }).eq("id", j.id);
+          continue;
+        }
+        forumThisTick++;
+        const p = j.payload as { chatKey?: string; trigger?: string } | null;
+        await (await import("./forum.server")).runForumSession(j.tenant_id, { trigger: p?.trigger ?? "agendado", chatKeys: p?.chatKey ? [p.chatKey] : undefined });
       }
       await db.from("jobs").update({ status: "concluido", lease_until: null }).eq("id", j.id);
       out.push({ id: j.id, kind: j.kind, status: "concluido" });

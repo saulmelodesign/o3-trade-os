@@ -111,12 +111,14 @@ export type GroupResult = { group: string; partner: string; messages: number; ev
  * Sessão da Gabi para uma empresa: para cada grupo de suporte monitorado, lê as mensagens desde a última sessão
  * (no máximo `maxDays`), grava primeiro as Evidências e depois a Base tratada. Idempotente por mensagem.
  */
-export async function runForumSession(tenantId: string, opts: { trigger?: string; maxDays?: number } = {}): Promise<GroupResult[]> {
+export async function runForumSession(tenantId: string, opts: { trigger?: string; maxDays?: number; chatKeys?: string[] } = {}): Promise<GroupResult[]> {
   const db = await admin();
   const { cfg, timezone } = await forumSettings(db, tenantId);
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
   const maxDays = opts.maxDays ?? 7;
-  const { data: groups } = await db.from("community_groups").select("chat_key,name").eq("tenant_id", tenantId).eq("category", "suporte").eq("monitored", true);
+  let gq = db.from("community_groups").select("chat_key,name").eq("tenant_id", tenantId).eq("category", "suporte").eq("monitored", true);
+  if (opts.chatKeys?.length) gq = gq.in("chat_key", opts.chatKeys);
+  const { data: groups } = await gq;
   const { data: partnersRaw } = await db.from("forum_partners").select("id,name,chat_keys,code_prefix").eq("tenant_id", tenantId);
   const partners = (partnersRaw ?? []) as Partner[];
   const out: GroupResult[] = [];
@@ -217,6 +219,18 @@ export async function runForumSession(tenantId: string, opts: { trigger?: string
   return out;
 }
 
+/**
+ * Uma tarefa por grupo de suporte monitorado (job forum_group), para cada execução do worker ser curta
+ * e não segurar a fila de WhatsApp. `key` deixa a sessão idempotente (dia agendado ou pedido manual).
+ */
+export async function enqueueForumGroups(db: DB, tenantId: string, key: string, trigger: string) {
+  const { data: groups } = await db.from("community_groups").select("chat_key").eq("tenant_id", tenantId).eq("category", "suporte").eq("monitored", true);
+  const now = new Date().toISOString();
+  const rows = (groups ?? []).map((g) => ({ tenant_id: tenantId, kind: "forum_group", exec_key: `${key}:${g.chat_key}`, run_at: now, payload: { chatKey: g.chat_key, trigger } }));
+  if (rows.length) await db.from("jobs").upsert(rows, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
+  return rows.length;
+}
+
 /** Agenda a sessão do dia (job forum:<data>) depois da hora configurada, nos dias configurados. */
 export async function scheduleForumSessions(db: DB, tenants: { id: string; timezone: string | null; settings: unknown }[], now = new Date()) {
   const { forumDue } = await import("./forum-core");
@@ -232,7 +246,9 @@ export async function scheduleForumSessions(db: DB, tenants: { id: string; timez
     const { count } = await db.from("community_groups").select("id", { count: "exact", head: true }).eq("tenant_id", t.id).eq("category", "suporte").eq("monitored", true);
     if (!count) continue;
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now);
-    await db.from("jobs").upsert({ tenant_id: t.id, kind: "forum_session", exec_key: `forum:${day}`, run_at: now.toISOString() }, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true });
+    // marca do dia: só agenda os grupos uma vez
+    const { data: mark } = await db.from("jobs").upsert({ tenant_id: t.id, kind: "forum_mark", exec_key: `forum:${day}`, run_at: now.toISOString(), status: "concluido" }, { onConflict: "tenant_id,exec_key", ignoreDuplicates: true }).select("id");
+    if (mark?.length) await enqueueForumGroups(db, t.id, `forum:${day}`, "agendado");
   }
 }
 
