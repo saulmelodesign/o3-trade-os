@@ -168,7 +168,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS forum_occurrences_code_uniq ON public.forum_oc
 CREATE INDEX IF NOT EXISTS forum_occurrences_partner_idx ON public.forum_occurrences (tenant_id, partner_id, theme_status);
 CREATE INDEX IF NOT EXISTS forum_occurrences_updated_idx ON public.forum_occurrences (tenant_id, updated_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS forum_evidence_code_uniq ON public.forum_evidence (tenant_id, code);
-CREATE UNIQUE INDEX IF NOT EXISTS forum_evidence_message_uniq ON public.forum_evidence (tenant_id, message_id) WHERE message_id IS NOT NULL;
+-- índice comum (não parcial): o upsert por (tenant_id, message_id) precisa dele; NULLs continuam livres
+CREATE UNIQUE INDEX IF NOT EXISTS forum_evidence_message_key ON public.forum_evidence (tenant_id, message_id);
+DROP INDEX IF EXISTS public.forum_evidence_message_uniq;
 CREATE INDEX IF NOT EXISTS forum_evidence_occ_idx ON public.forum_evidence USING gin (occurrence_codes);
 CREATE INDEX IF NOT EXISTS forum_evidence_sent_idx ON public.forum_evidence (tenant_id, sent_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS forum_themes_name_uniq ON public.forum_themes (tenant_id, lower(name));
