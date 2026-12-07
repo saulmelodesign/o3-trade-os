@@ -35,15 +35,15 @@ export type StatItem = {
   badge?: string; progress?: { value: number; caption?: string }; action?: { label: string; icon?: "plus" | "arrow"; to: string; search?: Record<string, unknown> };
 };
 // cartões de destaque: gradientes suaves e rodapé com ação (estilo do painel principal)
-const SOFT = [
+export const SOFT_BG = [
   "bg-gradient-to-br from-[#dfe7ff] via-[#e8edff] to-[#f1f3ff]",
   "bg-gradient-to-r from-[#d9eefb] via-[#e2efff] to-[#eaf0ff]",
   "bg-gradient-to-br from-[#e6e3fb] via-[#eeecfd] to-[#f5f4fe]",
   "bg-gradient-to-r from-[#d6e6f7] via-[#e3eefa] to-[#f0f5fb]",
 ];
 const COLS: Record<number, string> = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4", 5: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", 6: "sm:grid-cols-2 lg:grid-cols-3" };
-/** Cartões de indicador. Padrão = estilo do painel principal (gradiente azul suave, selo, ação no rodapé); "plain" = cartão branco antigo. */
-export function StatGrid({ items, variant = "soft" }: { items: StatItem[]; variant?: "soft" | "plain" | "default" }) {
+/** Cartões de indicador: "soft" = layout do painel principal; padrão = layout simples, com o mesmo fundo em degradê azul. */
+export function StatGrid({ items, variant = "default" }: { items: StatItem[]; variant?: "soft" | "default" }) {
   if (variant === "soft") return (
     <div className={cn("mb-6 grid grid-cols-1 gap-4", COLS[items.length] ?? "sm:grid-cols-2 xl:grid-cols-4")}>
       {items.map((s, index) => {
@@ -52,7 +52,7 @@ export function StatGrid({ items, variant = "soft" }: { items: StatItem[]; varia
         const pct = s.progress ? Math.max(0, Math.min(1, s.progress.value)) : null;
         const hintAbove = s.action && s.hint && pct == null;
         return (
-          <div key={s.label} className={cn("flex min-h-[172px] flex-col rounded-[22px] border border-white/70 px-5 pb-4 pt-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]", SOFT[index % SOFT.length])}>
+          <div key={s.label} className={cn("flex min-h-[172px] flex-col rounded-[22px] border border-white/70 px-5 pb-4 pt-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]", SOFT_BG[index % SOFT_BG.length])}>
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-primary shadow-sm"><s.icon className="h-4 w-4" aria-hidden /></span>
               <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/80">{s.label}</p>
@@ -80,7 +80,7 @@ export function StatGrid({ items, variant = "soft" }: { items: StatItem[]; varia
   );
   return (
     <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {items.map((s) => {
+      {items.map((s, index) => {
         const body = (
           <>
             <div className="flex items-start justify-between text-[13px] text-muted-foreground">
@@ -94,7 +94,7 @@ export function StatGrid({ items, variant = "soft" }: { items: StatItem[]; varia
             </div>
           </>
         );
-        const cls = "group block rounded-[14px] border bg-card p-5 transition";
+        const cls = cn("group block rounded-[14px] border border-white/70 p-5 transition", SOFT_BG[index % SOFT_BG.length]);
         return s.to ? (
           <Link key={s.label} to={s.to as never} search={s.search as never} className={cn(cls, "hover:border-primary/50 hover:shadow-md")}>{body}</Link>
         ) : (
