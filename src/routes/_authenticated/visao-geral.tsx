@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Users, Briefcase, CalendarDays, ArrowRight, Sparkles, Target, Plus, MessageCircle, LifeBuoy, ChevronRight } from "lucide-react";
+import { Users, Briefcase, CalendarDays, ArrowRight, Target, Plus, MessageCircle, LifeBuoy, ChevronRight } from "lucide-react";
 import { getDashboard, getDashboardInsights } from "@/lib/crm.functions";
-import { Page, PageHeading, StatGrid, Section, Banner, Badge, Initials } from "@/components/revenue/page";
+import { Page, PageHeading, StatGrid, Section, Badge, Initials } from "@/components/revenue/page";
 import { Button } from "@/components/ui/button";
 import { useActiveTenant } from "@/hooks/use-tenant";
 import { PERIODS, formatBRL, type Period } from "@/lib/crm-core";
@@ -11,7 +11,7 @@ import { ErrorState, LoadingState } from "@/components/revenue/states";
 import { useRows } from "@/hooks/use-rows";
 import { SupportStatRow, useSupportOverview } from "@/components/revenue/support-overview";
 import { getReport } from "@/lib/reports.functions";
-import { GoalGauges } from "@/components/revenue/goal-gauges";
+import { goalPct, shortMoney } from "@/lib/gauge-core";
 
 type Search = { period: Period };
 export const Route = createFileRoute("/_authenticated/visao-geral")({
@@ -42,7 +42,7 @@ function Overview() {
     <Page>
       <PageHeading
         title="Sua operação, em movimento."
-        subtitle={`${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · Uma visão do que merece sua atenção.`}
+        meta={<p className="mt-1 text-[13px] text-muted-foreground">{new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · Uma visão do que merece sua atenção.</p>}
         actions={<>
           <label className="flex h-10 items-center gap-2 rounded-lg border bg-card px-3 text-[13px] font-semibold">
             <CalendarDays className="h-4 w-4" />
@@ -55,17 +55,12 @@ function Overview() {
       />
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <>
-          <Banner icon={Sparkles} title="O próximo bom contato pode estar a uma conversa de distância."
-            text={`${i?.fitCount ?? 0} leads com boa aderência e ${i?.waitingCount ?? 0} conversa(s) aguardando sua equipe.`}
-            action={<Link to="/conversas" className="flex items-center gap-1 text-[13px] font-semibold text-primary">Ver sugestões <ArrowRight className="h-4 w-4" /></Link>} />
           <StatGrid items={[
             { label: "Leads na base", value: q.data.leads, hint: "contatos únicos", icon: Users, to: "/crm/leads", search: { period, q: "", page: 0 } },
             { label: "Pipeline · receita inicial", value: formatBRL(q.data.openDeals.amount), hint: `${q.data.openDeals.count} oportunidades · setup ${formatBRL(q.data.openDeals.setup)} + MRR ${formatBRL(q.data.openDeals.mrr)}`, icon: Briefcase, to: "/crm/oportunidades", search: { period, status: "open", view: "table" } },
             { label: "Reuniões agendadas", value: q.data.meetings, hint: "agendadas ou confirmadas", icon: CalendarDays, to: "/agenda", search: { period } },
             { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, hint: "score dos leads", icon: Target },
-          ]} />
-          <DashGoals />
-          <SupportDashRow />
+          ]} variant="soft" />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"
               actions={<div className="flex gap-3 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary" />Conversas</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-sm bg-primary/25" />Qualificadas</span></div>}
@@ -89,6 +84,10 @@ function Overview() {
                 </ul>
               )}
             </Section>
+          </div>
+          <DashGoals />
+          <SupportDashRow />
+          <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Próximas conversas" subtitle="Horário de Brasília · America/Sao_Paulo" actions={<Link to="/agenda" search={{ period: "all" }} className="flex items-center gap-1 text-[12px] font-semibold text-primary">Ver agenda <ArrowRight className="h-4 w-4" /></Link>} bodyClassName="p-0 pt-3">
               {!i?.upcoming.length ? <p className="px-5 pb-5 text-sm text-muted-foreground">Nenhuma reunião agendada.</p> : (
                 <table className="w-full text-[12px]">
@@ -126,13 +125,14 @@ function BarChart({ data }: { data: { label: string; values: Record<string, numb
   const max = Math.max(4, ...data.map((d) => d.values.conversas ?? 0), ...data.map((d) => d.values.qualificadas ?? 0));
   const top = Math.ceil(max / 4) * 4;
   return (
-    <div className="flex h-[230px] gap-3 px-5 pb-8 pt-6">
+    <div className="flex h-[250px] gap-3 px-5 pb-8 pt-6" role="img" aria-label="Conversas e conversas qualificadas nos últimos sete dias">
       <div className="flex flex-col justify-between text-[9px] text-muted-foreground">{[4, 3, 2, 1, 0].map((k) => <span key={k}>{(top / 4) * k}</span>)}</div>
-      <div className="relative flex flex-1 items-end justify-around border-b">
+      <div className="relative flex flex-1 items-end justify-around border-b border-primary/10">
+        <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col justify-between">{[0, 1, 2, 3].map((line) => <div key={line} className="w-full border-t border-dashed border-primary/10" />)}</div>
         {data.map((d) => (
-          <div key={d.label} className="relative flex h-full w-full items-end justify-center gap-1.5">
-            <div className="w-4 rounded-t bg-primary" style={{ height: `${((d.values.conversas ?? 0) / top) * 100}%` }} title={`${d.values.conversas} conversas`} />
-            <div className="w-4 rounded-t bg-primary/25" style={{ height: `${((d.values.qualificadas ?? 0) / top) * 100}%` }} title={`${d.values.qualificadas} qualificadas`} />
+          <div key={d.label} className="relative z-10 flex h-full w-full items-end justify-center gap-1.5">
+            <div className="w-4 rounded-t-md bg-gradient-to-t from-primary to-primary/65" style={{ height: `${((d.values.conversas ?? 0) / top) * 100}%` }} title={`${d.values.conversas} conversas`} />
+            <div className="w-4 rounded-t-md bg-primary/20" style={{ height: `${((d.values.qualificadas ?? 0) / top) * 100}%` }} title={`${d.values.qualificadas} qualificadas`} />
             <span className="absolute -bottom-6 text-[9px] text-muted-foreground">{d.label}</span>
           </div>
         ))}
@@ -204,13 +204,31 @@ function DashGoals() {
   const q = useQuery({ queryKey: ["report", tenant.id, f], queryFn: () => fn({ data: { tenantId: tenant.id, ...f } }), retry: false });
   if (!q.data) return null;
   const r = q.data;
+  const total = (kind: "setup" | "mrr") => {
+    const goals = r.sellers.map((seller) => seller[kind].goal).filter((value): value is number => value != null);
+    return { goal: goals.length ? goals.reduce((sum, value) => sum + value, 0) : null, won: r.sellers.reduce((sum, seller) => sum + (seller[kind].won ?? 0), 0) };
+  };
   return (
-    <div className="space-y-2">
+    <section className="my-5 rounded-[14px] border bg-card p-5 shadow-sm">
       <div className="flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold">Metas · {r.goalQuarter.label}</h2>
+        <div><h2 className="font-display text-[15px] font-extrabold">Metas do trimestre</h2><p className="mt-0.5 text-[11px] text-muted-foreground">{r.goalQuarter.label} · realizado pela equipe</p></div>
         <Link to="/relatorios" className="flex items-center gap-1 text-[12px] font-semibold text-primary">Ver relatório <ArrowRight className="h-4 w-4" /></Link>
       </div>
-      <GoalGauges sellers={r.sellers} quarter={r.goalQuarter.label} currency={r.currency} filters={0} />
-    </div>
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        {(["setup", "mrr"] as const).map((kind) => {
+          const { goal, won } = total(kind);
+          const pct = goalPct(won, goal);
+          const label = kind === "setup" ? "Setup" : "MRR";
+          return <div key={kind} className="rounded-xl border border-primary/10 bg-primary/[0.035] px-4 py-3">
+            <div className="flex items-start justify-between gap-4">
+              <div><p className="text-xs font-semibold text-muted-foreground">Meta de {label}</p><p className="mt-1 font-display text-[22px] font-extrabold leading-none tabular-nums">{pct == null ? "—" : `${pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`}</p></div>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-card text-primary shadow-sm"><Target className="h-4 w-4" /></span>
+            </div>
+            <div role={pct == null ? undefined : "progressbar"} aria-label={`Meta de ${label}`} aria-valuenow={pct == null ? undefined : Math.min(100, Math.round(pct))} aria-valuemin={pct == null ? undefined : 0} aria-valuemax={pct == null ? undefined : 100} className="mt-3 h-2 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }} /></div>
+            <p className="mt-2 text-[11px] text-muted-foreground">{goal == null || goal <= 0 ? "Meta ainda não definida" : `${shortMoney(won, r.currency)} de ${shortMoney(goal, r.currency)}`}</p>
+          </div>;
+        })}
+      </div>
+    </section>
   );
 }

@@ -30,11 +30,24 @@ export function AppFooter() {
 }
 
 export type StatItem = { label: string; value: ReactNode; hint?: string; icon: LucideIcon; to?: string; search?: Record<string, unknown>; tone?: "default" | "warn" };
-export function StatGrid({ items }: { items: StatItem[] }) {
+export function StatGrid({ items, variant = "default" }: { items: StatItem[]; variant?: "default" | "soft" }) {
+  const soft = ["border-blue-100 bg-blue-50/80", "border-cyan-100 bg-cyan-50/80", "border-violet-100 bg-violet-50/80", "border-emerald-100 bg-emerald-50/80"];
   return (
     <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {items.map((s) => {
-        const body = (
+      {items.map((s, index) => {
+        const body = variant === "soft" ? (
+          <>
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card text-primary shadow-sm"><s.icon className="h-[18px] w-[18px]" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium text-muted-foreground">{s.label}</p>
+                <p className={cn("mt-1 break-words font-display text-[23px] font-extrabold leading-tight tracking-tight tabular-nums", s.tone === "warn" ? "text-warning" : "text-foreground")}>{s.value}</p>
+              </div>
+              {s.to && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary/60 transition group-hover:translate-x-0.5" />}
+            </div>
+            <p className="mt-2 line-clamp-2 text-[11px] leading-snug text-muted-foreground">{s.hint ?? "\u00a0"}</p>
+          </>
+        ) : (
           <>
             <div className="flex items-start justify-between text-[13px] text-muted-foreground">
               <span>{s.label}</span>
@@ -47,7 +60,7 @@ export function StatGrid({ items }: { items: StatItem[] }) {
             </div>
           </>
         );
-        const cls = "group block rounded-[14px] border bg-card p-5 transition";
+        const cls = cn("group block rounded-[14px] border bg-card p-5 transition", variant === "soft" && soft[index % soft.length]);
         return s.to ? (
           <Link key={s.label} to={s.to as never} search={s.search as never} className={cn(cls, "hover:border-primary/50 hover:shadow-md")}>{body}</Link>
         ) : (
