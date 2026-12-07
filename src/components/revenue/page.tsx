@@ -39,11 +39,11 @@ const SOFT = [
   "bg-gradient-to-br from-[#dfe7ff] via-[#e8edff] to-[#f1f3ff]",
   "bg-gradient-to-r from-[#d9eefb] via-[#e2efff] to-[#eaf0ff]",
   "bg-gradient-to-br from-[#e6e3fb] via-[#eeecfd] to-[#f5f4fe]",
-  "bg-gradient-to-br from-[#dcf3ee] via-[#e6f5f6] to-[#f0f7fb]",
+  "bg-gradient-to-r from-[#d6e6f7] via-[#e3eefa] to-[#f0f5fb]",
 ];
 export function StatGrid({ items, variant = "default" }: { items: StatItem[]; variant?: "default" | "soft" }) {
   if (variant === "soft") return (
-    <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className={cn("mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2", items.length === 3 ? "lg:grid-cols-3" : "xl:grid-cols-4")}>
       {items.map((s, index) => {
         const ActionIcon = s.action?.icon === "arrow" ? ArrowRight : Plus;
         const pct = s.progress ? Math.max(0, Math.min(1, s.progress.value)) : null;

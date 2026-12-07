@@ -57,14 +57,11 @@ function Overview() {
       {q.isLoading ? <LoadingState /> : q.error ? <ErrorState message={(q.error as Error).message} /> : q.data && (
         <>
           <StatGrid items={[
-            { label: "Leads na base", value: q.data.leads.toLocaleString("pt-BR"), badge: "contatos únicos", icon: Users, action: { label: "Novo lead", icon: "plus", to: "/crm/leads", search: { period: "all", q: "", page: 0 } } },
             { label: "Pipeline", value: shortMoney(q.data.openDeals.amount ?? 0), badge: `${q.data.openDeals.count} oport.`, icon: TrendingUp,
               progress: { value: q.data.openDeals.amount ? (q.data.openDeals.setup ?? 0) / q.data.openDeals.amount : 0, caption: `Setup ${formatBRL(q.data.openDeals.setup)} · MRR ${formatBRL(q.data.openDeals.mrr)}` },
-              action: { label: "Abrir funil", icon: "arrow", to: "/crm/oportunidades", search: { period: "all", status: "all", view: "kanban" } } },
+              action: { label: "Ver pipeline", icon: "arrow", to: "/crm/oportunidades", search: { period: "all", status: "all", view: "kanban" } } },
+            { label: "Leads na base", value: q.data.leads.toLocaleString("pt-BR"), badge: "contatos únicos", icon: Users, action: { label: "Novo lead", icon: "plus", to: "/crm/leads", search: { period: "all", q: "", page: 0 } } },
             { label: "Reuniões agendadas", value: q.data.meetings, badge: periodBadge, icon: CalendarDays, action: { label: "Agendar reunião", icon: "plus", to: "/agenda", search: { novo: "1" } } },
-            { label: "Aderência média", value: i?.avgScore == null ? "—" : `${i.avgScore}%`, badge: "score", icon: Target,
-              progress: i?.avgScore == null ? undefined : { value: i.avgScore / 100, caption: "Quanto os leads combinam com o perfil ideal" },
-              action: { label: "Ver leads", icon: "arrow", to: "/crm/leads", search: { period: "all", q: "", page: 0 } } },
           ]} variant="soft" />
           <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
             <Section title="Conversas que avançam" subtitle="Últimos 7 dias · dados reais"
