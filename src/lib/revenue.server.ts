@@ -476,6 +476,9 @@ export async function processJobs(limit = 20) {
         await (await import("./email.server")).decideAbTest(j.tenant_id, String((j.payload as { campaignId?: string })?.campaignId ?? ""));
       } else if (j.kind === "weekly_report") {
         await (await import("./alerts.server")).sendWeekly(db as never, j.tenant_id);
+      } else if (j.kind === "forum_session") {
+        // Fórum de Clientes: sessão da Gabi (evidências → base tratada) dos grupos de suporte
+        await (await import("./forum.server")).runForumSession(j.tenant_id, { trigger: String((j.payload as { trigger?: string } | null)?.trigger ?? "agendado") });
       }
       await db.from("jobs").update({ status: "concluido", lease_until: null }).eq("id", j.id);
       out.push({ id: j.id, kind: j.kind, status: "concluido" });
@@ -494,6 +497,8 @@ export async function scheduleDailyPlaybooks() {
   const { data: tenants } = await db.from("tenants").select("id,timezone,settings");
   // resumo semanal por e-mail no dia e hora configurados (job weekly:<data>)
   await (await import("./alerts.server")).scheduleWeekly(db as never, tenants ?? []).catch((e: Error) => console.error("weekly:", e.message));
+  // Fórum de Clientes: sessão de fim do dia (hora e dias em tenants.settings.forum)
+  await (await import("./forum.server")).scheduleForumSessions(db as never, tenants ?? []).catch((e: Error) => console.error("forum:", e.message));
   for (const t of tenants ?? []) {
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: t.timezone || "America/Sao_Paulo" }).format(new Date());
     const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: t.timezone || "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));

@@ -80,18 +80,15 @@ function excelDate(serial: number) {
   return serial % 1 === 0 ? iso.slice(0, 10) : `${iso.slice(0, 10)} ${iso.slice(11, 19)}`;
 }
 
-export async function readXlsx(buf: Uint8Array): Promise<Sheet> {
+type Ctx = { get: (name: string) => Promise<string | null>; xml: (s: string) => Document; shared: string[]; dateStyles: Set<number>; wb: Document; rels: Document };
+
+async function openWorkbook(buf: Uint8Array): Promise<Ctx> {
   const entries = zipEntries(buf);
   const get = async (name: string) => { const e = entries.find((x) => x.name === name); return e ? inflate(buf, e) : null; };
   const parser = new DOMParser();
   const xml = (s: string) => parser.parseFromString(s, "application/xml");
   const wb = xml((await get("xl/workbook.xml")) ?? "");
   const rels = xml((await get("xl/_rels/workbook.xml.rels")) ?? "<Relationships/>");
-  const first = wb.getElementsByTagName("sheet")[0];
-  if (!first) throw new Error("A planilha não tem abas");
-  const rid = first.getAttribute("r:id") ?? first.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
-  const target = [...rels.getElementsByTagName("Relationship")].find((r) => r.getAttribute("Id") === rid)?.getAttribute("Target") ?? "worksheets/sheet1.xml";
-  const path = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
   const sstXml = await get("xl/sharedStrings.xml");
   const shared = sstXml ? [...xml(sstXml).getElementsByTagName("si")].map((si) => [...si.getElementsByTagName("t")].map((t) => t.textContent ?? "").join("")) : [];
   // Estilos de data: numFmt de data → célula numérica vira data.
@@ -107,9 +104,16 @@ export async function readXlsx(buf: Uint8Array): Promise<Sheet> {
       if ((id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (/[dmyhs]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]/g, "")) && !/^[#0.,%\s]+$/.test(code))) dateStyles.add(i);
     });
   }
-  const sheetXml = await get(path);
-  if (!sheetXml) throw new Error("Não achei a primeira aba da planilha");
-  const doc = xml(sheetXml);
+  return { get, xml, shared, dateStyles, wb, rels };
+}
+
+async function sheetGrid(ctx: Ctx, sheetEl: Element): Promise<string[][]> {
+  const rid = sheetEl.getAttribute("r:id") ?? sheetEl.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+  const target = [...ctx.rels.getElementsByTagName("Relationship")].find((r) => r.getAttribute("Id") === rid)?.getAttribute("Target") ?? "worksheets/sheet1.xml";
+  const path = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
+  const sheetXml = await ctx.get(path);
+  if (!sheetXml) return [];
+  const doc = ctx.xml(sheetXml);
   const grid: string[][] = [];
   for (const r of doc.getElementsByTagName("row")) {
     const line: string[] = [];
@@ -118,15 +122,35 @@ export async function readXlsx(buf: Uint8Array): Promise<Sheet> {
       const t = c.getAttribute("t");
       const v = c.getElementsByTagName("v")[0]?.textContent ?? "";
       let val = "";
-      if (t === "s") val = shared[Number(v)] ?? "";
+      if (t === "s") val = ctx.shared[Number(v)] ?? "";
       else if (t === "inlineStr") val = [...c.getElementsByTagName("t")].map((x) => x.textContent ?? "").join("");
       else if (t === "b") val = v === "1" ? "true" : "false";
-      else if (v && dateStyles.has(Number(c.getAttribute("s") ?? -1)) && !Number.isNaN(Number(v))) val = excelDate(Number(v));
+      else if (v && ctx.dateStyles.has(Number(c.getAttribute("s") ?? -1)) && !Number.isNaN(Number(v))) val = excelDate(Number(v));
       else val = v;
       line[idx] = val;
     }
+    // a posição da linha importa (cabeçalhos em linhas fixas): linhas vazias são mantidas
+    const rn = Number(r.getAttribute("r") ?? grid.length + 1);
+    while (grid.length < rn - 1) grid.push([]);
     grid.push(Array.from(line, (x) => x ?? ""));
   }
+  return grid;
+}
+
+export async function readXlsx(buf: Uint8Array): Promise<Sheet> {
+  const ctx = await openWorkbook(buf);
+  const first = ctx.wb.getElementsByTagName("sheet")[0];
+  if (!first) throw new Error("A planilha não tem abas");
+  const grid = await sheetGrid(ctx, first);
+  if (!grid.length) throw new Error("Não achei a primeira aba da planilha");
   const [headers = [], ...rows] = grid.filter((r) => r.some((c) => c.trim()));
   return { name: first.getAttribute("name") ?? "Planilha", headers: headers.map((h) => h.trim()), rows };
+}
+
+/** Todas as abas como grade bruta (linha 1 = índice 0), para planilhas com cabeçalho fora da primeira linha. */
+export async function readWorkbook(buf: Uint8Array): Promise<{ name: string; grid: string[][] }[]> {
+  const ctx = await openWorkbook(buf);
+  const out: { name: string; grid: string[][] }[] = [];
+  for (const el of ctx.wb.getElementsByTagName("sheet")) out.push({ name: el.getAttribute("name") ?? "", grid: await sheetGrid(ctx, el) });
+  return out;
 }

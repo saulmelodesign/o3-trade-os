@@ -15,7 +15,7 @@ import {
   UsersRound,
   Target,
   HeartHandshake,
-  LifeBuoy,
+  LifeBuoy, Lightbulb,
   Globe,
   Settings,
   Bell,
@@ -56,6 +56,7 @@ const NAV = [
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
+  { to: "/forum", label: "Fórum de Clientes", icon: Lightbulb },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
 ] as const;
 

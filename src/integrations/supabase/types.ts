@@ -2513,6 +2513,381 @@ export type Database = {
           },
         ]
       }
+      forum_evidence: {
+        Row: {
+          author: string | null
+          code: string
+          conversation_id: string | null
+          created_at: string
+          excerpt: string | null
+          id: string
+          line_ref: string | null
+          message_id: string | null
+          occurrence_codes: string[]
+          origin: string
+          partner_id: string | null
+          role: string | null
+          sent_at: string | null
+          source: string | null
+          tenant_id: string
+          triage_status: string | null
+        }
+        Insert: {
+          author?: string | null
+          code: string
+          conversation_id?: string | null
+          created_at?: string
+          excerpt?: string | null
+          id?: string
+          line_ref?: string | null
+          message_id?: string | null
+          occurrence_codes?: string[]
+          origin?: string
+          partner_id?: string | null
+          role?: string | null
+          sent_at?: string | null
+          source?: string | null
+          tenant_id: string
+          triage_status?: string | null
+        }
+        Update: {
+          author?: string | null
+          code?: string
+          conversation_id?: string | null
+          created_at?: string
+          excerpt?: string | null
+          id?: string
+          line_ref?: string | null
+          message_id?: string | null
+          occurrence_codes?: string[]
+          origin?: string
+          partner_id?: string | null
+          role?: string | null
+          sent_at?: string | null
+          source?: string | null
+          tenant_id?: string
+          triage_status?: string | null
+        }
+        Relationships: []
+      }
+      forum_occurrences: {
+        Row: {
+          ai_notes: string | null
+          area: string | null
+          blockers: string | null
+          category: string | null
+          channel: string | null
+          code: string
+          created_at: string
+          criticality: number | null
+          description: string | null
+          environment: string | null
+          evidence_refs: string | null
+          first_report_at: string | null
+          first_response_at: string | null
+          fix_deadline: string | null
+          human_validation: string
+          id: string
+          last_source_update: string | null
+          needs_review: boolean
+          next_action: string | null
+          normalization_confirmed: string | null
+          occurrence_type: string | null
+          origin: string
+          partner_id: string | null
+          partner_name: string | null
+          product: string | null
+          recurrence: string | null
+          recurring_theme: string | null
+          regulatory_risk: string | null
+          relevant_theme: string | null
+          root_cause: string | null
+          sla_text: string | null
+          solution: string | null
+          subcategory: string | null
+          synthesis: string | null
+          tenant_id: string
+          theme_status: string | null
+          updated_at: string
+          updated_by: string | null
+          validation_note: string | null
+        }
+        Insert: {
+          ai_notes?: string | null
+          area?: string | null
+          blockers?: string | null
+          category?: string | null
+          channel?: string | null
+          code: string
+          created_at?: string
+          criticality?: number | null
+          description?: string | null
+          environment?: string | null
+          evidence_refs?: string | null
+          first_report_at?: string | null
+          first_response_at?: string | null
+          fix_deadline?: string | null
+          human_validation?: string
+          id?: string
+          last_source_update?: string | null
+          needs_review?: boolean
+          next_action?: string | null
+          normalization_confirmed?: string | null
+          occurrence_type?: string | null
+          origin?: string
+          partner_id?: string | null
+          partner_name?: string | null
+          product?: string | null
+          recurrence?: string | null
+          recurring_theme?: string | null
+          regulatory_risk?: string | null
+          relevant_theme?: string | null
+          root_cause?: string | null
+          sla_text?: string | null
+          solution?: string | null
+          subcategory?: string | null
+          synthesis?: string | null
+          tenant_id: string
+          theme_status?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          validation_note?: string | null
+        }
+        Update: {
+          ai_notes?: string | null
+          area?: string | null
+          blockers?: string | null
+          category?: string | null
+          channel?: string | null
+          code?: string
+          created_at?: string
+          criticality?: number | null
+          description?: string | null
+          environment?: string | null
+          evidence_refs?: string | null
+          first_report_at?: string | null
+          first_response_at?: string | null
+          fix_deadline?: string | null
+          human_validation?: string
+          id?: string
+          last_source_update?: string | null
+          needs_review?: boolean
+          next_action?: string | null
+          normalization_confirmed?: string | null
+          occurrence_type?: string | null
+          origin?: string
+          partner_id?: string | null
+          partner_name?: string | null
+          product?: string | null
+          recurrence?: string | null
+          recurring_theme?: string | null
+          regulatory_risk?: string | null
+          relevant_theme?: string | null
+          root_cause?: string | null
+          sla_text?: string | null
+          solution?: string | null
+          subcategory?: string | null
+          synthesis?: string | null
+          tenant_id?: string
+          theme_status?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          validation_note?: string | null
+        }
+        Relationships: []
+      }
+      forum_partners: {
+        Row: {
+          chat_keys: string[]
+          code_prefix: string | null
+          created_at: string
+          id: string
+          model: string | null
+          name: string
+          note: string | null
+          setup_started_on: string | null
+          status: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          chat_keys?: string[]
+          code_prefix?: string | null
+          created_at?: string
+          id?: string
+          model?: string | null
+          name: string
+          note?: string | null
+          setup_started_on?: string | null
+          status?: string | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          chat_keys?: string[]
+          code_prefix?: string | null
+          created_at?: string
+          id?: string
+          model?: string | null
+          name?: string
+          note?: string | null
+          setup_started_on?: string | null
+          status?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      forum_reports: {
+        Row: {
+          content: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          period_end: string | null
+          period_start: string | null
+          stats: Json
+          tenant_id: string
+          title: string
+        }
+        Insert: {
+          content?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period_end?: string | null
+          period_start?: string | null
+          stats?: Json
+          tenant_id: string
+          title: string
+        }
+        Update: {
+          content?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period_end?: string | null
+          period_start?: string | null
+          stats?: Json
+          tenant_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      forum_runs: {
+        Row: {
+          candidates: number
+          chat_key: string | null
+          created_at: string
+          day: string
+          error: string | null
+          evidences: number
+          group_name: string | null
+          id: string
+          last_message_at: string | null
+          messages: number
+          occurrences_linked: number
+          occurrences_new: number
+          partner_id: string | null
+          status: string
+          tenant_id: string
+          trigger: string
+        }
+        Insert: {
+          candidates?: number
+          chat_key?: string | null
+          created_at?: string
+          day: string
+          error?: string | null
+          evidences?: number
+          group_name?: string | null
+          id?: string
+          last_message_at?: string | null
+          messages?: number
+          occurrences_linked?: number
+          occurrences_new?: number
+          partner_id?: string | null
+          status?: string
+          tenant_id: string
+          trigger?: string
+        }
+        Update: {
+          candidates?: number
+          chat_key?: string | null
+          created_at?: string
+          day?: string
+          error?: string | null
+          evidences?: number
+          group_name?: string | null
+          id?: string
+          last_message_at?: string | null
+          messages?: number
+          occurrences_linked?: number
+          occurrences_new?: number
+          partner_id?: string | null
+          status?: string
+          tenant_id?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
+      forum_themes: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          impact: number | null
+          impact_category: string | null
+          name: string
+          next_step: string | null
+          notes: string | null
+          owner: string | null
+          probability: number | null
+          relevance_type: string | null
+          source: string | null
+          status: string | null
+          tenant_id: string
+          updated_at: string
+          updated_on: string | null
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          impact?: number | null
+          impact_category?: string | null
+          name: string
+          next_step?: string | null
+          notes?: string | null
+          owner?: string | null
+          probability?: number | null
+          relevance_type?: string | null
+          source?: string | null
+          status?: string | null
+          tenant_id: string
+          updated_at?: string
+          updated_on?: string | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          impact?: number | null
+          impact_category?: string | null
+          name?: string
+          next_step?: string | null
+          notes?: string | null
+          owner?: string | null
+          probability?: number | null
+          relevance_type?: string | null
+          source?: string | null
+          status?: string | null
+          tenant_id?: string
+          updated_at?: string
+          updated_on?: string | null
+        }
+        Relationships: []
+      }
       forecast_submissions: {
         Row: {
           amount: number
