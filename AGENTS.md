@@ -84,3 +84,4 @@
 ## Integrações (09/12)
 - O3 Trade OS usa só Z-API (WhatsApp) e Resend (e-mail). Toda a integração com HubSpot (importador, sincronização, tela em Configurações, passo no revenue-worker, campos hs_*/hubspot_id) e o cliente WAPI não usado foram removidos do código. Não reintroduzir HubSpot.
 - As colunas `hubspot_id`, a função `merge_hubspot_sync_state` e dados antigos ainda podem existir no banco; a limpeza opcional está em `supabase/manual/remover-hubspot.sql` (rodar manualmente, com backup).
+- Ambiente de teste sem login: com o segredo PREVIEW_LOGIN_ENABLED=true, a tela /auth entra sozinha como "teste@o3trade-preview.local" (admin de todas as empresas) só em domínios de teste (localhost, id-preview--*, *.lovableproject.com). O domínio publicado continua exigindo login. Tirar o segredo desliga.

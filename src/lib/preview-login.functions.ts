@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
-const PREVIEW_EMAIL = "teste@azify-preview.local";
+const PREVIEW_EMAIL = "teste@o3trade-preview.local";
 
 function isTestHost(host: string) {
   return host.startsWith("localhost") || host.startsWith("127.0.0.1") || host.startsWith("id-preview--") || host.includes("lovableproject.com");
