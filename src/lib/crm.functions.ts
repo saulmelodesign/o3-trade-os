@@ -109,11 +109,13 @@ export const getDashboard = createServerFn({ method: "POST" })
     const [leads, meetings, metrics] = await Promise.all([
       leadsQuery(sb, s, { count: "exact", head: true }),
       meetingsQuery(sb, s).order("starts_at", { ascending: true }).limit(5),
+      // A função do banco aceita NULL em _since/_company; os tipos gerados não
+      // expressam essa nulidade, então o payload é tipado uma única vez aqui.
       sb.rpc("dashboard_deal_metrics", {
         _tenant: s.tenantId,
         _since: since ?? null,
         _company: s.companyId && /^[0-9a-f-]{36}$/i.test(s.companyId) ? s.companyId : null,
-      }),
+      } as { _tenant: string; _since: string; _company: string }),
     ]);
     for (const result of [leads, meetings]) if (result.error) throw new Error(result.error.message);
     let dealMetrics: { openDeals: { count: number; amount: number | null; setup: number | null; mrr: number | null }; stages: { name: string; position: number; count: number; amount: number }[] };
