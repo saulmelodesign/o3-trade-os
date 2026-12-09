@@ -1,2 +1,0 @@
-ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS awaiting_reply boolean NOT NULL DEFAULT false;
-CREATE INDEX IF NOT EXISTS conversations_ai_awaiting_idx ON public.conversations (last_message_at) WHERE handling = 'ia' AND awaiting_reply AND NOT is_group;

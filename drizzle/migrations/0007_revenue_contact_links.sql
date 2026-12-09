@@ -1,6 +1,0 @@
-ALTER TABLE public.conversations ADD CONSTRAINT conversations_contact_fk FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id) ON DELETE SET NULL (contact_id);
-ALTER TABLE public.tickets ADD CONSTRAINT tickets_contact_fk FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id) ON DELETE CASCADE;
-ALTER TABLE public.appointments ADD CONSTRAINT appointments_contact_fk FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id) ON DELETE CASCADE;
-ALTER TABLE public.abm_stakeholders ADD CONSTRAINT abm_stakeholders_contact_fk FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id) ON DELETE CASCADE;
-ALTER TABLE public.form_submissions ADD CONSTRAINT form_submissions_contact_fk FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id) ON DELETE SET NULL (contact_id);
-ALTER TABLE public.event_registrations ADD CONSTRAINT event_registrations_contact_fk FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id) ON DELETE CASCADE;
