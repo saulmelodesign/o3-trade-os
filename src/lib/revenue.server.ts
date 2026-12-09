@@ -417,7 +417,6 @@ export async function processJobs(limit = 20) {
   const { data: jobs, error } = await db.rpc("claim_jobs", { _limit: limit });
   if (error) throw new Error(error.message);
   const out: { id: string; kind: string; status: string }[] = [];
-  let forumThisTick = 0;
   for (const j of jobs ?? []) {
     try {
       const p = j.payload as J;
@@ -477,18 +476,6 @@ export async function processJobs(limit = 20) {
         await (await import("./email.server")).decideAbTest(j.tenant_id, String((j.payload as { campaignId?: string })?.campaignId ?? ""));
       } else if (j.kind === "weekly_report") {
         await (await import("./alerts.server")).sendWeekly(db as never, j.tenant_id);
-      } else if (j.kind === "forum_session") {
-        // pedido antigo (sessão inteira): vira uma tarefa por grupo
-        await (await import("./forum.server")).enqueueForumGroups(db as never, j.tenant_id, `forum:job:${j.id}`, String((j.payload as { trigger?: string } | null)?.trigger ?? "agendado"));
-      } else if (j.kind === "forum_group") {
-        // Fórum de Clientes: no máximo 2 grupos por volta do worker, para não atrasar a fila de WhatsApp
-        if (forumThisTick >= 2) {
-          await db.from("jobs").update({ status: "pendente", lease_until: null, attempts: Math.max(0, j.attempts - 1), run_at: new Date(Date.now() + 60000).toISOString() }).eq("id", j.id);
-          continue;
-        }
-        forumThisTick++;
-        const p = j.payload as { chatKey?: string; trigger?: string } | null;
-        await (await import("./forum.server")).runForumSession(j.tenant_id, { trigger: p?.trigger ?? "agendado", chatKeys: p?.chatKey ? [p.chatKey] : undefined });
       }
       await db.from("jobs").update({ status: "concluido", lease_until: null }).eq("id", j.id);
       out.push({ id: j.id, kind: j.kind, status: "concluido" });
@@ -507,8 +494,6 @@ export async function scheduleDailyPlaybooks() {
   const { data: tenants } = await db.from("tenants").select("id,timezone,settings");
   // resumo semanal por e-mail no dia e hora configurados (job weekly:<data>)
   await (await import("./alerts.server")).scheduleWeekly(db as never, tenants ?? []).catch((e: Error) => console.error("weekly:", e.message));
-  // Fórum de Clientes: sessão de fim do dia (hora e dias em tenants.settings.forum)
-  await (await import("./forum.server")).scheduleForumSessions(db as never, tenants ?? []).catch((e: Error) => console.error("forum:", e.message));
   for (const t of tenants ?? []) {
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: t.timezone || "America/Sao_Paulo" }).format(new Date());
     const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: t.timezone || "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));

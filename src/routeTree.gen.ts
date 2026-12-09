@@ -22,7 +22,6 @@ import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authen
 import { Route as AuthenticatedConversasRouteImport } from './routes/_authenticated/conversas'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
-import { Route as AuthenticatedForumRouteImport } from './routes/_authenticated/forum'
 import { Route as AuthenticatedMensagensRouteImport } from './routes/_authenticated/mensagens'
 import { Route as AuthenticatedOperacoesRouteImport } from './routes/_authenticated/operacoes'
 import { Route as AuthenticatedPaginasRouteImport } from './routes/_authenticated/paginas'
@@ -125,11 +124,6 @@ const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
 const AuthenticatedEmailRoute = AuthenticatedEmailRouteImport.update({
   id: '/email',
   path: '/email',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedForumRoute = AuthenticatedForumRouteImport.update({
-  id: '/forum',
-  path: '/forum',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedMensagensRoute = AuthenticatedMensagensRouteImport.update({
@@ -357,7 +351,6 @@ export interface FileRoutesByFullPath {
   '/conversas': typeof AuthenticatedConversasRoute
   '/crm': typeof AuthenticatedCrmRouteWithChildren
   '/email': typeof AuthenticatedEmailRoute
-  '/forum': typeof AuthenticatedForumRoute
   '/mensagens': typeof AuthenticatedMensagensRoute
   '/operacoes': typeof AuthenticatedOperacoesRoute
   '/paginas': typeof AuthenticatedPaginasRoute
@@ -409,7 +402,6 @@ export interface FileRoutesByTo {
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/conversas': typeof AuthenticatedConversasRoute
   '/email': typeof AuthenticatedEmailRoute
-  '/forum': typeof AuthenticatedForumRoute
   '/mensagens': typeof AuthenticatedMensagensRoute
   '/operacoes': typeof AuthenticatedOperacoesRoute
   '/paginas': typeof AuthenticatedPaginasRoute
@@ -464,7 +456,6 @@ export interface FileRoutesById {
   '/_authenticated/conversas': typeof AuthenticatedConversasRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRouteWithChildren
   '/_authenticated/email': typeof AuthenticatedEmailRoute
-  '/_authenticated/forum': typeof AuthenticatedForumRoute
   '/_authenticated/mensagens': typeof AuthenticatedMensagensRoute
   '/_authenticated/operacoes': typeof AuthenticatedOperacoesRoute
   '/_authenticated/paginas': typeof AuthenticatedPaginasRoute
@@ -519,7 +510,6 @@ export interface FileRouteTypes {
     | '/conversas'
     | '/crm'
     | '/email'
-    | '/forum'
     | '/mensagens'
     | '/operacoes'
     | '/paginas'
@@ -571,7 +561,6 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/conversas'
     | '/email'
-    | '/forum'
     | '/mensagens'
     | '/operacoes'
     | '/paginas'
@@ -625,7 +614,6 @@ export interface FileRouteTypes {
     | '/_authenticated/conversas'
     | '/_authenticated/crm'
     | '/_authenticated/email'
-    | '/_authenticated/forum'
     | '/_authenticated/mensagens'
     | '/_authenticated/operacoes'
     | '/_authenticated/paginas'
@@ -785,13 +773,6 @@ declare module '@tanstack/react-router' {
       path: '/email'
       fullPath: '/email'
       preLoaderRoute: typeof AuthenticatedEmailRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/forum': {
-      id: '/_authenticated/forum'
-      path: '/forum'
-      fullPath: '/forum'
-      preLoaderRoute: typeof AuthenticatedForumRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/mensagens': {
@@ -1098,7 +1079,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedConversasRoute: typeof AuthenticatedConversasRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRouteWithChildren
   AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
-  AuthenticatedForumRoute: typeof AuthenticatedForumRoute
   AuthenticatedMensagensRoute: typeof AuthenticatedMensagensRoute
   AuthenticatedOperacoesRoute: typeof AuthenticatedOperacoesRoute
   AuthenticatedPaginasRoute: typeof AuthenticatedPaginasRoute
@@ -1121,7 +1101,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedConversasRoute: AuthenticatedConversasRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRouteWithChildren,
   AuthenticatedEmailRoute: AuthenticatedEmailRoute,
-  AuthenticatedForumRoute: AuthenticatedForumRoute,
   AuthenticatedMensagensRoute: AuthenticatedMensagensRoute,
   AuthenticatedOperacoesRoute: AuthenticatedOperacoesRoute,
   AuthenticatedPaginasRoute: AuthenticatedPaginasRoute,

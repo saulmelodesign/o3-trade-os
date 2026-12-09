@@ -15,7 +15,7 @@ import {
   UsersRound,
   Target,
   HeartHandshake,
-  LifeBuoy, Lightbulb,
+  LifeBuoy,
   Globe,
   Settings,
   Bell,
@@ -57,13 +57,12 @@ const NAV = [
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/comunidade", label: "Comunidade", icon: UsersRound },
   { to: "/suporte", label: "Suporte", icon: LifeBuoy },
-  { to: "/forum", label: "Fórum de Clientes", icon: Lightbulb },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
 ] as const;
 
 /** Altura do item acompanha a altura da tela: o menu inteiro cabe sem rolagem (36–40px; mínimo 26px em telas baixas). */
 const NAV_ITEM =
-  "relative flex h-[clamp(26px,calc((100dvh-96px)/14),40px)] w-10 shrink-0 items-center justify-center rounded-xl transition-colors";
+  "relative flex h-[clamp(26px,calc((100dvh-96px)/13),40px)] w-10 shrink-0 items-center justify-center rounded-xl transition-colors";
 
 export function RevenueShell({ children, email }: { children: ReactNode; email: string | null }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
