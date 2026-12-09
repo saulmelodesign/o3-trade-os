@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export const Route = createFileRoute("/_authenticated/sdr")({
-  head: () => ({ meta: [{ title: "SDR / disparos — Azify Revenue" }, { name: "description", content: "Campanhas nativas de WhatsApp para contatos ou grupos, com supressão e relatório." }] }),
+  head: () => ({ meta: [{ title: "SDR / disparos — O3 Trade OS" }, { name: "description", content: "Campanhas nativas de WhatsApp para contatos ou grupos, com supressão e relatório." }] }),
   component: Campaigns,
 });
 

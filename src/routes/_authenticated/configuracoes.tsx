@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
     tab: typeof s.tab === "string" ? s.tab : undefined,
     entity: s.entity === "contact" || s.entity === "company" || s.entity === "deal" ? s.entity : undefined,
   }),
-  head: () => ({ meta: [{ title: "Configurações — Azify Revenue" }, { name: "description", content: "Empresa, usuários e pipeline." }] }),
+  head: () => ({ meta: [{ title: "Configurações — O3 Trade OS" }, { name: "description", content: "Empresa, usuários e pipeline." }] }),
   component: Settings,
 });
 

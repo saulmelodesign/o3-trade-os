@@ -17,7 +17,7 @@ type Tab = "config" | "conhecimento" | "jornada" | "playbook" | "avaliacao" | "e
 const TABS: Tab[] = ["config", "conhecimento", "jornada", "playbook", "avaliacao", "execucoes"];
 export const Route = createFileRoute("/_authenticated/assistente")({
   validateSearch: (s: Record<string, unknown>): { tab: Tab } => ({ tab: (TABS.includes(s.tab as Tab) ? s.tab : "config") as Tab }),
-  head: () => ({ meta: [{ title: "Assistente inteligente — Azify Revenue" }, { name: "description", content: "Configure a assistente, o conhecimento aprovado, a jornada de conversa e teste no laboratório." }, { property: "og:title", content: "Assistente inteligente — Azify Revenue" }, { property: "og:description", content: "Configure a assistente e teste no laboratório de conversa." }] }),
+  head: () => ({ meta: [{ title: "Assistente inteligente — O3 Trade OS" }, { name: "description", content: "Configure a assistente, o conhecimento aprovado, a jornada de conversa e teste no laboratório." }, { property: "og:title", content: "Assistente inteligente — O3 Trade OS" }, { property: "og:description", content: "Configure a assistente e teste no laboratório de conversa." }] }),
   component: Assistant,
 });
 

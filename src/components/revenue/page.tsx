@@ -24,7 +24,7 @@ export function Page({ children, className }: { children: ReactNode; className?:
 export function AppFooter() {
   return (
     <footer className="mt-10 flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground/80">
-      <span>Azify Revenue · Assistentes inteligentes, relações humanas.</span>
+      <span>O3 Trade OS · Assistentes inteligentes, relações humanas.</span>
     </footer>
   );
 }

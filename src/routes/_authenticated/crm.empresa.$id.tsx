@@ -17,7 +17,7 @@ import { ProcessLinks } from "@/components/revenue/process-links";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/crm/empresa/$id")({
-  head: () => ({ meta: [{ title: "Empresa — Azify Revenue" }, { name: "description", content: "Registro da empresa." }] }),
+  head: () => ({ meta: [{ title: "Empresa — O3 Trade OS" }, { name: "description", content: "Registro da empresa." }] }),
   component: CompanyPage,
 });
 

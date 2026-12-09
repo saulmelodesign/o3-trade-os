@@ -26,7 +26,7 @@ type Tab = (typeof TABS)[number]["key"];
 
 export const Route = createFileRoute("/_authenticated/forum")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({ tab: TABS.some((t) => t.key === s.tab) ? (s.tab as Tab) : undefined }),
-  head: () => ({ meta: [{ title: "Fórum de Clientes — Azify OS" }, { name: "description", content: "Inteligência dos grupos de suporte: evidências, base tratada, temas relevantes e report executivo." }] }),
+  head: () => ({ meta: [{ title: "Fórum de Clientes — O3 Trade OS" }, { name: "description", content: "Inteligência dos grupos de suporte: evidências, base tratada, temas relevantes e report executivo." }] }),
   component: Forum,
 });
 

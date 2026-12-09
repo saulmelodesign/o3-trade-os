@@ -24,7 +24,7 @@ import {
   User,
   ListChecks,
 } from "lucide-react";
-import { AzifyMark } from "@/components/azify-mark";
+import { O3Mark } from "@/components/o3-mark";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
@@ -101,10 +101,10 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
           <Link
             to="/visao-geral"
             search={{ period: "all" }}
-            aria-label="Azify Revenue — início"
+            aria-label="O3 Trade OS — início"
             className="mb-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"
           >
-            <AzifyMark className="h-5 w-5" title="Azify Revenue" />
+            <O3Mark className="h-[15px] w-[18px]" title="O3 Trade OS" />
           </Link>
           <nav className="flex min-h-0 flex-1 flex-col items-center gap-0.5" aria-label="Navegação principal">
             {NAV.filter((n) => !isSellerRole(tenant?.role) || sellerCanOpen(n.to)).map((n) => {

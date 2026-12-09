@@ -19,7 +19,7 @@ import { useDealStageGate } from "@/components/revenue/deal-stage-gate";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/crm/oportunidades/$id")({
-  head: () => ({ meta: [{ title: "Negócio — Azify Revenue" }, { name: "description", content: "Registro do negócio." }] }),
+  head: () => ({ meta: [{ title: "Negócio — O3 Trade OS" }, { name: "description", content: "Registro do negócio." }] }),
   component: DealPage,
 });
 

@@ -20,9 +20,9 @@ export const Route = createFileRoute("/_authenticated/visao-geral")({
   }),
   head: () => ({
     meta: [
-      { title: "Visão geral — Azify Revenue" },
+      { title: "Visão geral — O3 Trade OS" },
       { name: "description", content: "Indicadores de leads, pipeline e reuniões calculados a partir do CRM." },
-      { property: "og:title", content: "Visão geral — Azify Revenue" },
+      { property: "og:title", content: "Visão geral — O3 Trade OS" },
       { property: "og:description", content: "Indicadores de leads, pipeline e reuniões." },
     ],
   }),
@@ -70,7 +70,7 @@ function Overview() {
               bodyClassName="p-0">
               <BarChart data={i?.series ?? []} />
               <div className="flex items-center justify-between border-t px-5 py-3 text-[11px] text-muted-foreground">
-                <span className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#B9CCFA]" />Conversas com mensagem do contato</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#0054E6]" />Qualificadas (oportunidades abertas no dia)</span></span>
+                <span className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#FBE3A0]" />Conversas com mensagem do contato</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-primary" />Qualificadas (oportunidades abertas no dia)</span></span>
                 <Link to="/crm/oportunidades" search={{ period: "all", status: "all", view: "kanban" }} className="flex items-center gap-1 font-semibold text-primary">Ver oportunidades <ArrowRight className="h-4 w-4" /></Link>
               </div>
             </Section>
@@ -130,7 +130,7 @@ function ChartTotals({ data }: { data: Day[] }) {
   return (
     <div className="flex items-baseline gap-1.5 text-[12px] text-muted-foreground">
       <span className="font-display text-[26px] font-semibold leading-none text-foreground tabular-nums">{conv}</span>{conv === 1 ? "conversa" : "conversas"} ·
-      <span className="font-display text-[26px] font-semibold leading-none text-[#0054E6] tabular-nums">{qual}</span>{qual === 1 ? "qualificada" : "qualificadas"}
+      <span className="font-display text-[26px] font-semibold leading-none text-primary tabular-nums">{qual}</span>{qual === 1 ? "qualificada" : "qualificadas"}
     </div>
   );
 }
@@ -157,13 +157,13 @@ function BarChart({ data }: { data: Day[] }) {
             <div key={d.label} className="flex min-w-0 flex-1 flex-col items-center gap-2.5">
               <div className="relative h-[220px] w-full rounded-[14px] bg-[repeating-linear-gradient(135deg,#F1F3F8_0_6px,#F8F9FC_6px_12px)]">
                 {h > 0 && (
-                  <div className={`absolute inset-x-[12%] bottom-0 flex flex-col justify-end overflow-hidden rounded-xl ${isBest ? "bg-gradient-to-b from-[#7FA3F5] to-[#DCE6FD]" : "bg-gradient-to-b from-[#B9CCFA] to-[#E8EEFD]"}`} style={{ height: `${h}%` }}>
-                    {q > 0 && <div className="bg-[#0054E6]" style={{ height: `${qh}%` }} />}
+                  <div className={`absolute inset-x-[12%] bottom-0 flex flex-col justify-end overflow-hidden rounded-xl ${isBest ? "bg-gradient-to-b from-[#FDCA40] to-[#FEEDB8]" : "bg-gradient-to-b from-[#FBE3A0] to-[#FDF4DA]"}`} style={{ height: `${h}%` }}>
+                    {q > 0 && <div className="bg-primary" style={{ height: `${qh}%` }} />}
                   </div>
                 )}
-                <span className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] tabular-nums ${isBest ? "bg-[#0054E6] font-medium text-white" : "bg-white text-[#3B4256] shadow-[0_1px_3px_rgba(18,21,31,0.12)]"}`} style={{ bottom: `calc(${h}% + 8px)` }}>{pill}</span>
+                <span className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] tabular-nums ${isBest ? "bg-primary font-medium text-primary-foreground" : "bg-white text-[#3B4256] shadow-[0_1px_3px_rgba(18,21,31,0.12)]"}`} style={{ bottom: `calc(${h}% + 8px)` }}>{pill}</span>
               </div>
-              <span className={`whitespace-nowrap text-[12px] ${isToday ? "font-medium text-[#0054E6]" : isBest ? "font-medium text-foreground" : "text-[#5B6275]"}`}>{d.label}{isToday ? " · hoje" : ""}</span>
+              <span className={`whitespace-nowrap text-[12px] ${isToday ? "font-medium text-primary" : isBest ? "font-medium text-foreground" : "text-[#5B6275]"}`}>{d.label}{isToday ? " · hoje" : ""}</span>
             </div>
           );
         })}
@@ -255,7 +255,7 @@ function DashGoals() {
           <div key={kind} className="flex min-w-[220px] flex-1 items-center gap-3">
             <svg role="img" aria-label={`Meta de ${label}: ${pct == null ? "sem meta" : `${Math.round(pct)}%`}`} width="52" height="52" viewBox="0 0 52 52" className="shrink-0">
               <circle cx="26" cy="26" r="21" fill="none" stroke="#EEF0F5" strokeWidth="6" />
-              <circle cx="26" cy="26" r="21" fill="none" stroke={kind === "setup" ? "#0054E6" : "#0B7285"} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${Math.max(1, fill * C)} ${C}`} transform="rotate(-90 26 26)" />
+              <circle cx="26" cy="26" r="21" fill="none" stroke={kind === "setup" ? "#E5AE14" : "#0B7285"} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${Math.max(1, fill * C)} ${C}`} transform="rotate(-90 26 26)" />
             </svg>
             <div className="min-w-0">
               <p className="text-[13px] text-[#5B6275]">Meta de {label}</p>
@@ -264,7 +264,7 @@ function DashGoals() {
           </div>
         );
       })}
-      <Link to="/relatorios" className="flex items-center gap-1 text-[14px] font-medium text-[#0054E6]">Ver relatório <ArrowRight className="h-4 w-4" /></Link>
+      <Link to="/relatorios" className="flex items-center gap-1 text-[14px] font-medium text-primary">Ver relatório <ArrowRight className="h-4 w-4" /></Link>
     </section>
   );
 }

@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { TemplateLibrary } from "@/components/revenue/template-library";
 
 export const Route = createFileRoute("/_authenticated/abm")({
-  head: () => ({ meta: [{ title: "ABM — Azify Revenue" }, { name: "description", content: "Programa ABM por cluster: ondas, mapa de poder, 10 toques, brindes e links rastreados." }] }),
+  head: () => ({ meta: [{ title: "ABM — O3 Trade OS" }, { name: "description", content: "Programa ABM por cluster: ondas, mapa de poder, 10 toques, brindes e links rastreados." }] }),
   component: Abm,
 });
 

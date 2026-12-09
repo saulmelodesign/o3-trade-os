@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// Faixa azul de destaque no topo das páginas (estilo painel Azify).
+// Faixa grafite de destaque no topo das páginas (marca O3 Trade).
 export function PageHero({ eyebrow, title, children, aside }: {
   eyebrow?: string; title: ReactNode; children?: ReactNode; aside?: ReactNode;
 }) {

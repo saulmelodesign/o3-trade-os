@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/tarefas")({
     view: ["abertas", ...TASK_BUCKETS.map((b) => b.key)].includes(String(s.view)) ? (s.view as View) : undefined,
     resp: typeof s.resp === "string" ? s.resp : undefined,
   }),
-  head: () => ({ meta: [{ title: "Tarefas — Azify Revenue" }] }),
+  head: () => ({ meta: [{ title: "Tarefas — O3 Trade OS" }] }),
   component: Tasks,
 });
 

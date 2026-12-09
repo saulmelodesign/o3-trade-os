@@ -26,9 +26,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/_authenticated/email")({
   head: () => ({
     meta: [
-      { title: "E-mail — Azify Revenue" },
+      { title: "E-mail — O3 Trade OS" },
       { name: "description", content: "Modelos, campanhas e envios de e-mail com consentimento e descadastro." },
-      { property: "og:title", content: "E-mail — Azify Revenue" },
+      { property: "og:title", content: "E-mail — O3 Trade OS" },
       { property: "og:description", content: "Modelos, campanhas e envios de e-mail com consentimento e descadastro." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/agenda")({
   validateSearch: (s: Record<string, unknown>): { period?: string; contactId?: string; dealId?: string; novo?: string } => ({ novo: s.novo as string | undefined, period: s.period as string | undefined, contactId: s.contactId as string | undefined, dealId: s.dealId as string | undefined }),
-  head: () => ({ meta: [{ title: "Agenda — Azify Revenue" }, { name: "description", content: "Agenda dos closers: reuniões, horários livres, convites e lembretes." }] }),
+  head: () => ({ meta: [{ title: "Agenda — O3 Trade OS" }, { name: "description", content: "Agenda dos closers: reuniões, horários livres, convites e lembretes." }] }),
   component: Agenda,
 });
 

@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_authenticated/operacoes")({
     configurar: typeof s.configurar === "string" ? s.configurar : undefined,
     novoCampo: s.novoCampo === "document" ? "document" : undefined,
   }),
-  head: () => ({ meta: [{ title: "Compliance, Jurídico e Onboarding — Azify" }] }),
+  head: () => ({ meta: [{ title: "Compliance, Jurídico e Onboarding — O3 Trade OS" }] }),
   component: Operations,
 });
 const selectClass = "h-9 w-full rounded-lg border bg-background px-2 text-sm";

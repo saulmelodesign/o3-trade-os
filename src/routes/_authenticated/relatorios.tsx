@@ -17,9 +17,9 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_authenticated/relatorios")({
   head: () => ({
     meta: [
-      { title: "Relatórios e forecast — Azify Revenue" },
+      { title: "Relatórios e forecast — O3 Trade OS" },
       { name: "description", content: "Setup, MRR, forecast ponderado e metas por vendedor." },
-      { property: "og:title", content: "Relatórios e forecast — Azify Revenue" },
+      { property: "og:title", content: "Relatórios e forecast — O3 Trade OS" },
       {
         property: "og:description",
         content: "Setup, MRR, forecast ponderado e metas por vendedor.",

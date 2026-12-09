@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/crm/leads/")({
     period: (PERIODS.some((p) => p.value === s.period) ? s.period : "all") as Period,
     page: Math.max(0, Number(s.page) || 0),
   }),
-  head: () => ({ meta: [{ title: "Leads — Azify Revenue" }, { name: "description", content: "Base de leads da empresa." }] }),
+  head: () => ({ meta: [{ title: "Leads — O3 Trade OS" }, { name: "description", content: "Base de leads da empresa." }] }),
   component: Leads,
 });
 

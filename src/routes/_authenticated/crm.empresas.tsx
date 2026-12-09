@@ -10,7 +10,7 @@ import { PageHeading } from "@/components/revenue/page";
 import { CrmTabs } from "@/components/revenue/crm-tabs";
 
 export const Route = createFileRoute("/_authenticated/crm/empresas")({
-  head: () => ({ meta: [{ title: "Empresas — Azify Revenue" }, { name: "description", content: "Empresas dos leads." }] }),
+  head: () => ({ meta: [{ title: "Empresas — O3 Trade OS" }, { name: "description", content: "Empresas dos leads." }] }),
   component: Companies,
 });
 

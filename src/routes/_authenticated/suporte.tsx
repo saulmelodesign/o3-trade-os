@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { sendUrgentNotice, urgentNoticeStatus } from "@/lib/support.functions";
 import { uid } from "@/components/revenue/kit";
 
-const META = { title: "Suporte — Azify Revenue", description: "Grupos de suporte, insights e playbook de problemas em um só lugar." };
+const META = { title: "Suporte — O3 Trade OS", description: "Grupos de suporte, insights e playbook de problemas em um só lugar." };
 export const Route = createFileRoute("/_authenticated/suporte")({
   head: () => ({ meta: [{ title: META.title }, { name: "description", content: META.description }, { property: "og:title", content: META.title }, { property: "og:description", content: META.description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Support,

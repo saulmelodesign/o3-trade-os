@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { getCrmSelectFields } from "@/lib/select-fields.functions";
 
 export const Route = createFileRoute("/_authenticated/paginas")({
-  head: () => ({ meta: [{ title: "Landing pages — Azify Revenue" }, { name: "description", content: "Landing pages, link na bio e eventos com formulário nativo e rastreamento próprio." }] }),
+  head: () => ({ meta: [{ title: "Landing pages — O3 Trade OS" }, { name: "description", content: "Landing pages, link na bio e eventos com formulário nativo e rastreamento próprio." }] }),
   component: Pages,
 });
 

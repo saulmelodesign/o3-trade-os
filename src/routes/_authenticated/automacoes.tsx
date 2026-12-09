@@ -22,7 +22,7 @@ import { listSavedLists } from "@/lib/lists.functions";
 import { emailOverview } from "@/lib/email.functions";
 
 export const Route = createFileRoute("/_authenticated/automacoes")({
-  head: () => ({ meta: [{ title: "Automações — Azify Revenue" }] }),
+  head: () => ({ meta: [{ title: "Automações — O3 Trade OS" }] }),
   component: AutomationsPage,
 });
 

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/cadencias")({
-  head: () => ({ meta: [{ title: "Cadências — Azify Revenue" }, { name: "description", content: "Follow-ups automáticos no WhatsApp com checagens antes de cada envio." }] }),
+  head: () => ({ meta: [{ title: "Cadências — O3 Trade OS" }, { name: "description", content: "Follow-ups automáticos no WhatsApp com checagens antes de cada envio." }] }),
   component: Cadences,
 });
 

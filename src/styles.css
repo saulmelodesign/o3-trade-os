@@ -48,6 +48,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-hero-foreground: var(--hero-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "Manrope", "DM Sans", system-ui, sans-serif;
 }
@@ -55,29 +57,32 @@
 :root {
   --radius: 0.875rem;
 
-  /* Azify Sales Hub palette */
-  --background: oklch(0.981 0.004 255); /* #f7f9fc */
-  --foreground: oklch(0.27 0.04 262); /* #18253d */
+  /* O3 Trade palette — amarelo #FDCA40 + grafite #15181D */
+  --brand: #fdca40;
+  --brand-foreground: #15181d;
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.27 0.04 262);
+  --background: #f7f7f5;
+  --foreground: #15181d;
 
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.27 0.04 262);
+  --card: #ffffff;
+  --card-foreground: #15181d;
 
-  /* #0054E6 Azify blue */
-  --primary: oklch(0.54 0.22 266); /* #2859ef */
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-glow: oklch(0.66 0.17 261);
+  --popover: #ffffff;
+  --popover-foreground: #15181d;
 
-  --secondary: oklch(0.96 0.008 260);
-  --secondary-foreground: oklch(0.23 0.03 265);
+  /* Primário em grafite: o amarelo não tem contraste como texto sobre fundo claro */
+  --primary: #15181d;
+  --primary-foreground: #ffffff;
+  --primary-glow: #fdca40;
 
-  --muted: oklch(0.96 0.008 260);
-  --muted-foreground: oklch(0.62 0.035 260); /* #7a88a0 */
+  --secondary: #f0f0ec;
+  --secondary-foreground: #15181d;
 
-  --accent: oklch(0.95 0.03 262);
-  --accent-foreground: oklch(0.34 0.16 263);
+  --muted: #f0f0ec;
+  --muted-foreground: #6b6f76;
+
+  --accent: #fff4d1;
+  --accent-foreground: #5c4300;
 
   --success: oklch(0.64 0.13 165); /* #12a477 */
   --success-foreground: oklch(0.99 0 0);
@@ -88,50 +93,50 @@
   --destructive: oklch(0.64 0.16 15); /* #df5b68 */
   --destructive-foreground: oklch(0.99 0 0);
 
-  --border: oklch(0.938 0.01 260); /* #e7ecf4 */
-  --input: oklch(0.938 0.01 260);
-  --ring: oklch(0.54 0.22 266);
+  --border: #e6e6e1;
+  --input: #e6e6e1;
+  --ring: #e5ae14;
 
-  --chart-1: oklch(0.54 0.22 266);
-  --chart-2: oklch(0.66 0.17 261);
+  --chart-1: #fdca40;
+  --chart-2: #15181d;
   --chart-3: oklch(0.68 0.15 162);
-  --chart-4: oklch(0.74 0.14 78);
+  --chart-4: #8a8f98;
   --chart-5: oklch(0.6 0.17 290);
 
-  --gradient-primary: linear-gradient(135deg, #0054E6, #5493FF);
-  --gradient-subtle: linear-gradient(180deg, oklch(0.99 0.005 260), oklch(0.96 0.012 263));
-  --shadow-sm: 0 1px 2px rgba(26, 28, 38, 0.04), 0 1px 3px rgba(26, 28, 38, 0.03);
-  --shadow-md: 0 2px 4px rgba(26, 28, 38, 0.04), 0 4px 12px rgba(26, 28, 38, 0.05);
-  --shadow-lg: 0 8px 28px rgba(26, 28, 38, 0.08);
+  --gradient-primary: linear-gradient(135deg, #fdca40, #ffdd7a);
+  --gradient-subtle: linear-gradient(180deg, #fbfbf9, #f2f2ee);
+  --shadow-sm: 0 1px 2px rgba(21, 24, 29, 0.04), 0 1px 3px rgba(21, 24, 29, 0.03);
+  --shadow-md: 0 2px 4px rgba(21, 24, 29, 0.04), 0 4px 12px rgba(21, 24, 29, 0.05);
+  --shadow-lg: 0 8px 28px rgba(21, 24, 29, 0.08);
 
-  --sidebar: oklch(0.22 0.045 265); /* #111c35 */
-  --sidebar-foreground: oklch(0.74 0.04 262);
-  --sidebar-primary: oklch(0.54 0.22 266);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.51 0.21 263);
-  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar: #15181d;
+  --sidebar-foreground: #b4b7bd;
+  --sidebar-primary: #fdca40;
+  --sidebar-primary-foreground: #15181d;
+  --sidebar-accent: #262a31;
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: oklch(1 0 0 / 8%);
-  --gradient-hero: radial-gradient(circle at 75% 20%, oklch(0.55 0.22 263) 0%, transparent 45%), linear-gradient(120deg, oklch(0.3 0.15 265), oklch(0.42 0.22 263) 60%, oklch(0.5 0.21 263));
-  --hero-foreground: oklch(0.99 0 0);
-  --sidebar-ring: oklch(0.51 0.21 263);
+  --gradient-hero: radial-gradient(circle at 80% 15%, rgba(253, 202, 64, 0.28) 0%, transparent 45%), linear-gradient(120deg, #15181d, #1f232a 60%, #2a2e36);
+  --hero-foreground: #ffffff;
+  --sidebar-ring: #fdca40;
 }
 
 .dark {
-  --background: oklch(0.18 0.02 265);
-  --foreground: oklch(0.97 0.005 260);
-  --card: oklch(0.22 0.025 265);
-  --card-foreground: oklch(0.97 0.005 260);
-  --popover: oklch(0.22 0.025 265);
-  --popover-foreground: oklch(0.97 0.005 260);
-  --primary: oklch(0.66 0.17 261);
-  --primary-foreground: oklch(0.18 0.02 265);
-  --primary-glow: oklch(0.75 0.14 261);
-  --secondary: oklch(0.27 0.03 265);
-  --secondary-foreground: oklch(0.97 0.005 260);
-  --muted: oklch(0.27 0.03 265);
-  --muted-foreground: oklch(0.7 0.02 260);
-  --accent: oklch(0.32 0.08 263);
-  --accent-foreground: oklch(0.95 0.04 263);
+  --background: #0f1114;
+  --foreground: #f4f4f2;
+  --card: #171a1f;
+  --card-foreground: #f4f4f2;
+  --popover: #171a1f;
+  --popover-foreground: #f4f4f2;
+  --primary: #fdca40;
+  --primary-foreground: #15181d;
+  --primary-glow: #ffdd7a;
+  --secondary: #22262c;
+  --secondary-foreground: #f4f4f2;
+  --muted: #22262c;
+  --muted-foreground: #9a9ea6;
+  --accent: #3a3218;
+  --accent-foreground: #ffe6a3;
   --success: oklch(0.7 0.16 162);
   --success-foreground: oklch(0.18 0.02 265);
   --warning: oklch(0.78 0.14 78);
@@ -140,15 +145,15 @@
   --destructive-foreground: oklch(0.97 0.005 260);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.66 0.17 261);
-  --sidebar: oklch(0.2 0.025 265);
-  --sidebar-foreground: oklch(0.97 0.005 260);
-  --sidebar-primary: oklch(0.66 0.17 261);
-  --sidebar-primary-foreground: oklch(0.18 0.02 265);
-  --sidebar-accent: oklch(0.27 0.04 268);
-  --sidebar-accent-foreground: oklch(0.95 0.04 263);
+  --ring: #fdca40;
+  --sidebar: #0b0d10;
+  --sidebar-foreground: #f4f4f2;
+  --sidebar-primary: #fdca40;
+  --sidebar-primary-foreground: #15181d;
+  --sidebar-accent: #22262c;
+  --sidebar-accent-foreground: #ffe6a3;
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.66 0.17 261);
+  --sidebar-ring: #fdca40;
 }
 
 @utility eyebrow {

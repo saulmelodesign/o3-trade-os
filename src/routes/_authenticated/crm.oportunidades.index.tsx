@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/crm/oportunidades/")({
     status: s.status === "open" ? "open" : "all",
     view: s.view === "table" ? "table" : "kanban",
   }),
-  head: () => ({ meta: [{ title: "CRM e oportunidades — Azify Revenue" }, { name: "description", content: "Pipeline de oportunidades em quadro ou lista." }, { property: "og:title", content: "CRM e oportunidades — Azify Revenue" }, { property: "og:description", content: "Pipeline de oportunidades." }] }),
+  head: () => ({ meta: [{ title: "CRM e oportunidades — O3 Trade OS" }, { name: "description", content: "Pipeline de oportunidades em quadro ou lista." }, { property: "og:title", content: "CRM e oportunidades — O3 Trade OS" }, { property: "og:description", content: "Pipeline de oportunidades." }] }),
   component: Deals,
 });
 

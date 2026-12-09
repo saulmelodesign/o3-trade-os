@@ -9,15 +9,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AzifyMark } from "@/components/azify-mark";
+import { O3Mark } from "@/components/o3-mark";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Entrar — Azify Sales Hub" },
-      { name: "description", content: "Acesse a plataforma Azify com sua conta." },
+      { title: "Entrar — O3 Trade OS" },
+      { name: "description", content: "Acesse o O3 Trade OS com sua conta." },
     ],
   }),
   component: AuthPage,
@@ -73,10 +73,10 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-[image:var(--gradient-subtle)] p-4">
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-[image:var(--gradient-primary)] text-primary-foreground shadow">
-            <AzifyMark className="h-6 w-6" />
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-brand text-brand-foreground shadow">
+            <O3Mark className="h-5 w-6" />
           </div>
-          <CardTitle>Entrar no Azify</CardTitle>
+          <CardTitle>Entrar no O3 Trade OS</CardTitle>
           <p className="text-xs text-muted-foreground">
             Acesso exclusivo para usuários convidados pelo administrador.
           </p>

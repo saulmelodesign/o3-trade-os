@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/relacionamento")({
-  head: () => ({ meta: [{ title: "Relacionamento — Azify Revenue" }, { name: "description", content: "Onboarding após ganho, renovações e próximos passos dos clientes." }] }),
+  head: () => ({ meta: [{ title: "Relacionamento — O3 Trade OS" }, { name: "description", content: "Onboarding após ganho, renovações e próximos passos dos clientes." }] }),
   component: Relationship,
 });
 

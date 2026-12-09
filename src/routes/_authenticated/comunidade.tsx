@@ -24,7 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export const Route = createFileRoute("/_authenticated/comunidade")({
-  head: () => ({ meta: [{ title: "Comunidade — Azify Revenue" }, { name: "description", content: "Grupos do WhatsApp com conversa, humor, insights, playbook de suporte e membros." }] }),
+  head: () => ({ meta: [{ title: "Comunidade — O3 Trade OS" }, { name: "description", content: "Grupos do WhatsApp com conversa, humor, insights, playbook de suporte e membros." }] }),
   component: Community,
 });
 

@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/crm/leads/$id")({
-  head: () => ({ meta: [{ title: "Contato — Azify Revenue" }, { name: "description", content: "Registro do contato." }] }),
+  head: () => ({ meta: [{ title: "Contato — O3 Trade OS" }, { name: "description", content: "Registro do contato." }] }),
   component: LeadPage,
 });
 

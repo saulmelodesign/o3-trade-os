@@ -22,7 +22,7 @@ import { listConversationInvites } from "@/lib/invites.functions";
 
 export const Route = createFileRoute("/_authenticated/conversas")({
   validateSearch: (s: Record<string, unknown>): { c?: string } => ({ c: typeof s.c === "string" ? s.c : undefined }),
-  head: () => ({ meta: [{ title: "Conversas — Azify Revenue" }, { name: "description", content: "Caixa compartilhada de WhatsApp com filas, notas e assistente." }] }),
+  head: () => ({ meta: [{ title: "Conversas — O3 Trade OS" }, { name: "description", content: "Caixa compartilhada de WhatsApp com filas, notas e assistente." }] }),
   component: Inbox,
 });
 
