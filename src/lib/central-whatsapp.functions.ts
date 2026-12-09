@@ -82,3 +82,23 @@ export const centralWhatsappQr = createServerFn({ method: "POST" })
     await db.from("integrations").update({ last_qr_at: new Date().toISOString() }).eq("id", integration.id);
     return { connected: false, image };
   });
+
+// Remove o número da Gabi: desconecta o celular da instância central e esquece o número salvo.
+export const centralWhatsappDisconnect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => input.extend({ confirm: z.literal(true) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { db, integration } = await central(context, data.tenantId);
+    if (!configured()) throw new Error("Configure ID, token e Client-Token da instância central no servidor");
+    const { disconnectInstance } = await import("./zapi.server");
+    const result = await disconnectInstance();
+    if (!result.ok) throw new Error(`A Z-API recusou a desconexão (${result.status})`);
+    const { error } = await db.from("integrations").update({
+      status: integration.mode === "demo" ? "demo" : "desconectado",
+      paused: true,
+      phone: null,
+      last_error: "Número removido",
+    }).eq("id", integration.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

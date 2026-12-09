@@ -94,6 +94,11 @@ describe("marca nos e-mails", () => {
     expect(h).toContain("Time X");
     expect(h).not.toContain("grupo Azimut");
   });
+  it("cor secundária pinta o título de ajuda; sem valor salvo usa o azul padrão", () => {
+    expect(cleanBrand({ secondaryColor: "azul" }).secondaryColor).toBe("#183c8e");
+    const h = renderSimpleEmail({ text: "oi" }, "", { brand: cleanBrand({ secondaryColor: "#0A3D91" }) });
+    expect(h).toContain('color:#0a3d91">Precisa de ajuda?');
+  });
   it("contraste", () => {
     expect(contrastRatio("#ffffff", "#000000")).toBe(21);
     expect(contrastRatio("#ffffff", "#2859eb")).toBeGreaterThan(4.5);

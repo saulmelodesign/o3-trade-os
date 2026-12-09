@@ -67,7 +67,7 @@ function Settings() {
             </dl>
           </section>}
           {section==='equipe'&&<div className="lg:col-span-2"><TeamSection members={q.data.members} /></div>}
-          {section==='whatsapp'&&<><WhatsAppSection/><CentralWhatsappQrSection/><SellerConnectionsSection/></>}
+          {section==='whatsapp'&&<><CentralWhatsappQrSection/><WhatsAppSection/><SellerConnectionsSection/></>}
           {section==='geral'&&<SiteFormsSection/>}
           {section==='privacidade'&&<PrivacySettingsSection/>}
           {section==='marca'&&<BrandSettingsSection/>}
@@ -131,7 +131,7 @@ function SettingsMenu({ section, onSelect }: { section: string; onSelect: (id: s
     <nav aria-label="Seções de configurações" className="w-full shrink-0 rounded-2xl border bg-card p-3 lg:sticky lg:top-20 lg:w-60">
       {SETTINGS_GROUPS.map((g) => (
         <div key={g.title} className="mb-2 last:mb-0">
-          <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.title}</p>
+          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-foreground">{g.title}</p>
           <ul className="grid gap-0.5">
             {g.items.map(([id, label]) => (
               <li key={id}>

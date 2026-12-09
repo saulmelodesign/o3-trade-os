@@ -75,12 +75,13 @@ function BrandEditor({ initial, canEdit }: { initial: EmailBrand; canEdit: boole
           </div>
           <p className="text-xs text-muted-foreground">PNG ou JPG até 500 KB, de preferência branco ou com fundo transparente: ele aparece sobre a cor principal e sobre a cor escura do rodapé.</p>
         </fieldset>
-        <fieldset className="grid gap-4 sm:grid-cols-3">
-          <legend className="mb-2 text-sm font-semibold sm:col-span-3">Cores</legend>
+        <fieldset className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <legend className="mb-2 text-sm font-semibold sm:col-span-2 xl:col-span-4">Cores</legend>
           <ColorField label="Principal" value={b.primaryColor} onChange={(v) => set({ primaryColor: v })} disabled={!canEdit} hint="Cabeçalho e botão" />
           <ColorField label="Rodapé" value={b.darkColor} onChange={(v) => set({ darkColor: v })} disabled={!canEdit} hint="Fundo do rodapé" />
-          <ColorField label="Destaque" value={b.accentColor} onChange={(v) => set({ accentColor: v })} disabled={!canEdit} hint="Bloco “Precisa de ajuda?”" />
-          {ratio < 4.5 && <p role="alert" className="rounded-lg bg-warning/15 p-2 text-xs sm:col-span-3">Texto branco sobre a cor principal fica difícil de ler (contraste {ratio}:1; o mínimo recomendado é 4,5:1). Escolha um tom mais escuro.</p>}
+          <ColorField label="Destaque" value={b.accentColor} onChange={(v) => set({ accentColor: v })} disabled={!canEdit} hint="Fundo do bloco “Precisa de ajuda?”" />
+          <ColorField label="Secundária" value={b.secondaryColor} onChange={(v) => set({ secondaryColor: v })} disabled={!canEdit} hint="Título do bloco “Precisa de ajuda?”" />
+          {ratio < 4.5 && <p role="alert" className="rounded-lg bg-warning/15 p-2 text-xs sm:col-span-2 xl:col-span-4">Texto branco sobre a cor principal fica difícil de ler (contraste {ratio}:1; o mínimo recomendado é 4,5:1). Escolha um tom mais escuro.</p>}
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold sm:col-span-2">Textos</legend>

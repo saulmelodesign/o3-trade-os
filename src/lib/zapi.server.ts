@@ -102,6 +102,11 @@ export async function getInstanceQr() {
   return zapiGET<{ value?: string; connected?: boolean; error?: string }>("/qr-code/image");
 }
 
+// Desconecta o celular da instância; para usar outro número, basta ler um novo QR Code.
+export async function disconnectInstance() {
+  return zapiGET<{ value?: boolean }>("/disconnect");
+}
+
 export async function getInstanceDevice() {
   return zapiGET<{ phone?: string }>("/device");
 }

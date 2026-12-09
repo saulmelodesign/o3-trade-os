@@ -96,9 +96,9 @@ export const SOCIAL_LINKS = [
 const F = "Arial,Helvetica,sans-serif";
 const GAP = '<tr><td style="height:12px;font-size:1px;line-height:12px">&nbsp;</td></tr>';
 /** Marca usada nos e-mails (Configurações → Marca). Campos vazios usam o padrão O3 Trade. */
-export type EmailBrand = { companyName: string; logoUrl: string; primaryColor: string; darkColor: string; accentColor: string; siteUrl: string; signature: string; tagline: string; social: { label: string; url: string }[] };
+export type EmailBrand = { companyName: string; logoUrl: string; primaryColor: string; darkColor: string; accentColor: string; secondaryColor: string; siteUrl: string; signature: string; tagline: string; social: { label: string; url: string }[] };
 export const DEFAULT_BRAND: EmailBrand = {
-  companyName: "O3 Trade", logoUrl: EMAIL_ORIGIN + EMAIL_LOGO_PATH, primaryColor: "#15181d", darkColor: "#15181d", accentColor: "#fff4d1",
+  companyName: "O3 Trade", logoUrl: EMAIL_ORIGIN + EMAIL_LOGO_PATH, primaryColor: "#15181d", darkColor: "#15181d", accentColor: "#fff4d1", secondaryColor: "#183c8e",
   siteUrl: "https://o3trade.com/", signature: "Equipe O3 Trade", tagline: "", social: SOCIAL_LINKS.map((l) => ({ ...l })),
 };
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -107,11 +107,11 @@ const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+
 /** Normaliza a marca salva: cores só em #RRGGBB, links só https, textos curtos. Inválido → padrão. */
 export function cleanBrand(v: unknown): EmailBrand {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  const color = (k: "primaryColor" | "darkColor" | "accentColor") => (typeof o[k] === "string" && HEX.test(o[k] as string) ? (o[k] as string).toLowerCase() : DEFAULT_BRAND[k]);
+  const color = (k: "primaryColor" | "darkColor" | "accentColor" | "secondaryColor") => (typeof o[k] === "string" && HEX.test(o[k] as string) ? (o[k] as string).toLowerCase() : DEFAULT_BRAND[k]);
   const social = Array.isArray(o.social) ? (o.social as Record<string, unknown>[]).map((x) => ({ label: txt(x?.label, 30), url: httpsUrl(x?.url) })).filter((x) => x.label && x.url).slice(0, 6) : DEFAULT_BRAND.social;
   return {
     companyName: txt(o.companyName, 80) || DEFAULT_BRAND.companyName, logoUrl: httpsUrl(o.logoUrl) || DEFAULT_BRAND.logoUrl,
-    primaryColor: color("primaryColor"), darkColor: color("darkColor"), accentColor: color("accentColor"),
+    primaryColor: color("primaryColor"), darkColor: color("darkColor"), accentColor: color("accentColor"), secondaryColor: color("secondaryColor"),
     siteUrl: httpsUrl(o.siteUrl) || DEFAULT_BRAND.siteUrl, signature: txt(o.signature, 80) || DEFAULT_BRAND.signature,
     tagline: typeof o.tagline === "string" ? txt(o.tagline, 120) : DEFAULT_BRAND.tagline, social,
   };
@@ -127,7 +127,7 @@ export function contrastRatio(a: string, b: string): number {
 export function renderSimpleEmail(b: SimpleEmail, preheader = "", opts: { logoUrl?: string; brand?: EmailBrand } = {}): string {
   const br = opts.brand ?? DEFAULT_BRAND;
   const logo = opts.logoUrl ?? br.logoUrl;
-  const name = escapeHtml(br.companyName), site = escapeHtml(br.siteUrl), P = br.primaryColor, D = br.darkColor, A = br.accentColor;
+  const name = escapeHtml(br.companyName), site = escapeHtml(br.siteUrl), P = br.primaryColor, D = br.darkColor, A = br.accentColor, S = br.secondaryColor;
   const img = b.headerImage && /^https:\/\//i.test(b.headerImage) ? `<tr><td style="padding:0 0 12px"><img src="${escapeHtml(b.headerImage)}" alt="${escapeHtml(b.headerAlt ?? "")}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:20px"></td></tr>` : "";
   const btn = b.buttonLabel && b.buttonUrl && /^https:\/\//i.test(b.buttonUrl) ? `<p style="margin:24px 0 4px"><a href="${escapeHtml(b.buttonUrl)}" style="background:${P};color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:12px;font:700 14px/1 ${F};display:inline-block">${escapeHtml(b.buttonLabel)}</a></p>` : "";
   const paras = (b.text ?? "").split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p style="margin:0 0 18px;font:14px/1.85 ${F};color:#263958">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
@@ -136,7 +136,7 @@ export function renderSimpleEmail(b: SimpleEmail, preheader = "", opts: { logoUr
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;width:100%;background:#f4f6fc"><div style="display:none;font-size:1px;color:#f4f6fc;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">${escapeHtml(preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6fc"><tr><td align="center" style="padding:20px 12px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">`
     + `<tr><td bgcolor="${P}" style="padding:30px 32px 28px;border-radius:22px"><div style="margin:0 0 24px"><a href="${site}" target="_blank" style="display:inline-block"><img src="${escapeHtml(logo)}" alt="${name}" width="111" height="33" style="display:block;border:0;width:111px;height:auto"></a></div><div style="font:700 10px/1.5 ${F};letter-spacing:1.6px;color:#d5e2ff;margin-bottom:10px">${escapeHtml((b.label || `Comunicado ${br.companyName}`).toUpperCase())}</div>${b.title ? `<h1 style="margin:0;font:700 25px/1.4 ${F};letter-spacing:-.6px;color:#ffffff">${escapeHtml(b.title)}</h1>` : ""}</td></tr>${GAP}${img}`
     + `<tr><td bgcolor="#ffffff" style="padding:32px;border-radius:20px">${paras}${btn}</td></tr>${GAP}`
-    + `<tr><td bgcolor="${A}" style="padding:28px 32px;border-radius:20px"><h2 style="margin:0 0 12px;font:700 16px/1.5 ${F};color:#183c8e">Precisa de ajuda?</h2><p style="margin:0;font:14px/1.85 ${F};color:#263958">${escapeHtml(help)}</p></td></tr>${GAP}`
+    + `<tr><td bgcolor="${A}" style="padding:28px 32px;border-radius:20px"><h2 style="margin:0 0 12px;font:700 16px/1.5 ${F};color:${S}">Precisa de ajuda?</h2><p style="margin:0;font:14px/1.85 ${F};color:#263958">${escapeHtml(help)}</p></td></tr>${GAP}`
     + `<tr><td bgcolor="#ffffff" style="padding:26px 32px;border-radius:20px"><p style="margin:0;font:14px/1.9 ${F};color:#263958">Abraços,<br><strong>${escapeHtml(br.signature)}</strong></p></td></tr>${GAP}`
     + `<tr><td align="center" bgcolor="${D}" style="padding:30px 22px;border-radius:22px"><a href="${site}" target="_blank" style="display:inline-block"><img src="${escapeHtml(logo)}" alt="${name}" width="96" style="display:inline-block;border:0;width:96px;height:auto"></a>${br.tagline ? `<p style="font:12px/1.8 ${F};color:#c4d4f2;margin:14px 0 16px">${escapeHtml(br.tagline)}</p>` : `<div style="height:14px"></div>`}<div>${social}</div>${b.footer ? `<p style="font:11px/1.7 ${F};color:#8fa3c9;margin:16px 0 0">${escapeHtml(b.footer)}</p>` : ""}</td></tr>`
     + `</table></td></tr></table></body></html>`;

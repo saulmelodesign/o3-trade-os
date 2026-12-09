@@ -81,3 +81,8 @@
 - O3 Trade OS usa só Z-API (WhatsApp) e Resend (e-mail). Toda a integração com HubSpot (importador, sincronização, tela em Configurações, passo no revenue-worker, campos hs_*/hubspot_id) e o cliente WAPI não usado foram removidos do código. Não reintroduzir HubSpot.
 - As colunas `hubspot_id`, a função `merge_hubspot_sync_state` e dados antigos ainda podem existir no banco; a limpeza opcional está em `supabase/manual/remover-hubspot.sql` (rodar manualmente, com backup).
 - Ambiente de teste sem login: com o segredo PREVIEW_LOGIN_ENABLED=true, a tela /auth entra sozinha como "teste@o3trade-preview.local" (admin de todas as empresas) só em domínios de teste (localhost, id-preview--*, *.lovableproject.com). O domínio publicado continua exigindo login. Tirar o segredo desliga.
+
+## Configurações: número da Gabi e marca (09/12)
+- Menu lateral: títulos dos grupos em negrito. Seção WhatsApp abre com o card "Número da Gabi" (antes do Z-API e das conexões dos vendedores).
+- "Remover número" (`centralWhatsappDisconnect`, só admin, com confirmação): chama `/disconnect` da Z-API na instância central, pausa a integração e apaga `phone`. Outro número entra lendo um novo QR Code.
+- Marca: 4ª cor `secondaryColor` ("Secundária", padrão `#183c8e`) pinta o título "Precisa de ajuda?" do layout padrão; marcas salvas sem ela usam o padrão (`cleanBrand`).
