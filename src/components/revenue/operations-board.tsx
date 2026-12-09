@@ -212,7 +212,7 @@ function Column(
         ) : (
           cards.map((c) => {
             const st = STATUS[c.status] ?? STATUS.open;
-            const owner = (c.owner_id && p.owners.get(c.owner_id)) || (typeof c.values?.responsavel_hubspot === "string" ? c.values.responsavel_hubspot : null);
+            const owner = (c.owner_id && p.owners.get(c.owner_id)) || null;
             return (
               <article
                 key={c.id}

@@ -50,27 +50,18 @@
 - CRM: `listDeals` devolve `compliance` por oportunidade (último caso do processo compliance) e o card mostra o selo; sem acesso ao processo, sem selo. Kanban com movimento otimista, destaque da coluna e rolagem automática (`kanban-drag.tsx`).
 - Novo lead pode criar a oportunidade junto (pipeline padrão); "Nova oportunidade" aceita cadastrar lead novo.
 
-## CRM no modelo do HubSpot (04/12) — migration 0026
-- Propriedades: `crm_select_fields` (da 0025) virou o catálogo de propriedades de todos os tipos (`field_type`, `group_name`, `position`, `required_stage_ids`, `source_label` = coluna do HubSpot, `read_only`). Valores seguem em `crm_select_values` como lista de textos (um item para campo simples; IDs de associação do HubSpot ficam um por item). Formulário público e a tela antiga de seleção filtram só `select`/`multiselect`.
-- Catálogo dos 102 campos da planilha "Importação AzifyOS v1" em `crm-properties-core.ts` (`PRESET_PROPERTIES` + `NATIVE_PROPERTIES`, listas em `OPT`), instalado por `ensureCrmPresets` (chaves fixas, versão em `tenants.settings.crmPropertiesPreset`; subir `PRESET_VERSION` para completar). Validação/formatação: `cleanPropertyValue` / `displayPropertyValue` (testes).
+## Propriedades e páginas de registro (04/12) — migration 0026
+- Propriedades: `crm_select_fields` (da 0025) virou o catálogo de propriedades de todos os tipos (`field_type`, `group_name`, `position`, `required_stage_ids`, `read_only`; `source_label` não é mais usado). Valores seguem em `crm_select_values` como lista de textos (um item para campo simples). Formulário público e a tela antiga de seleção filtram só `select`/`multiselect`.
+- Catálogo de campos padrão em `crm-properties-core.ts` (`PRESET_PROPERTIES` + `NATIVE_PROPERTIES`, listas em `OPT`), instalado por `ensureCrmPresets` (chaves fixas, versão em `tenants.settings.crmPropertiesPreset`; subir `PRESET_VERSION` para completar). Validação/formatação: `cleanPropertyValue` / `displayPropertyValue` (testes).
 - Páginas de contato, empresa e negócio: `components/revenue/record-page.tsx` (RecordShell 3 colunas, RecordHeader com ações rápidas, PropertyCards com edição no campo, "Ver todas as propriedades", ActivityTimeline com abas, AssociationCard). Linha do tempo em `record-timeline.functions.ts`. Campos nativos do contato/empresa: `saveNativeProperty`; do negócio: `updateDeal`.
 - Regra de movimentação do negócio: propriedades com a etapa em `required_stage_ids` (e motivo de perda em Lost) são exigidas por `updateDeal` no servidor; `useDealStageGate` (deal-stage-gate.tsx) abre o modal na página e no kanban.
-- Configurações → Propriedades (`properties-settings.tsx`) e → Importar do HubSpot (`hubspot-import.tsx`, leitor sem dependência `sheet-reader.ts`, servidor `hubspot-import.functions.ts`, regras `hubspot-import-core.ts`). Grava por `hubspot_id` (reimportar atualiza), dedupe por domínio/CNPJ (empresa) e e-mail/telefone (contato), cria opções novas de lista, histórico de etapas pelas colunas "Date entered" e resolve ligações pendentes (empresa ↔ contato/negócio, contato → negócio) quando o outro lado chega.
 - `notes.company_id` (observação direto na empresa).
-- Pipelines do HubSpot no Azify OS: "Azify - Pipeline de vendas", "Parceiros Azify" e "Ação LaaS" (slug da etapa = ID da etapa no HubSpot), ao lado de "Comercial". O importador casa as colunas "Date entered "Etapa (Pipeline)"" pelo pipeline do cabeçalho.
 - Kanban (Negócios e Operações): navegador flutuante `KanbanNavigator` (kanban-drag.tsx) fixo no rodapé, com setas e mini-mapa arrastável.
 
 ## Operações e relatórios (04/12, tarde)
-- Tickets do HubSpot (pipelines Compliance, Jurídico e Onboarding) importados como `process_cases` com `hubspot_id`; as chaves de etapa dos processos batem com as etapas do HubSpot. Ligação: negócio importado pelo `hubspot_id`; senão empresa pelo `hubspot_id`/nome (empresas que faltavam foram criadas). Dono do HubSpot sem usuário no Azify OS fica em `values.responsavel_hubspot`. Tickets de teste ficaram de fora.
 - Kanban de Operações no padrão do CRM (colunas 245px, cartão com selo de situação, empresa, título, oportunidade, prazo e iniciais do responsável). `listProcessCases` devolve `company_name` e `deal_title`. Mover por arraste (com o MoveGate) ou dentro do caso.
 - Filtro "Responsável" do CRM: `OwnerSelect filter` (sem rótulo, altura dos outros filtros).
-- Relatórios → "Reunião Forecast" (padrão; formato do dashboard "Reunião Forecast V2" do HubSpot): regras em `forecast-board-core.ts` (testes), dados em `forecast-board.functions.ts`. Etapas reconhecidas pelo nome ("Reunião agendada", "Proposta enviada"; perdido = `is_lost`), origem agrupada por `sourceGroup`, pipeline de parceiros pelo nome. Metas de Setup/MRR = soma de `sales_goals` do tri; metas de propostas inbound e de parcerias em `tenants.settings.forecastBoard` (botão "Metas do painel", admin/gestor). A aba "Forecast e metas" mantém o relatório anterior.
-
-## Sincronização automática HubSpot → Azify OS (04/12, noite)
-- Motor único do importador em `src/lib/hubspot-import.server.ts` (`loadImportCtx`, `importRow`), usado pela planilha (`hubspot-import.functions.ts`) e pela sincronização. A data de criação do HubSpot vale também ao atualizar (corrige registros criados pela carga).
-- Sincronização: `hubspot-sync.server.ts` (API do HubSpot com o segredo `HUBSPOT_PRIVATE_APP_TOKEN`, app privado só leitura), regras puras em `hubspot-sync-core.ts` (testes). Roda no revenue-worker em fatias de 30s com trava (`lockedUntil`); estado em `tenants.settings.hubspotSync` (gravado relendo as configurações, só essa chave). Cada volta: empresas → contatos → negócios pela busca ordenada por data de modificação; a primeira traz tudo, as seguintes só o que mudou desde o início da volta anterior, a cada 15 min. Negócios ganham contatos/empresa principal pela API de associações v4 e o histórico pelas propriedades `hs_v2_date_entered_<etapa>`.
-- Mapeamento: propriedades padrão pelo nome interno (`EXPLICIT`), as demais pelo rótulo (mesmo `autoMap` da planilha); etapa e pipeline pelo nome; proprietário pelo e-mail/nome do usuário ativo.
-- Tela: Configurações → Importar do HubSpot → card "Sincronização automática" (`hubspot-sync.tsx`; ligar, testar, sincronizar agora, pausar, recomeçar). Quem liga é o autor do histórico de etapas. Tickets ainda não entram na sincronização.
+- Relatórios → "Reunião Forecast" (padrão): regras em `forecast-board-core.ts` (testes), dados em `forecast-board.functions.ts`. Etapas reconhecidas pelo nome ("Reunião agendada", "Proposta enviada"; perdido = `is_lost`), origem agrupada por `sourceGroup`, pipeline de parceiros pelo nome. Metas de Setup/MRR = soma de `sales_goals` do tri; metas de propostas inbound e de parcerias em `tenants.settings.forecastBoard` (botão "Metas do painel", admin/gestor). A aba "Forecast e metas" mantém o relatório anterior.
 
 ## Desempenho (05/12)
 - `nav-counts` não entra na atualização ao vivo (custava `support_group_activity`, ~0,7s, a cada mensagem em cada aba): atualiza a cada 60s.
@@ -78,8 +69,6 @@
 - Reunião Forecast: contatos só dos últimos 200 dias, histórico e origem buscados em paralelo, cache de 5 min no navegador.
 - Contador do menu (`navCounts`) não usa mais `support_group_activity`: lê a última mensagem recebida de cada conversa de grupo de suporte pelo índice (cliente do servidor, após checar acesso).
 - Visão geral: média de pontuação busca só pontuações > 0 e divide pelo total de contatos.
-- Sincronização liga `ctx.skipPending` (ordem empresas → contatos → negócios dispensa resolver ligações pendentes).
-- Importador/sincronização: `ctx.memo` guarda campos, nomes de donos e IDs do HubSpot já achados; a sincronização pré-carrega por página (`prefetchHubspot`) os registros existentes e as ligações.
 
 ## Fórum de Clientes (07/12) — migration 0028
 - Modelo da planilha "Azify_Forum_de_Clientes" dentro do app em `/forum` (menu "Fórum de Clientes"). Tabelas `forum_partners`, `forum_occurrences` (Base tratada), `forum_evidence` (Evidências), `forum_themes` (Temas relevantes), `forum_reports` (report executivo) e `forum_runs` (controle de processamento); RLS de membro + RESTRICTIVE sem vendedor. Parâmetros (listas, faixas da matriz, hora/dias da sessão) em `tenants.settings.forum`.
@@ -91,3 +80,7 @@
 ## Perfil do usuário e Configurações (07/12)
 - Nome e foto do usuário logado: `src/lib/profile.functions.ts` (getMyProfile, saveMyProfile, uploadMyAvatar, removeMyAvatar — só a linha de `profiles` com id = claims.sub; foto em `brand-assets/avatars/<user>`), hook `useMyProfile`. O topo do app mostra foto/nome do usuário + papel · empresa (não mais o nome da empresa como se fosse o usuário).
 - Configurações usa menu lateral em grupos (`SETTINGS_GROUPS` em configuracoes.tsx) no lugar das abas; `?tab=` continua abrindo a seção. "Minha conta" = Perfil (`profile-settings.tsx`) + senha (`AccountSettings`). Engrenagem duplicada do topo removida (fica só a do menu lateral); "Minha conta" do menu do usuário abre `/configuracoes?tab=conta`.
+
+## Integrações (09/12)
+- O3 Trade OS usa só Z-API (WhatsApp) e Resend (e-mail). Toda a integração com HubSpot (importador, sincronização, tela em Configurações, passo no revenue-worker, campos hs_*/hubspot_id) e o cliente WAPI não usado foram removidos do código. Não reintroduzir HubSpot.
+- As colunas `hubspot_id`, a função `merge_hubspot_sync_state` e dados antigos ainda podem existir no banco; a limpeza opcional está em `supabase/manual/remover-hubspot.sql` (rodar manualmente, com backup).

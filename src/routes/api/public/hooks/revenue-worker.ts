@@ -1,4 +1,4 @@
-// Worker do Azify Revenue (cron a cada minuto): jobs, fila de envio, playbook diário e sincronização do HubSpot.
+// Worker do O3 Trade OS (cron a cada minuto): jobs, fila de envio de WhatsApp (Z-API), fila de e-mail (Resend) e playbook diário.
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
@@ -18,19 +18,11 @@ export const Route = createFileRoute("/api/public/hooks/revenue-worker")({
         const { processEmailQueue } = await import("@/lib/email.server");
         const emails = await processEmailQueue(30);
         await (await import("@/lib/email.server")).promoteScheduledCampaigns();
-        // HubSpot → Azify OS em fatias de até 30s (trava própria evita duas execuções juntas)
-        let hubspot: { tenants: number } | { error: string } = { tenants: 0 };
-        try {
-          hubspot = await (await import("@/lib/hubspot-sync.server")).runHubspotSyncTick(30_000);
-        } catch (e) {
-          hubspot = { error: (e as Error).message };
-        }
         return Response.json({
           ok: true,
           jobs: jobs.length,
           outbox: outbox.length,
           emails: emails.length,
-          hubspot,
         });
       },
     },

@@ -1,5 +1,5 @@
 /**
- * Painel "Reunião Forecast" (formato do dashboard do HubSpot): regras puras.
+ * Painel "Reunião Forecast": regras puras.
  * Tudo é calculado a partir da mesma população de negócios, contatos, histórico de etapas
  * e casos de onboarding, no fuso da empresa. Semanas começam na segunda-feira.
  */
@@ -108,7 +108,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   outro: "Outro",
 };
 
-/** Etapas pelo nome (os pipelines do HubSpot usam nomes, não chaves). */
+/** Etapas reconhecidas pelo nome (os pipelines usam nomes, não chaves). */
 export const isScheduledStage = (n: string) => /reuni[aã]o agendada/i.test(n);
 export const isProposalStage = (n: string) => /proposta enviada/i.test(n);
 export const isPartnerPipeline = (n: string) => /parceir/i.test(n);
@@ -237,7 +237,7 @@ export function buildBoard(i: BoardInput) {
     });
 
   // ---------- Inbound ----------
-  // HubSpot: origem do lead = Inbound ou vazia
+  // Origem do lead = Inbound ou vazia
   const inboundContacts = i.contacts
     .filter((c) => !c.source || sourceGroup(c.source) === "inbound")
     .map((c) => day(c.created_at));
@@ -255,7 +255,7 @@ export function buildBoard(i: BoardInput) {
       1,
     ),
     contactsQuarter: quarterCompare(inboundContacts, today),
-    // HubSpot "Negócios agendados x Semana": negócios inbound do pipeline de vendas pela data de criação
+    // "Negócios agendados x Semana": negócios inbound do pipeline de vendas pela data de criação
     scheduled: weeklyStack(
       inboundDeals.map((d) => ({ day: day(d.created_at), group: owner(d) })),
       weeks,
@@ -284,12 +284,12 @@ export function buildBoard(i: BoardInput) {
       ).current,
       goal: i.goals.proposals ?? 110,
     },
-    // HubSpot: negócios inbound criados no trimestre; SQL = entraram em Proposta / entraram em Reunião agendada
+    // Negócios inbound criados no trimestre; SQL = entraram em Proposta / entraram em Reunião agendada
     sqlRate: ratio(
       inQ.filter((d) => proposals.has(d.id)).length,
       inQ.filter((d) => scheduled.has(d.id)).length,
     ),
-    // HubSpot: 1 − (entraram em Reunião realizada / entraram em Reunião agendada)
+    // No-show: 1 − (entraram em Reunião realizada / entraram em Reunião agendada)
     noShow: (() => {
       const den = inQ.filter((d) => scheduled.has(d.id)).length;
       const done = inQ.filter((d) => realized.has(d.id)).length;

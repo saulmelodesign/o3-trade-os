@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-// Ações rápidas do cabeçalho do registro (Observação, E-mail, Reunião), como os botões do HubSpot.
+// Ações rápidas do cabeçalho do registro (Observação, E-mail, Reunião).
 
 export function NoteComposer({ target, onDone }: { target: { contactId?: string | null; dealId?: string | null; companyId?: string | null }; onDone: () => void }) {
   const tenant = useActiveTenant();

@@ -27,8 +27,6 @@ import { SenderSettings } from "./email";
 import { checkConnection, ensureIntegration, opsOverview, rotateWebhookSecret, runWorkerNow, saveConversionNotify, setBudget } from "@/lib/revenue.functions";
 import { NotificationsSettingsSection } from "@/components/revenue/notifications-settings";
 import { PropertiesSettings } from "@/components/revenue/properties-settings";
-import { HubspotImport } from "@/components/revenue/hubspot-import";
-import { HubspotSync } from "@/components/revenue/hubspot-sync";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; entity?: "contact" | "company" | "deal" } => ({
@@ -76,7 +74,6 @@ function Settings() {
           {section==='email'&&<div className="lg:col-span-2"><SenderSettings/></div>}
           {section==='operacao'&&<OpsSection/>}
           {section==='propriedades'&&<PropertiesSettings initialEntity={search.entity} stages={q.data.stages.map(s=>({id:s.id,name:s.name,pipeline_id:s.pipeline_id}))}/>}
-          {section==='importar'&&<><HubspotSync/><HubspotImport/></>}
           {section==='pipeline'&&<QuarterGoalsSection/>}
           {section==='notificacoes'&&<NotificationsSettingsSection/>}
           {section==='pipeline'&&<section className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
@@ -126,7 +123,7 @@ const SETTINGS_GROUPS: { title: string; items: [string, string][] }[] = [
   { title: "Sua conta", items: [["conta", "Minha conta"]] },
   { title: "Empresa", items: [["geral", "Geral e site"], ["marca", "Marca"], ["equipe", "Usuários"], ["privacidade", "Privacidade e LGPD"], ["notificacoes", "Notificações"]] },
   { title: "Canais", items: [["whatsapp", "WhatsApp"], ["email", "E-mail"]] },
-  { title: "Vendas e CRM", items: [["pipeline", "Pipeline e metas"], ["propriedades", "Propriedades"], ["importar", "HubSpot"]] },
+  { title: "Vendas e CRM", items: [["pipeline", "Pipeline e metas"], ["propriedades", "Propriedades"]] },
   { title: "Inteligência", items: [["assistente", "Assistente inteligente"], ["operacao", "Operação e consumo"]] },
 ];
 function SettingsMenu({ section, onSelect }: { section: string; onSelect: (id: string) => void }) {

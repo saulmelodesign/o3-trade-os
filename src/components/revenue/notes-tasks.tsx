@@ -38,7 +38,7 @@ export function NotesBox({ notes, target }: { notes: Note[]; target: Target }) {
         <ul className="space-y-2">
           {notes.map((n) => (
             <li key={n.id} className="rounded-lg border bg-muted/30 p-3 text-sm">
-              {n.body.length>900?<details><summary className="cursor-pointer font-medium">{n.body.startsWith("Importado do HubSpot")?"Dados importados do HubSpot":"Anotação completa"}</summary><p className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words">{n.body.replaceAll("\\n","\n")}</p></details>:<p className="whitespace-pre-wrap break-words">{n.body}</p>}
+              {n.body.length>900?<details><summary className="cursor-pointer font-medium">Anotação completa</summary><p className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words">{n.body.replaceAll("\\n","\n")}</p></details>:<p className="whitespace-pre-wrap break-words">{n.body}</p>}
               <p className="mt-1 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleString("pt-BR")}</p>
             </li>
           ))}

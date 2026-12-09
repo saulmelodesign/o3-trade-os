@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/crm/empresa/$id")({
   component: CompanyPage,
 });
 
-type Company = { id: string; name: string; domain: string | null; segment: string | null; employees: number | null; description: string | null; created_at: string; cnpj?: string | null; legal_name?: string | null; city?: string | null; state?: string | null; hubspot_id?: string | null };
+type Company = { id: string; name: string; domain: string | null; segment: string | null; employees: number | null; description: string | null; created_at: string; cnpj?: string | null; legal_name?: string | null; city?: string | null; state?: string | null };
 
 function CompanyPage() {
   const tenant = useActiveTenant();
@@ -49,7 +49,6 @@ function CompanyPage() {
     state: { value: c.state ?? "" },
     employees: { value: c.employees == null ? "" : String(c.employees) },
     description: { value: c.description ?? "" },
-    hubspot_id: { value: c.hubspot_id ?? "" },
     created_at: { value: c.created_at, display: new Date(c.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) },
   };
   async function onSaveNative(key: string, value: string) {

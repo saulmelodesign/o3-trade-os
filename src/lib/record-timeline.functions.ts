@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { idSchema } from "./ids";
 
-// Linha do tempo do registro (aba Atividades, estilo HubSpot): junta observações, tarefas,
+// Linha do tempo do registro (aba Atividades): junta observações, tarefas,
 // e-mails, conversas de WhatsApp, reuniões, formulários, mudanças de etapa e demais atividades.
 
 export type TimelineKind = "note" | "task" | "email" | "whatsapp" | "meeting" | "form" | "stage" | "activity";

@@ -15,8 +15,8 @@ describe("presets do pack", () => {
 });
 
 describe("conversão do site", () => {
-  it("mapeia formulário HubSpot (nome + sobrenome, prefixo 0-1/)", () => {
-    const l = mapSiteFormFields({ "0-1/firstname": "Ana", "0-1/lastname": "Souza", "0-1/email": "ana@x.com", "0-1/phone": "+55 11 99999-0000", "0-1/company": "Atlas", "0-1/cargo_atual": "CFO" });
+  it("mapeia formulário com nome e sobrenome separados", () => {
+    const l = mapSiteFormFields({ firstname: "Ana", lastname: "Souza", email: "ana@x.com", phone: "+55 11 99999-0000", company: "Atlas", cargo_atual: "CFO" });
     expect(l).toEqual({ name: "Ana Souza", email: "ana@x.com", phone: "+55 11 99999-0000", company: "Atlas", role: "CFO" });
   });
   it("cria oportunidade só sem outra em aberto", () => {

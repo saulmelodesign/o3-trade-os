@@ -42,7 +42,7 @@ describe("forecast board", () => {
     expect(weekOf("2026-11-30")).toBe("2026-11-30");
     expect(lastWeeks("2026-12-04", 3)).toEqual(["2026-11-16", "2026-11-23", "2026-11-30"]);
   });
-  it("agrupa origens do HubSpot", () => {
+  it("agrupa origens do lead", () => {
     expect(sourceGroup("Inbound")).toBe("inbound");
     expect(sourceGroup("lp-azify-baas")).toBe("inbound");
     expect(sourceGroup("Parcerias")).toBe("parcerias");
@@ -130,7 +130,7 @@ describe("forecast board", () => {
     expect(b.forecast.partner.count).toBe(1);
     expect(b.inbound.proposals.total).toBe(1);
     expect(b.inbound.proposalGoal).toEqual({ value: 1, goal: 10 });
-    // agendou e foi direto para proposta, sem passar por "Reunião realizada": conta como no-show no cálculo do HubSpot
+    // agendou e foi direto para proposta, sem passar por "Reunião realizada": conta como no-show
     expect(b.inbound.noShow).toMatchObject({ num: 1, den: 1, value: 100 });
     expect(b.inbound.sqlRate).toMatchObject({ num: 1, den: 1, value: 100 });
   });

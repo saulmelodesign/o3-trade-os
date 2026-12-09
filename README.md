@@ -10,7 +10,7 @@
 
 
 
-Aplicativo de sales enablement que conecta vendedores, gestores e clientes em uma única plataforma, integrando ferramentas de venda ao HubSpot para dar visibilidade ao vendedor sobre o comportamento do cliente e sugerir follow-ups no momento certo.
+Aplicativo de sales enablement que conecta vendedores, gestores e clientes em uma única plataforma, integrando WhatsApp (Z-API) e e-mail (Resend) para dar visibilidade ao vendedor sobre o comportamento do cliente e sugerir follow-ups no momento certo.
 
 
 

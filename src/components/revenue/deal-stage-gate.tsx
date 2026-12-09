@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// Regra de movimentação do negócio (estilo HubSpot): ao mudar de etapa, se a etapa exige propriedades
+// Regra de movimentação do negócio: ao mudar de etapa, se a etapa exige propriedades
 // ainda vazias (ou o motivo de perda, em Lost), abre um modal com esses campos e só então move.
 
 type Stage = { id: string; name: string; is_lost?: boolean | null };

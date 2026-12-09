@@ -161,10 +161,8 @@
     if (t && t !== 'submit' && b.tagName !== 'BUTTON') return;
     if (t === 'button' && !/enviar|send|submit|quero|falar|cadastr|solicit|continuar/i.test(b.innerText || b.value || '')) return;
     var p = prep(f); if (!p || !Object.keys(p.fields).some(function (k) { return /@/.test(p.fields[k]) || /^[+0-9 ().-]{10,}$/.test(p.fields[k]); })) return;
-    setTimeout(function () { if (!sent[p.id] && f.checkValidity() && !f.querySelector('[aria-invalid=true],.hs-error-msg,.hsfc-ErrorAlert,.error:not(:empty)')) send(p); }, 2500);
+    setTimeout(function () { if (!sent[p.id] && f.checkValidity() && !f.querySelector('[aria-invalid=true],.error:not(:empty)')) send(p); }, 2500);
   }, true);
-  window.addEventListener('message', function (e) { var d = e.data; if (d && d.type === 'hsFormCallback' && d.eventName === 'onFormSubmitted' && pending) send(pending); });
-  window.addEventListener('hs-form-event:on-submission:success', function () { if (pending) send(pending); });
   var controller = new AbortController(), timeout = setTimeout(function () { controller.abort(); }, 6000);
   fetch(base + '/config/' + encodeURIComponent(key), { signal: controller.signal }).then(function (r) { if (!r.ok) throw new Error('config'); return r.json(); }).then(function (c) {
     if (!c || !c.cookie_banner || !c.data_protection) throw new Error('config');

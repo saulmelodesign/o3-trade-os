@@ -61,7 +61,7 @@ function LeadPage() {
   const mail = ids.find((i) => i.channel === "email")?.normalized_value ?? "";
   const phone = ids.find((i) => i.channel === "phone")?.normalized_value ?? "";
   const whats = ids.find((i) => i.channel === "whatsapp")?.normalized_value ?? "";
-  const extra = c as unknown as { hubspot_id?: string | null; opted_out_at?: string | null };
+  const extra = c as unknown as { opted_out_at?: string | null };
   const ownerOpts = (owners.data ?? []).map((o) => ({ value: o.id, label: o.name }));
   const native: Record<string, NativeValue> = {
     name: { value: c.name },
@@ -74,7 +74,6 @@ function LeadPage() {
     score: { value: String(c.score ?? 0) },
     opted_out: { value: extra.opted_out_at ? "true" : "false", display: extra.opted_out_at ? "Sim" : "Não" },
     source_first: { value: c.source_first ?? "" },
-    hubspot_id: { value: extra.hubspot_id ?? "" },
     created_at: { value: c.created_at, display: new Date(c.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) },
   };
   async function onSaveNative(key: string, value: string) {

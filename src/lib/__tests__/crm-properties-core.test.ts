@@ -7,11 +7,13 @@ import {
 const opts = (xs: string[]) => xs.map((x, i) => ({ internal_name: `o${i}`, label: x }));
 
 describe("catálogo da planilha", () => {
-  it("cobre os 102 campos: 35 de contato, 50 de negócio (9 datas de etapa calculadas) e 17 de empresa", () => {
-    const count = (e: "contact" | "deal" | "company") => PRESET_PROPERTIES.filter((p) => p.entity === e).length + NATIVE_PROPERTIES[e].filter((n) => n.hubspot).length;
-    expect(count("contact")).toBe(35);
-    expect(count("deal") + 9).toBe(50);
-    expect(count("company") - 2).toBe(17); // + número de funcionários e descrição, que já existiam
+  it("catálogo padrão: 19 campos de contato, 25 de negócio e 3 de empresa, sem campos de integração externa", () => {
+    const count = (e: "contact" | "deal" | "company") => PRESET_PROPERTIES.filter((p) => p.entity === e).length;
+    expect(count("contact")).toBe(19);
+    expect(count("deal")).toBe(25);
+    expect(count("company")).toBe(3);
+    const keys = [...PRESET_PROPERTIES.map((p) => p.key), ...Object.values(NATIVE_PROPERTIES).flat().map((n) => n.key)];
+    expect(keys.filter((k) => k.startsWith("hs_") || k === "hubspot_id")).toEqual([]);
   });
   it("chaves únicas por objeto e listas com opções", () => {
     for (const e of ["contact", "deal", "company"]) {
@@ -50,7 +52,7 @@ describe("cleanPropertyValue", () => {
 });
 
 describe("apoio à importação", () => {
-  it("datas do HubSpot em hora de São Paulo", () => {
+  it("datas sem fuso em hora de São Paulo", () => {
     expect(parseDateTimeLoose("2026-11-28 18:33:00")).toBe("2026-11-28T21:33:00.000Z");
   });
   it("números no formato brasileiro e americano", () => {

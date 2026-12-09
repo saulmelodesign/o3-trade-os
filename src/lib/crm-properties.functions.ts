@@ -9,7 +9,7 @@ import {
   missingForStage, onlyDigits, slugKey, ufFrom, validCnpj, type CrmEntity, type PropertyType,
 } from "./crm-properties-core";
 
-// Propriedades do CRM (painel estilo HubSpot): definição dos campos, valores por registro,
+// Propriedades do CRM: definição dos campos, valores por registro,
 // campos nativos editáveis no mesmo painel e regra de campos exigidos por etapa do negócio.
 
 type DB = SupabaseClient<Database>;
@@ -46,7 +46,7 @@ async function recordExists(tenantId: string, entity: CrmEntity, id: string) {
   if (!r.data) throw new Error("Registro não encontrado nesta empresa");
 }
 
-/** Instala ou completa os campos da planilha do HubSpot sem duplicar (chaves fixas). */
+/** Instala ou completa os campos padrão sem duplicar (chaves fixas). */
 export async function ensureCrmPresets(tenantId: string) {
   const a = await admin();
   const t = await a.from("tenants").select("settings").eq("id", tenantId).single(); fail(t.error);
@@ -63,7 +63,7 @@ export async function ensureCrmPresets(tenantId: string) {
   for (const p of PRESET_PROPERTIES) {
     pos += 10;
     const found = existing.data?.find((f) => f.entity_type === p.entity && f.internal_name === p.key);
-    const base = { field_type: p.type, group_name: p.group, position: pos, source_label: p.hubspot ?? null, read_only: !!p.readOnly };
+    const base = { field_type: p.type, group_name: p.group, position: pos, source_label: null, read_only: !!p.readOnly };
     let id = found?.id;
     if (found) {
       const r = await db.from("crm_select_fields").update({ ...base, field_type: found.field_type === "select" && p.type !== "multiselect" ? found.field_type : base.field_type, multiple: p.type === "multiselect" }).eq("id", found.id); fail(r.error);

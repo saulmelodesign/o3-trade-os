@@ -209,9 +209,9 @@ export function mapSiteFormFields(fields: Record<string, unknown>): SiteFormLead
   for (const [k, v] of Object.entries(fields)) {
     if (typeof v !== "string" && typeof v !== "number") continue;
     const val = String(v).trim();
-    if (val) norm[k.toLowerCase().replace(/^\d+-\d+\//, "").replace(/[\[\]]/g, "").trim()] = val.slice(0, 300);
+    if (val) norm[k.toLowerCase().replace(/[\[\]]/g, "").trim()] = val.slice(0, 300);
   }
-  // HubSpot e similares separam nome e sobrenome
+  // Formulários que separam nome e sobrenome
   const first = norm.firstname ?? norm.first_name ?? norm.primeiro_nome;
   const last = norm.lastname ?? norm.last_name ?? norm.sobrenome;
   if (first && !norm.name) norm.name = [first, last].filter(Boolean).join(" ");

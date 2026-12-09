@@ -105,7 +105,7 @@ export const getForecastBoard = createServerFn({ method: "POST" })
           .range(a, b) as never,
     );
     const originP = (async () => {
-      // Origem do contato: propriedade "Origem do lead" (importada do HubSpot); sem ela, a origem do cadastro.
+      // Origem do contato: propriedade "Origem do lead"; sem ela, a origem do cadastro.
       const originField = await db
         .from("crm_select_fields")
         .select("id")
@@ -250,11 +250,9 @@ export const getForecastBoard = createServerFn({ method: "POST" })
       created_at: c.created_at,
       source:
         contactOrigin.get(c.id) ??
-        (c.source_first && c.source_first !== "HubSpot"
-          ? c.source_first
-          : c.source_last && c.source_last !== "HubSpot"
-            ? c.source_last
-            : null),
+        c.source_first ??
+        c.source_last ??
+        null,
     }));
 
     // Implantação: casos abertos do processo de Onboarding.
@@ -278,15 +276,23 @@ export const getForecastBoard = createServerFn({ method: "POST" })
         ? await db.from("companies").select("id,name").eq("tenant_id", t).in("id", coIds)
         : { data: [] as { id: string; name: string }[] };
       const coName = new Map((cos.data ?? []).map((c) => [c.id, c.name]));
+      const ownerIds = [
+        ...new Set((cases.data ?? []).map((c) => c.owner_id).filter(Boolean)),
+      ] as string[];
+      const owners = ownerIds.length
+        ? await db.from("profiles").select("id,display_name,email").in("id", ownerIds)
+        : { data: [] as { id: string; display_name: string | null; email: string | null }[] };
+      const ownerName = new Map(
+        (owners.data ?? []).map((o) => [o.id, o.display_name || o.email || null]),
+      );
       const label = new Map(def.stages.map((s) => [s.key, s.label]));
       onboarding = (cases.data ?? []).map((c) => {
-        const v = (c.values ?? {}) as Record<string, unknown>;
         return {
           title: c.title as string,
           company_name: c.company_id ? (coName.get(c.company_id as string) ?? null) : null,
           stage_label: label.get(c.stage_key as string) ?? (c.stage_key as string),
           created_at: c.created_at as string,
-          owner: typeof v.responsavel_hubspot === "string" ? v.responsavel_hubspot : null,
+          owner: c.owner_id ? (ownerName.get(c.owner_id as string) ?? null) : null,
           products: null,
         };
       });

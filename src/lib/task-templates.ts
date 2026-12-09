@@ -1,4 +1,4 @@
-/** Modelos iniciais derivados dos títulos recorrentes das tarefas da Azify no HubSpot. */
+/** Modelos iniciais de tarefa (títulos recorrentes do time comercial). */
 export type TaskTemplate = { id: string; title: string; group: string; dueDays: number };
 
 export const TASK_TEMPLATES: TaskTemplate[] = [

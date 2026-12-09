@@ -593,7 +593,7 @@ export const updateDeal = createServerFn({ method: "POST" })
     const patch: Database["public"]["Tables"]["deals"]["Update"] = { updated_at: new Date().toISOString() };
     if(data.ownerId!==undefined){const m=await sb.from('memberships').select('user_id').eq('tenant_id',data.tenantId).eq('user_id',data.ownerId).eq('status','active').single();if(m.error||!m.data)throw new Error('Escolha um responsável ativo da plataforma');const p=await sb.from('profiles').select('display_name,email').eq('id',data.ownerId).maybeSingle();patch.owner_id=data.ownerId;patch.owner_name=p.data?.display_name||p.data?.email||'Usuário da plataforma';}
     if (data.stageId) {
-      // Regra de movimentação (estilo HubSpot): campos exigidos pela etapa de destino precisam estar preenchidos.
+      // Regra de movimentação: campos exigidos pela etapa de destino precisam estar preenchidos.
       const { dealStageMissing } = await import("./crm-properties.functions");
       const missing = await dealStageMissing(data.tenantId, data.id, data.stageId);
       if (missing.length) throw new Error(`Preencha antes de mover: ${missing.map((f) => f.label).join(", ")}`);

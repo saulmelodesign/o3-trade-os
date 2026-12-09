@@ -12,7 +12,9 @@ async function central(context: unknown, tenantId: string) {
   if (roleError || !admin) throw new Error("Somente o administrador conecta o número da Gabi");
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data: tenant, error: tenantError } = await db.from("tenants").select("slug,is_demo").eq("id", tenantId).single();
-  if (tenantError || tenant?.slug !== "azify" || tenant.is_demo) throw new Error("A instância central da Gabi pertence à empresa Azify");
+  // As credenciais Z-API do servidor valem para uma única empresa: a de CENTRAL_TENANT_SLUG, se definido; nunca a demo.
+  const owner = process.env.CENTRAL_TENANT_SLUG?.trim();
+  if (tenantError || !tenant || tenant.is_demo || (owner && tenant.slug !== owner)) throw new Error("A instância central do WhatsApp pertence a outra empresa");
   const { data: integration, error } = await db.from("integrations")
     .select("id,mode,status,phone,last_qr_at,last_error")
     .eq("tenant_id", tenantId).eq("is_central", true).order("created_at").limit(1).maybeSingle();

@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-// Página de registro no modelo do HubSpot: coluna de propriedades à esquerda (cartões por grupo,
+// Página de registro: coluna de propriedades à esquerda (cartões por grupo,
 // edição no próprio campo), abas Visão geral / Atividades no centro e associações à direita.
 
 // ---------- layout ----------

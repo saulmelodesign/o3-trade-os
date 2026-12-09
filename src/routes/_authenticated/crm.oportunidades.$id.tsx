@@ -49,7 +49,6 @@ function DealPage() {
   const company = d.company as { id: string; name: string; domain: string | null; segment: string | null } | null;
   const primary = d.primary as Primary;
   const stage = d.stage as { id: string; name: string } | null;
-  const extra = d as unknown as { hubspot_id?: string | null };
   const primaryMail = primary?.identities.find((i) => i.channel === "email")?.normalized_value ?? "";
   const ownerOpts = (owners.data ?? []).map((o) => ({ value: o.id, label: o.name }));
   const contacts = d.contacts.flatMap((x) => { const c = x.contact as { id: string; name: string; role: string | null } | null; return c ? [{ ...c, primary: x.is_primary }] : []; });
@@ -70,7 +69,6 @@ function DealPage() {
     owner_id: { value: d.owner_id ?? "", display: ownerOpts.find((o) => o.value === d.owner_id)?.label ?? d.owner_name ?? "Nenhum proprietário", options: ownerOpts },
     source: { value: d.source ?? "", options: withCurrent(OPT.origem, d.source) },
     loss_reason: { value: d.loss_reason ?? "", options: withCurrent(OPT.motivoPerdido, d.loss_reason) },
-    hubspot_id: { value: extra.hubspot_id ?? "" },
     created_at: { value: d.created_at, display: new Date(d.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) },
   };
   async function onSaveNative(key: string, value: string) {

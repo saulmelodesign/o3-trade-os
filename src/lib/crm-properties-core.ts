@@ -1,4 +1,4 @@
-// Propriedades do CRM no modelo do HubSpot: catálogo dos campos da planilha "Importação AzifyOS v1",
+// Propriedades do CRM: catálogo de campos padrão,
 // tipos, validação e formatação. Valores de campos personalizados são guardados como lista de textos
 // (um item para campos simples) em crm_select_values; campos "nativos" ficam nas colunas do registro.
 
@@ -36,8 +36,6 @@ export type PresetProperty = {
   type: PropertyType;
   group: string;
   options?: string[];
-  /** Nome da coluna na exportação do HubSpot (para o importador). */
-  hubspot?: string;
   /** Texto de ajuda (o banco limita o rótulo a 120 caracteres). */
   description?: string;
   readOnly?: boolean;
@@ -80,137 +78,118 @@ export function lifecycleKey(v: string | null | undefined) {
   return LIFECYCLE_ALIASES[n] ?? LIFECYCLE.find((x) => fold(x.label) === n || x.key === n)?.key ?? null;
 }
 
-// ---------- catálogo (planilha "Importação AzifyOS v1") ----------
+// ---------- catálogo ----------
 const G = {
-  cQual: "Qualificação", cProd: "Produtos", cConv: "Conversão", cHub: "Importação do HubSpot",
-  dAbout: "Sobre este negócio", dQual: "Qualificação", dProj: "Projeções", dComp: "Compliance e contrato", dLost: "Perda e retorno", dDates: "Datas das etapas", dHub: "Importação do HubSpot",
-  eAbout: "Sobre esta empresa", eHub: "Importação do HubSpot",
+  cQual: "Qualificação", cProd: "Produtos", cConv: "Conversão", cSys: "Informações do sistema",
+  dAbout: "Sobre este negócio", dQual: "Qualificação", dProj: "Projeções", dComp: "Compliance e contrato", dLost: "Perda e retorno", dDates: "Datas das etapas", dSys: "Informações do sistema",
+  eAbout: "Sobre esta empresa", eSys: "Informações do sistema",
 };
 
 export const PRESET_PROPERTIES: PresetProperty[] = [
   // Contatos (campos que não têm coluna própria)
-  { entity: "contact", key: "status_do_lead", label: "Status do lead", type: "select", group: "Sobre esse contato", options: [...OPT.statusLead], hubspot: "Status do lead" },
-  { entity: "contact", key: "origem_do_lead", label: "Origem do Lead", type: "select", group: "Sobre esse contato", options: [...OPT.origem], hubspot: "Origem do lead" },
-  { entity: "contact", key: "sobrenome", label: "Sobrenome", type: "text", group: "Sobre esse contato", hubspot: "Sobrenome" },
-  { entity: "contact", key: "nome_da_empresa", label: "Nome da empresa", type: "text", group: "Sobre esse contato", hubspot: "Nome da empresa" },
-  { entity: "contact", key: "segmentos", label: "Segmentos", type: "select", group: "Sobre esse contato", options: [...OPT.segmento], hubspot: "Segmento" },
-  { entity: "contact", key: "cargo_atual", label: "Cargo atual", type: "select", group: G.cQual, options: [...OPT.cargoAtual], hubspot: "Cargo atual" },
-  { entity: "contact", key: "faturamento_anual_estimado", label: "Faturamento anual estimado", type: "select", group: G.cQual, options: [...OPT.faturamento], hubspot: "Faturamento Anual Estimado" },
-  { entity: "contact", key: "contato", label: "Contato", type: "select", group: G.cQual, options: [...OPT.contato], hubspot: "Contato" },
-  { entity: "contact", key: "adequacao_pontuacao_q1_26", label: "Adequação de Pontuação de leadQ1/26", type: "number", group: G.cQual, hubspot: "Adequação de Pontuação de leadQ1/26" },
-  { entity: "contact", key: "motivo_de_desqualificacao", label: "Motivo de desqualificação", type: "select", group: G.cQual, options: [...OPT.motivoDesq], hubspot: "Motivo de desqualificado" },
-  { entity: "contact", key: "desqualificado", label: "Desqualificado", type: "textarea", group: G.cQual, hubspot: "Desqualificado" },
-  { entity: "contact", key: "no_show", label: "No-show", type: "boolean", group: G.cQual, hubspot: "No - show" },
-  { entity: "contact", key: "conte_sobre_operacao", label: "Conte pra gente mais sobre sua operação, prazos, ou que você espera integrar", type: "textarea", group: G.cQual, hubspot: "Conte para a gente mais sobre sua operação, prazos, ou o que você espera integrar." },
-  { entity: "contact", key: "produto_de_interesse", label: "Produto de interesse", type: "multiselect", group: G.cProd, options: [...OPT.produtos], hubspot: "Produto de interesse" },
-  { entity: "contact", key: "outbound_lista", label: "Outbound Lista", type: "select", group: G.cConv, options: [...OPT.outbound], hubspot: "Outbound Lista" },
-  { entity: "contact", key: "qual_parceiro_indicou", label: "Qual parceiro indicou", type: "select", group: G.cConv, options: [...OPT.parceiro], hubspot: "Qual parceiro indicou" },
-  { entity: "contact", key: "conversao_de_resgate", label: "Conversão de Resgate", type: "boolean", group: G.cConv, hubspot: "Conversão de Resgate" },
-  { entity: "contact", key: "inscrito_fluxo_perdidos", label: "Inscrito em fluxo de perdidos", type: "date", group: G.cConv, hubspot: "Inscrito em Fluxo de Perdidos" },
-  { entity: "contact", key: "base_juridica", label: "Base jurídica para processar os dados do contato", type: "select", group: G.cConv, options: [...OPT.baseJuridica], hubspot: "Base jurídica para processar os dados do contato" },
-  { entity: "contact", key: "negocios_associados", label: "Negócios Associados", type: "number", group: G.cHub, readOnly: true, hubspot: "Negócios associados" },
-  { entity: "contact", key: "hs_associated_company_primary", label: "Associated Company (Primary)", type: "text", group: G.cHub, readOnly: true, hubspot: "Associated Company (Primary)" },
-  { entity: "contact", key: "hs_associated_company_ids_primary", label: "Associated Company IDs (Primary)", type: "text", group: G.cHub, readOnly: true, hubspot: "Associated Company IDs (Primary)" },
-  { entity: "contact", key: "hs_associated_task_ids", label: "Associated Task IDs", type: "text", group: G.cHub, readOnly: true, hubspot: "Associated Task IDs" },
-  { entity: "contact", key: "hs_associated_deal_ids", label: "Associated Deal IDs", type: "text", group: G.cHub, readOnly: true, hubspot: "Associated Deal IDs" },
+  { entity: "contact", key: "status_do_lead", label: "Status do lead", type: "select", group: "Sobre esse contato", options: [...OPT.statusLead] },
+  { entity: "contact", key: "origem_do_lead", label: "Origem do Lead", type: "select", group: "Sobre esse contato", options: [...OPT.origem] },
+  { entity: "contact", key: "sobrenome", label: "Sobrenome", type: "text", group: "Sobre esse contato" },
+  { entity: "contact", key: "nome_da_empresa", label: "Nome da empresa", type: "text", group: "Sobre esse contato" },
+  { entity: "contact", key: "segmentos", label: "Segmentos", type: "select", group: "Sobre esse contato", options: [...OPT.segmento] },
+  { entity: "contact", key: "cargo_atual", label: "Cargo atual", type: "select", group: G.cQual, options: [...OPT.cargoAtual] },
+  { entity: "contact", key: "faturamento_anual_estimado", label: "Faturamento anual estimado", type: "select", group: G.cQual, options: [...OPT.faturamento] },
+  { entity: "contact", key: "contato", label: "Contato", type: "select", group: G.cQual, options: [...OPT.contato] },
+  { entity: "contact", key: "adequacao_pontuacao_q1_26", label: "Adequação de Pontuação de leadQ1/26", type: "number", group: G.cQual },
+  { entity: "contact", key: "motivo_de_desqualificacao", label: "Motivo de desqualificação", type: "select", group: G.cQual, options: [...OPT.motivoDesq] },
+  { entity: "contact", key: "desqualificado", label: "Desqualificado", type: "textarea", group: G.cQual },
+  { entity: "contact", key: "no_show", label: "No-show", type: "boolean", group: G.cQual },
+  { entity: "contact", key: "conte_sobre_operacao", label: "Conte pra gente mais sobre sua operação, prazos, ou que você espera integrar", type: "textarea", group: G.cQual },
+  { entity: "contact", key: "produto_de_interesse", label: "Produto de interesse", type: "multiselect", group: G.cProd, options: [...OPT.produtos] },
+  { entity: "contact", key: "outbound_lista", label: "Outbound Lista", type: "select", group: G.cConv, options: [...OPT.outbound] },
+  { entity: "contact", key: "qual_parceiro_indicou", label: "Qual parceiro indicou", type: "select", group: G.cConv, options: [...OPT.parceiro] },
+  { entity: "contact", key: "conversao_de_resgate", label: "Conversão de Resgate", type: "boolean", group: G.cConv },
+  { entity: "contact", key: "inscrito_fluxo_perdidos", label: "Inscrito em fluxo de perdidos", type: "date", group: G.cConv },
+  { entity: "contact", key: "base_juridica", label: "Base jurídica para processar os dados do contato", type: "select", group: G.cConv, options: [...OPT.baseJuridica] },
 
   // Negócios
-  { entity: "deal", key: "produtos_de_interesse", label: "Produtos de Interesse", type: "multiselect", group: G.dAbout, options: [...OPT.produtos], hubspot: "Produto de interesse" },
-  { entity: "deal", key: "produto_booked", label: "Produto Booked", type: "multiselect", group: G.dAbout, options: [...OPT.produtos], hubspot: "Produto Booked", requiredIn: ["Contrato Assinado"] },
-  { entity: "deal", key: "acv", label: "ACV", type: "currency", group: G.dAbout, hubspot: "ACV" },
-  { entity: "deal", key: "ltv", label: "LTV", type: "currency", group: G.dAbout, hubspot: "LTV" },
-  { entity: "deal", key: "segmento", label: "Segmento", type: "multiselect", group: G.dAbout, options: [...OPT.segmento], hubspot: "Segmento" },
-  { entity: "deal", key: "evento", label: "Evento", type: "select", group: G.dAbout, options: [...OPT.evento], hubspot: "Evento" },
-  { entity: "deal", key: "oportunidade_qualificada", label: "Oportunidade qualificada?", type: "boolean", group: G.dQual, hubspot: "Oportunidade qualificada?" },
-  { entity: "deal", key: "pontos_qualificacao", label: "Pontos positivos ou negativos da qualificação", type: "textarea", group: G.dQual, hubspot: "Pontos positivos ou negativos da qualificação" },
-  { entity: "deal", key: "contexto_modelo_negocio", label: "Contexto do modelo de negócio", type: "textarea", group: G.dQual, hubspot: "Contexto do modelo de negócio" },
-  { entity: "deal", key: "no_show", label: "No-show", type: "boolean", group: G.dQual, hubspot: "No - Show" },
-  { entity: "deal", key: "assunto_negociacao", label: "Assunto levantado na negociação  (preço, produto, concorrente, etc)", type: "textarea", group: G.dQual, hubspot: "Assunto levantado na negociação  (preço, produto, concorrente, etc)" },
-  { entity: "deal", key: "objecoes", label: "Objeções", type: "textarea", group: G.dQual, hubspot: "Objeções" },
-  { entity: "deal", key: "nao_atendemos_produto", label: "O que não conseguimos atender de produto?", type: "textarea", group: G.dQual, hubspot: "O que não conseguimos atender de produto?" },
-  { entity: "deal", key: "projecao_contas_pf", label: "Projeção de contas PF (n° previsto de 12m)", type: "currency", group: G.dProj, hubspot: "Projeção de contas PF (n° previsto de 12m)" },
-  { entity: "deal", key: "projecao_contas_pj", label: "Projeção de contas PJ (n° previsto de 12m)", type: "currency", group: G.dProj, hubspot: "Projeção de contas PJ (n° previsto de 12m)" },
-  { entity: "deal", key: "projecao_tpv_mensal", label: "Projeção de TPV mensal", type: "currency", group: G.dProj, hubspot: "Projeção de TPV mensal" },
-  { entity: "deal", key: "quantidade_pix_mensal", label: "Quantidade de Pix mensal", type: "number", group: G.dProj, hubspot: "Quantidade de Pix mensal" },
-  { entity: "deal", key: "estimativa_volume_operacional", label: "Estimativa de volume operacional (contas PF/PJ e transações, 12 meses)", description: "Apresentar a estimativa de volume operacional esperado, contemplando: número de contas a serem abertas (PF e PJ) e volume de transações financeiras, incluindo a projeção de crescimento da operação nos primeiros 12 meses", type: "textarea", group: G.dProj, hubspot: "Apresentar a estimativa de volume operacional esperado, contemplando: número de contas a serem abertas (PF e PJ) e volume de transações financeiras, incluindo a projeção de crescimento da operação nos primeiros 12 meses", requiredIn: ["Compliance"] },
-  { entity: "deal", key: "cnpj_financeiro", label: "CNPJ Financeiro", type: "cnpj", group: G.dComp, hubspot: "CNPJ Financeiro", requiredIn: ["Compliance"] },
-  { entity: "deal", key: "razao_social", label: "Razão Social", type: "text", group: G.dComp, hubspot: "Razão Social", requiredIn: ["Compliance"] },
-  { entity: "deal", key: "nome_responsavel_financeiro", label: "Nome do responsável financeiro", type: "text", group: G.dComp, hubspot: "Nome do responsável pelo financeiro", requiredIn: ["Contrato"] },
-  { entity: "deal", key: "whatsapp_responsavel_financeiro", label: "Número de Whatsapp - Responsável financeiro", type: "phone", group: G.dComp, hubspot: "Número de telefone do(a) responsável pelo financeiro (WhatsApp)", requiredIn: ["Contrato"] },
-  { entity: "deal", key: "motivo_perdido_detalhado", label: "Motivo de Perdido detalhado", type: "textarea", group: G.dLost, hubspot: "Motivo de perdido detalhada", requiredIn: ["Lost"] },
-  { entity: "deal", key: "data_novo_contato", label: "Qual data para novo contato", type: "date", group: G.dLost, hubspot: "Qual data para novo contato?" },
-  { entity: "deal", key: "data_entrada_mql", label: "Data de entrada em MQL", type: "date", group: G.dDates, hubspot: "Data de entrada em MQL" },
-  { entity: "deal", key: "hs_associated_contact", label: "Associated Contact", type: "text", group: G.dHub, readOnly: true, hubspot: "Associated Contact" },
-  { entity: "deal", key: "hs_associated_company", label: "Associated Company", type: "text", group: G.dHub, readOnly: true, hubspot: "Associated Company" },
-  { entity: "deal", key: "hs_associated_tickets", label: "Associated Tickets", type: "text", group: G.dHub, readOnly: true, hubspot: "Associated Ticket" },
-  { entity: "deal", key: "hs_associated_contact_ids", label: "Associated Contact ID", type: "text", group: G.dHub, readOnly: true, hubspot: "Associated Contact IDs" },
-  { entity: "deal", key: "hs_associated_company_id_primary", label: "Associated Company ID (Primary)", type: "text", group: G.dHub, readOnly: true, hubspot: "Associated Company IDs (Primary)" },
-  { entity: "deal", key: "hs_associated_ticket_ids", label: "Associated Tickets ID", type: "text", group: G.dHub, readOnly: true, hubspot: "Associated Ticket IDs" },
+  { entity: "deal", key: "produtos_de_interesse", label: "Produtos de Interesse", type: "multiselect", group: G.dAbout, options: [...OPT.produtos] },
+  { entity: "deal", key: "produto_booked", label: "Produto Booked", type: "multiselect", group: G.dAbout, options: [...OPT.produtos], requiredIn: ["Contrato Assinado"] },
+  { entity: "deal", key: "acv", label: "ACV", type: "currency", group: G.dAbout },
+  { entity: "deal", key: "ltv", label: "LTV", type: "currency", group: G.dAbout },
+  { entity: "deal", key: "segmento", label: "Segmento", type: "multiselect", group: G.dAbout, options: [...OPT.segmento] },
+  { entity: "deal", key: "evento", label: "Evento", type: "select", group: G.dAbout, options: [...OPT.evento] },
+  { entity: "deal", key: "oportunidade_qualificada", label: "Oportunidade qualificada?", type: "boolean", group: G.dQual },
+  { entity: "deal", key: "pontos_qualificacao", label: "Pontos positivos ou negativos da qualificação", type: "textarea", group: G.dQual },
+  { entity: "deal", key: "contexto_modelo_negocio", label: "Contexto do modelo de negócio", type: "textarea", group: G.dQual },
+  { entity: "deal", key: "no_show", label: "No-show", type: "boolean", group: G.dQual },
+  { entity: "deal", key: "assunto_negociacao", label: "Assunto levantado na negociação  (preço, produto, concorrente, etc)", type: "textarea", group: G.dQual },
+  { entity: "deal", key: "objecoes", label: "Objeções", type: "textarea", group: G.dQual },
+  { entity: "deal", key: "nao_atendemos_produto", label: "O que não conseguimos atender de produto?", type: "textarea", group: G.dQual },
+  { entity: "deal", key: "projecao_contas_pf", label: "Projeção de contas PF (n° previsto de 12m)", type: "currency", group: G.dProj },
+  { entity: "deal", key: "projecao_contas_pj", label: "Projeção de contas PJ (n° previsto de 12m)", type: "currency", group: G.dProj },
+  { entity: "deal", key: "projecao_tpv_mensal", label: "Projeção de TPV mensal", type: "currency", group: G.dProj },
+  { entity: "deal", key: "quantidade_pix_mensal", label: "Quantidade de Pix mensal", type: "number", group: G.dProj },
+  { entity: "deal", key: "estimativa_volume_operacional", label: "Estimativa de volume operacional (contas PF/PJ e transações, 12 meses)", description: "Apresentar a estimativa de volume operacional esperado, contemplando: número de contas a serem abertas (PF e PJ) e volume de transações financeiras, incluindo a projeção de crescimento da operação nos primeiros 12 meses", type: "textarea", group: G.dProj, requiredIn: ["Compliance"] },
+  { entity: "deal", key: "cnpj_financeiro", label: "CNPJ Financeiro", type: "cnpj", group: G.dComp, requiredIn: ["Compliance"] },
+  { entity: "deal", key: "razao_social", label: "Razão Social", type: "text", group: G.dComp, requiredIn: ["Compliance"] },
+  { entity: "deal", key: "nome_responsavel_financeiro", label: "Nome do responsável financeiro", type: "text", group: G.dComp, requiredIn: ["Contrato"] },
+  { entity: "deal", key: "whatsapp_responsavel_financeiro", label: "Número de Whatsapp - Responsável financeiro", type: "phone", group: G.dComp, requiredIn: ["Contrato"] },
+  { entity: "deal", key: "motivo_perdido_detalhado", label: "Motivo de Perdido detalhado", type: "textarea", group: G.dLost, requiredIn: ["Lost"] },
+  { entity: "deal", key: "data_novo_contato", label: "Qual data para novo contato", type: "date", group: G.dLost },
+  { entity: "deal", key: "data_entrada_mql", label: "Data de entrada em MQL", type: "date", group: G.dDates },
 
   // Empresas
-  { entity: "company", key: "capital_social", label: "Empresa: capital social", type: "currency", group: G.eAbout, hubspot: "Empresa: Capital social" },
-  { entity: "company", key: "origem_do_lead", label: "Origem do lead", type: "select", group: G.eAbout, options: [...OPT.origem], hubspot: "Origem do lead [Empresa]" },
-  { entity: "company", key: "outbound_lista", label: "Outbound Lista", type: "select", group: G.eAbout, options: [...OPT.outbound], hubspot: "Outbound Lista" },
-  { entity: "company", key: "hs_associated_contact", label: "Associated contact", type: "text", group: G.eHub, readOnly: true, hubspot: "Associated Contact" },
-  { entity: "company", key: "hs_contact_with_primary", label: "Contact with Primary Company", type: "text", group: G.eHub, readOnly: true, hubspot: "Contact with Primary Company" },
-  { entity: "company", key: "hs_deal_ids_primary", label: "Deal with Primary Company IDs", type: "text", group: G.eHub, readOnly: true, hubspot: "Deal with Primary Company IDs" },
-  { entity: "company", key: "hs_contact_ids_primary", label: "Contact with Primary Company IDs", type: "text", group: G.eHub, readOnly: true, hubspot: "Contact with Primary Company IDs" },
-  { entity: "company", key: "hs_ticket_ids", label: "Associated Ticket IDs", type: "text", group: G.eHub, readOnly: true, hubspot: "Associated Ticket IDs" },
+  { entity: "company", key: "capital_social", label: "Empresa: capital social", type: "currency", group: G.eAbout },
+  { entity: "company", key: "origem_do_lead", label: "Origem do lead", type: "select", group: G.eAbout, options: [...OPT.origem] },
+  { entity: "company", key: "outbound_lista", label: "Outbound Lista", type: "select", group: G.eAbout, options: [...OPT.outbound] },
 ];
 
 /** Versão do catálogo: sobe quando entram campos ou opções novas (o servidor completa sem duplicar). */
 export const PRESET_VERSION = 1;
 
 // ---------- campos nativos (colunas do registro) mostrados no mesmo painel ----------
-export type NativeProperty = { key: string; label: string; type: PropertyType | "owner" | "stage" | "lifecycle"; group: string; readOnly?: boolean; options?: string[]; hubspot?: string };
+export type NativeProperty = { key: string; label: string; type: PropertyType | "owner" | "stage" | "lifecycle"; group: string; readOnly?: boolean; options?: string[] };
 
 export const NATIVE_PROPERTIES: Record<CrmEntity, NativeProperty[]> = {
   contact: [
-    { key: "name", label: "Nome", type: "text", group: "Sobre esse contato", hubspot: "Nome" },
-    { key: "email", label: "E-mail", type: "email", group: "Sobre esse contato", hubspot: "E-mail" },
-    { key: "phone", label: "Número de Telefone", type: "phone", group: "Sobre esse contato", hubspot: "Número de telefone" },
-    { key: "whatsapp", label: "Número de Telefone Whatsapp", type: "phone", group: "Sobre esse contato", hubspot: "Número de telefone do WhatsApp" },
-    { key: "role", label: "Cargo", type: "text", group: "Sobre esse contato", hubspot: "Cargo" },
-    { key: "lifecycle", label: "Fase do ciclo de vida", type: "lifecycle", group: "Sobre esse contato", hubspot: "Fase do ciclo de vida" },
-    { key: "owner_id", label: "Proprietário do contato", type: "owner", group: "Sobre esse contato", hubspot: "Proprietário do contato" },
-    { key: "score", label: "Pontuação de Leads", type: "number", group: G.cQual, hubspot: "Pontuação de leads" },
-    { key: "opted_out", label: "Cancelou assinatura de emails", type: "boolean", group: G.cConv, hubspot: "Cancelou a assinatura de todos os e-mails" },
+    { key: "name", label: "Nome", type: "text", group: "Sobre esse contato" },
+    { key: "email", label: "E-mail", type: "email", group: "Sobre esse contato" },
+    { key: "phone", label: "Número de Telefone", type: "phone", group: "Sobre esse contato" },
+    { key: "whatsapp", label: "Número de Telefone Whatsapp", type: "phone", group: "Sobre esse contato" },
+    { key: "role", label: "Cargo", type: "text", group: "Sobre esse contato" },
+    { key: "lifecycle", label: "Fase do ciclo de vida", type: "lifecycle", group: "Sobre esse contato" },
+    { key: "owner_id", label: "Proprietário do contato", type: "owner", group: "Sobre esse contato" },
+    { key: "score", label: "Pontuação de Leads", type: "number", group: G.cQual },
+    { key: "opted_out", label: "Cancelou assinatura de emails", type: "boolean", group: G.cConv },
     { key: "source_first", label: "Fonte do registro", type: "text", group: G.cConv, readOnly: true },
-    { key: "hubspot_id", label: "ID do Registro", type: "text", group: G.cHub, readOnly: true, hubspot: "ID do registro" },
-    { key: "created_at", label: "Data de Criação", type: "datetime", group: G.cHub, readOnly: true, hubspot: "Data de criação" },
+    { key: "created_at", label: "Data de Criação", type: "datetime", group: G.cSys, readOnly: true },
   ],
   company: [
-    { key: "name", label: "Nome da empresa", type: "text", group: G.eAbout, hubspot: "Nome da empresa" },
-    { key: "domain", label: "URL do site", type: "url", group: G.eAbout, hubspot: "URL do site" },
-    { key: "segment", label: "Segmento", type: "select", group: G.eAbout, options: [...OPT.segmento], hubspot: "Segmento" },
-    { key: "cnpj", label: "CNPJ", type: "cnpj", group: G.eAbout, hubspot: "CNPJ" },
-    { key: "legal_name", label: "Empresa: razão social", type: "text", group: G.eAbout, hubspot: "Empresa: Razão social" },
-    { key: "city", label: "Cidade", type: "text", group: G.eAbout, hubspot: "Cidade" },
-    { key: "state", label: "Estado/Região", type: "text", group: G.eAbout, hubspot: "Estado/Região" },
-    { key: "employees", label: "Número de funcionários", type: "number", group: G.eAbout, hubspot: "Número de funcionários" },
-    { key: "description", label: "Descrição", type: "textarea", group: G.eAbout, hubspot: "Descrição" },
-    { key: "hubspot_id", label: "ID do registro", type: "text", group: G.eHub, readOnly: true, hubspot: "ID do registro" },
-    { key: "created_at", label: "Data de Criação", type: "datetime", group: G.eHub, readOnly: true, hubspot: "Data de criação" },
+    { key: "name", label: "Nome da empresa", type: "text", group: G.eAbout },
+    { key: "domain", label: "URL do site", type: "url", group: G.eAbout },
+    { key: "segment", label: "Segmento", type: "select", group: G.eAbout, options: [...OPT.segmento] },
+    { key: "cnpj", label: "CNPJ", type: "cnpj", group: G.eAbout },
+    { key: "legal_name", label: "Empresa: razão social", type: "text", group: G.eAbout },
+    { key: "city", label: "Cidade", type: "text", group: G.eAbout },
+    { key: "state", label: "Estado/Região", type: "text", group: G.eAbout },
+    { key: "employees", label: "Número de funcionários", type: "number", group: G.eAbout },
+    { key: "description", label: "Descrição", type: "textarea", group: G.eAbout },
+    { key: "created_at", label: "Data de Criação", type: "datetime", group: G.eSys, readOnly: true },
   ],
   deal: [
-    { key: "title", label: "Nome do Negócio", type: "text", group: G.dAbout, hubspot: "Nome do negócio" },
-    { key: "stage_id", label: "Etapa", type: "stage", group: G.dAbout, hubspot: "Etapa do negócio" },
-    { key: "mrr_amount", label: "Valor", type: "currency", group: G.dAbout, hubspot: "Valor" },
-    { key: "setup_amount", label: "Setup", type: "currency", group: G.dAbout, hubspot: "Setup" },
-    { key: "expected_close_at", label: "Data de Fechamento", type: "date", group: G.dAbout, hubspot: "Data de fechamento" },
-    { key: "owner_id", label: "Proprietário do Negócio", type: "owner", group: G.dAbout, hubspot: "Proprietário do negócio" },
-    { key: "source", label: "Origem do Lead", type: "select", group: G.dAbout, options: [...OPT.origem], hubspot: "Origem do lead" },
-    { key: "loss_reason", label: "Motivo de Perdido", type: "select", group: G.dLost, options: [...OPT.motivoPerdido], hubspot: "Motivo de perdido" },
-    { key: "hubspot_id", label: "ID do Registro Hubspot", type: "text", group: G.dHub, readOnly: true, hubspot: "ID do registro" },
-    { key: "created_at", label: "Data de Criação", type: "datetime", group: G.dHub, readOnly: true, hubspot: "Data de criação" },
+    { key: "title", label: "Nome do Negócio", type: "text", group: G.dAbout },
+    { key: "stage_id", label: "Etapa", type: "stage", group: G.dAbout },
+    { key: "mrr_amount", label: "Valor", type: "currency", group: G.dAbout },
+    { key: "setup_amount", label: "Setup", type: "currency", group: G.dAbout },
+    { key: "expected_close_at", label: "Data de Fechamento", type: "date", group: G.dAbout },
+    { key: "owner_id", label: "Proprietário do Negócio", type: "owner", group: G.dAbout },
+    { key: "source", label: "Origem do Lead", type: "select", group: G.dAbout, options: [...OPT.origem] },
+    { key: "loss_reason", label: "Motivo de Perdido", type: "select", group: G.dLost, options: [...OPT.motivoPerdido] },
+    { key: "created_at", label: "Data de Criação", type: "datetime", group: G.dSys, readOnly: true },
   ],
 };
 
-/** Ordem dos grupos no painel, como os cartões do HubSpot. */
+/** Ordem dos grupos (cartões) no painel do registro. */
 export const GROUP_ORDER: Record<CrmEntity, string[]> = {
-  contact: ["Sobre esse contato", G.cQual, G.cProd, G.cConv, G.cHub],
-  company: [G.eAbout, G.eHub],
-  deal: [G.dAbout, G.dQual, G.dProj, G.dComp, G.dLost, G.dDates, G.dHub],
+  contact: ["Sobre esse contato", G.cQual, G.cProd, G.cConv, G.cSys],
+  company: [G.eAbout, G.eSys],
+  deal: [G.dAbout, G.dQual, G.dProj, G.dComp, G.dLost, G.dDates, G.dSys],
 };
 
 // ---------- valores ----------
@@ -341,7 +320,7 @@ export function displayPropertyValue(f: FieldDef, value: string[] | null | undef
   }
 }
 
-/** UF a partir do nome por extenso (HubSpot exporta "Sao Paulo", "Rio Grande do Sul"…). */
+/** UF a partir do nome por extenso (aceita "Sao Paulo", "Rio Grande do Sul"…). */
 const UF: Record<string, string> = { acre: "AC", alagoas: "AL", amapa: "AP", amazonas: "AM", bahia: "BA", ceara: "CE", "distrito federal": "DF", "espirito santo": "ES", goias: "GO", maranhao: "MA", "mato grosso": "MT", "mato grosso do sul": "MS", "minas gerais": "MG", para: "PA", paraiba: "PB", parana: "PR", pernambuco: "PE", piaui: "PI", "rio de janeiro": "RJ", "rio grande do norte": "RN", "rio grande do sul": "RS", rondonia: "RO", roraima: "RR", "santa catarina": "SC", "sao paulo": "SP", sergipe: "SE", tocantins: "TO" };
 export function ufFrom(v: string | null | undefined) {
   if (!v) return null;

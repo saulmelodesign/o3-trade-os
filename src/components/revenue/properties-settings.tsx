@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-// Configurações → Propriedades (como "Propriedades" do HubSpot): lista por objeto, criação e edição
+// Configurações → Propriedades: lista por objeto, criação e edição
 // de campos de todos os tipos, grupo, ordem, opções e etapas em que o campo é obrigatório.
 
 type Stage = { id: string; name: string; pipeline_id: string | null };
@@ -33,9 +33,9 @@ export function PropertiesSettings({ stages, initialEntity }: { stages: Stage[];
   const groups = useMemo(() => [...new Set([...NATIVE_PROPERTIES[entity].map((n) => n.group), ...fields.map((f) => f.group_name)])], [entity, fields]);
   const n = fold(term);
   const rows = [
-    ...NATIVE_PROPERTIES[entity].map((p) => ({ id: `n:${p.key}`, label: p.label, group: p.group, type: p.type, hubspot: p.hubspot ?? null, system: true, archived: false, stagesTxt: "", field: null as PropertyField | null })),
-    ...fields.map((f) => ({ id: f.id, label: f.label, group: f.group_name, type: f.field_type, hubspot: f.source_label, system: false, archived: f.archived, stagesTxt: stages.filter((s) => f.required_stage_ids.includes(s.id)).map((s) => s.name).join(", "), field: f })),
-  ].filter((r) => (!n || fold(`${r.label} ${r.hubspot ?? ""}`).includes(n)) && (!group || r.group === group) && (showArchived || !r.archived));
+    ...NATIVE_PROPERTIES[entity].map((p) => ({ id: `n:${p.key}`, label: p.label, group: p.group, type: p.type, system: true, archived: false, stagesTxt: "", field: null as PropertyField | null })),
+    ...fields.map((f) => ({ id: f.id, label: f.label, group: f.group_name, type: f.field_type, system: false, archived: f.archived, stagesTxt: stages.filter((s) => f.required_stage_ids.includes(s.id)).map((s) => s.name).join(", "), field: f })),
+  ].filter((r) => (!n || fold(r.label).includes(n)) && (!group || r.group === group) && (showArchived || !r.archived));
   return (
     <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -54,7 +54,7 @@ export function PropertiesSettings({ stages, initialEntity }: { stages: Stage[];
       {q.isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : q.error ? <p role="alert" className="text-sm text-destructive">{(q.error as Error).message}</p> : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Grupo</th><th className="px-3 py-2">Tipo do campo</th>{entity === "deal" && <th className="px-3 py-2">Obrigatório em</th>}<th className="px-3 py-2">Coluna no HubSpot</th></tr></thead>
+            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Grupo</th><th className="px-3 py-2">Tipo do campo</th>{entity === "deal" && <th className="px-3 py-2">Obrigatório em</th>}</tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className={cn("border-t", r.archived && "opacity-50")}>
@@ -63,9 +63,8 @@ export function PropertiesSettings({ stages, initialEntity }: { stages: Stage[];
                     {r.archived && <span className="ml-2 text-xs">(arquivada)</span>}
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">{r.group}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{({ owner: "Usuário AzifyOS", stage: "Etapa do pipeline", lifecycle: "Seleção de menu suspenso" } as Record<string, string>)[r.type] ?? typeLabel(r.type)}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{({ owner: "Usuário do O3 Trade OS", stage: "Etapa do pipeline", lifecycle: "Seleção de menu suspenso" } as Record<string, string>)[r.type] ?? typeLabel(r.type)}</td>
                   {entity === "deal" && <td className="px-3 py-2 text-muted-foreground">{r.stagesTxt || "--"}</td>}
-                  <td className="px-3 py-2 text-xs text-muted-foreground">{r.hubspot ?? "--"}</td>
                 </tr>
               ))}
             </tbody>
@@ -111,7 +110,7 @@ function PropertyForm({ entity, field, groups, stages, onDone }: { entity: CrmEn
       finally { setBusy(false); }
     }}>
       <label className="grid gap-1 text-sm">Rótulo *<Input required maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} /></label>
-      {field && <p className="text-xs text-muted-foreground">Nome interno: <code>{field.internal_name}</code>{field.source_label && <> · Coluna no HubSpot: {field.source_label}</>}</p>}
+      {field && <p className="text-xs text-muted-foreground">Nome interno: <code>{field.internal_name}</code></p>}
       <label className="grid gap-1 text-sm">Tipo do campo *
         <select value={type} onChange={(e) => setType(e.target.value as PropertyType)} className="h-9 rounded-lg border bg-background px-2">{allowedTypes.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
       </label>
