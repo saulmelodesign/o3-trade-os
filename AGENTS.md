@@ -94,4 +94,5 @@
   - novo usuário: `auth.admin.inviteUserByEmail` → link abre `/auth?mode=password` para a pessoa criar a senha; conta que já existia só ganha o vínculo (aviso na tela);
   - "Enviar acesso" (recuperação): `auth.resetPasswordForEmail`; "Entrar por verificação de e-mail": `auth.signInWithOtp` com `shouldCreateUser: false`.
 - Com o remetente verificado, volta o envio pelo Resend no visual da marca (senha provisória / link próprio). O endereço de `appOrigin()` precisa estar nas URLs de redirecionamento permitidas do Auth.
+- Aviso de cookies (site-tracker.js) no visual O3: grafite #15181d, botão "Aceitar" amarelo #fdca40, cantos 18px/12px, DM Sans com Arial de reserva; a prévia em Privacidade e LGPD segue o mesmo visual.
 - Endereço base dos links (`EMAIL_ORIGIN`) = app publicado `https://o3tradehub.lovable.app`. Os domínios `project--<id>.lovable.app` (com ou sem `-dev`) respondem "Forbidden" fora do workspace: não usar em e-mails, convites nem no script do site.
