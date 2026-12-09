@@ -6,7 +6,7 @@ import { BrandSettingsSection } from "@/components/revenue/brand-settings";
 import { QuarterGoalsSection } from "@/components/revenue/quarter-goals";
 import { SellerConnectionsSection } from "@/components/revenue/seller-connections";
 import { CentralWhatsappQrSection } from "@/components/revenue/central-whatsapp-qr";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,6 +41,8 @@ function Settings() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [section,setSection]=useState(search.tab==="campos"?"propriedades":search.tab??"geral");const [pipeline,setPipeline]=useState("");
+  // Links para outra seção (ex.: status do WhatsApp no menu) mudam só a busca: acompanha a aba da URL.
+  useEffect(()=>{if(search.tab)setSection(search.tab==="campos"?"propriedades":search.tab);},[search.tab]);
   const tenant = useActiveTenant();
   const fn = useServerFn(getSettings);
   const rename = useServerFn(renameStage);

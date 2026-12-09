@@ -70,7 +70,7 @@ function Overview() {
               bodyClassName="p-0">
               <BarChart data={i?.series ?? []} />
               <div className="flex items-center justify-between border-t px-5 py-3 text-[11px] text-muted-foreground">
-                <span className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#FBE3A0]" />Conversas com mensagem do contato</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-primary" />Qualificadas (oportunidades abertas no dia)</span></span>
+                <span className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#FBE3A0]" />Conversas com mensagem do contato</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#E5AE14]" />Qualificadas (oportunidades abertas no dia)</span></span>
                 <Link to="/crm/oportunidades" search={{ period: "all", status: "all", view: "kanban" }} className="flex items-center gap-1 font-semibold text-primary">Ver oportunidades <ArrowRight className="h-4 w-4" /></Link>
               </div>
             </Section>
@@ -130,7 +130,7 @@ function ChartTotals({ data }: { data: Day[] }) {
   return (
     <div className="flex items-baseline gap-1.5 text-[12px] text-muted-foreground">
       <span className="font-display text-[26px] font-semibold leading-none text-foreground tabular-nums">{conv}</span>{conv === 1 ? "conversa" : "conversas"} ·
-      <span className="font-display text-[26px] font-semibold leading-none text-primary tabular-nums">{qual}</span>{qual === 1 ? "qualificada" : "qualificadas"}
+      <span className="font-display text-[26px] font-semibold leading-none text-[#C9940A] tabular-nums">{qual}</span>{qual === 1 ? "qualificada" : "qualificadas"}
     </div>
   );
 }
@@ -158,10 +158,10 @@ function BarChart({ data }: { data: Day[] }) {
               <div className="relative h-[220px] w-full rounded-[14px] bg-[repeating-linear-gradient(135deg,#F1F3F8_0_6px,#F8F9FC_6px_12px)]">
                 {h > 0 && (
                   <div className={`absolute inset-x-[12%] bottom-0 flex flex-col justify-end overflow-hidden rounded-xl ${isBest ? "bg-gradient-to-b from-[#FDCA40] to-[#FEEDB8]" : "bg-gradient-to-b from-[#FBE3A0] to-[#FDF4DA]"}`} style={{ height: `${h}%` }}>
-                    {q > 0 && <div className="bg-primary" style={{ height: `${qh}%` }} />}
+                    {q > 0 && <div className="bg-[#E5AE14]" style={{ height: `${qh}%` }} />}
                   </div>
                 )}
-                <span className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] tabular-nums ${isBest ? "bg-primary font-medium text-primary-foreground" : "bg-white text-[#3B4256] shadow-[0_1px_3px_rgba(18,21,31,0.12)]"}`} style={{ bottom: `calc(${h}% + 8px)` }}>{pill}</span>
+                <span className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] tabular-nums ${isBest ? "bg-[#FDCA40] font-medium text-[#15181d]" : "bg-white text-[#3B4256] shadow-[0_1px_3px_rgba(18,21,31,0.12)]"}`} style={{ bottom: `calc(${h}% + 8px)` }}>{pill}</span>
               </div>
               <span className={`whitespace-nowrap text-[12px] ${isToday ? "font-medium text-primary" : isBest ? "font-medium text-foreground" : "text-[#5B6275]"}`}>{d.label}{isToday ? " · hoje" : ""}</span>
             </div>

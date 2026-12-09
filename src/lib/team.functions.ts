@@ -32,6 +32,17 @@ export const createTeamUser = createServerFn({ method: "POST" })
     if(userId){const {data:account}=await supabaseAdmin.auth.admin.getUserById(userId);if(account.user?.email?.toLowerCase()!==data.email)throw new Error('Não foi possível validar a conta existente');}
     let created = false;
     let password: string | null = null;
+    const { accountEmailReady, sendAccountEmail, appOrigin } = await import('./email.server');
+    // Sem remetente próprio verificado, o convite sai pelo e-mail provisório do Lovable: a pessoa cria a senha pelo link.
+    const useLovable = !(await accountEmailReady(data.tenantId));
+    let invited = false;
+    if (!userId && useLovable) {
+      const { lovableRedirect } = await import('./access-email.server');
+      const { data: u, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(data.email, { data: { full_name: data.name || data.email }, redirectTo: lovableRedirect('invite') });
+      if (error || !u.user) throw new Error(error?.message?.includes("registered") ? "Este e-mail já tem conta" : "Não foi possível convidar o usuário: " + (error?.message ?? ""));
+      userId = u.user.id; created = true; invited = true;
+      await supabaseAdmin.from("profiles").upsert({ id: userId, email: data.email, display_name: data.name || null });
+    }
     if (!userId) {
       password = generatePassword();
       const { data: u, error } = await supabaseAdmin.auth.admin.createUser({ email: data.email, password, email_confirm: true, user_metadata: { full_name: data.name || data.email } });
@@ -43,7 +54,8 @@ export const createTeamUser = createServerFn({ method: "POST" })
     if (existing) throw new Error("Esta pessoa já faz parte da empresa");
     const { error } = await supabaseAdmin.from("memberships").insert({ tenant_id: data.tenantId, user_id: userId, role: data.role, status: "active" });
     if (error) throw new Error(error.message);
-    const {sendAccountEmail,appOrigin}=await import('./email.server');
+    if (invited) return { ok: true, created, emailSent: true, warning: null };
+    if (useLovable) return { ok: true, created, emailSent: false, warning: 'Pessoa adicionada. Ela já tinha conta e entra com a senha atual; se esqueceu, use "Enviar acesso".' };
     try {
       await sendAccountEmail(data.tenantId,data.email,'Seu acesso ao O3 Trade','Olá, '+(data.name||data.email)+'!\n\nSeu acesso foi liberado.\nE-mail: '+data.email+(password?'\nSenha provisória: '+password+'\nTroque a senha em Minha conta após entrar.':'\nUse sua senha atual ou a verificação por e-mail.')+'\n\nAcesse: '+appOrigin()+'/auth');
       return {ok:true,created,emailSent:true,warning:null};

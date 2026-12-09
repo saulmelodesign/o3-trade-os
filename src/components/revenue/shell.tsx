@@ -177,7 +177,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
                 ⌘ K
               </kbd>
             </div>
-            {tenant && <WhatsAppPill tenantId={tenant.id} />}
+            {tenant && <WhatsAppPill tenantId={tenant.id} seller={tenant.role === "vendedor"} />}
             {tenant?.is_demo && (
               <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground">
                 Dados fictícios
@@ -245,7 +245,7 @@ export function RevenueShell({ children, email }: { children: ReactNode; email: 
 }
 
 /** Status real da conexão de WhatsApp (central para admin/gestor; a própria para vendedor). */
-function WhatsAppPill({ tenantId }: { tenantId: string }) {
+function WhatsAppPill({ tenantId, seller }: { tenantId: string; seller: boolean }) {
   const fn = useServerFn(ensureIntegration);
   const q = useQuery({
     queryKey: ["integration", tenantId],
@@ -257,10 +257,12 @@ function WhatsAppPill({ tenantId }: { tenantId: string }) {
   if (!i) return null;
   const on = i.mode !== "demo" && i.status === "conectado";
   return (
+    // Vendedor conecta o próprio número em Conversas; admin e gestor vão direto à seção WhatsApp das configurações.
     <Link
-      to="/configuracoes"
+      to={seller ? "/conversas" : "/configuracoes"}
+      search={seller ? undefined : { tab: "whatsapp" }}
       className="hidden items-center gap-2 rounded-lg border border-sidebar-border px-3 py-1.5 text-xs md:flex"
-      aria-label="Status do WhatsApp"
+      aria-label="Status do WhatsApp — abrir configuração"
     >
       <MessagesSquare className="h-3.5 w-3.5" />
       <span className={cn("h-1.5 w-1.5 rounded-full", on ? "bg-success" : "bg-sidebar-foreground/50")} />

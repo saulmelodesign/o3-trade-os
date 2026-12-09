@@ -86,3 +86,11 @@
 - Menu lateral: títulos dos grupos em negrito. Seção WhatsApp abre com o card "Número da Gabi" (antes do Z-API e das conexões dos vendedores).
 - "Remover número" (`centralWhatsappDisconnect`, só admin, com confirmação): chama `/disconnect` da Z-API na instância central, pausa a integração e apaga `phone`. Outro número entra lendo um novo QR Code.
 - Marca: 4ª cor `secondaryColor` ("Secundária", padrão `#183c8e`) pinta o título "Precisa de ajuda?" do layout padrão; marcas salvas sem ela usam o padrão (`cleanBrand`).
+- Menu: o selo "WhatsApp" do topo leva admin/gestor a Configurações → WhatsApp (`?tab=whatsapp`; a página acompanha a aba da URL) e o vendedor a Conversas, onde ele conecta o próprio número.
+- Cartões de indicador (`SOFT_BG` em page.tsx, usado no painel, agenda, SDR, ABM, e-mail e suporte) em degradês de cinza. Gráfico "Conversas que avançam": barra clara amarela e parte qualificada em amarelo escuro `#E5AE14`.
+
+## E-mails de acesso pelo Lovable (09/12)
+- Enquanto o remetente próprio não está verificado (`accountEmailReady` = falso), cadastro e senha saem pelo e-mail provisório do Lovable (Auth da Lovable Cloud), sem senha no corpo:
+  - novo usuário: `auth.admin.inviteUserByEmail` → link abre `/auth?mode=password` para a pessoa criar a senha; conta que já existia só ganha o vínculo (aviso na tela);
+  - "Enviar acesso" (recuperação): `auth.resetPasswordForEmail`; "Entrar por verificação de e-mail": `auth.signInWithOtp` com `shouldCreateUser: false`.
+- Com o remetente verificado, volta o envio pelo Resend no visual da marca (senha provisória / link próprio). O endereço de `appOrigin()` precisa estar nas URLs de redirecionamento permitidas do Auth.

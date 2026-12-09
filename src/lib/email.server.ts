@@ -204,6 +204,13 @@ export async function accountEmailHtml(tenantId: string, subject: string, messag
   return renderEmail({ ...tpl, blocks }, {}, await tenantBrand(tenantId)).html;
 }
 
+/** O remetente próprio (Resend) está pronto para e-mails de acesso? Sem ele, cadastro e senha saem pelo e-mail provisório do Lovable (Auth). */
+export async function accountEmailReady(tenantId: string) {
+  if (!keys()) return false;
+  const settings = await tenantEmailSettings(tenantId);
+  return (await domainStatus(settings.from, settings.sendConfirmedFrom)).verified;
+}
+
 /** Account credentials are sent directly; never saved in campaign queues or returned to the browser. */
 export async function sendAccountEmail(tenantId: string, to: string, subject: string, message: string) {
   const settings = await tenantEmailSettings(tenantId);

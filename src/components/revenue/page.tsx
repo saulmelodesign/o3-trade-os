@@ -34,15 +34,15 @@ export type StatItem = {
   /** variante soft: selo no canto, barra de progresso (0–1) com legenda e ação no rodapé */
   badge?: string; progress?: { value: number; caption?: string }; action?: { label: string; icon?: "plus" | "arrow"; to: string; search?: Record<string, unknown> };
 };
-// cartões de destaque: gradientes suaves e rodapé com ação (estilo do painel principal)
+// cartões de destaque: degradês em tons de cinza e rodapé com ação (estilo do painel principal)
 export const SOFT_BG = [
-  "bg-gradient-to-br from-[#dfe7ff] via-[#e8edff] to-[#f1f3ff]",
-  "bg-gradient-to-r from-[#d9eefb] via-[#e2efff] to-[#eaf0ff]",
-  "bg-gradient-to-br from-[#e6e3fb] via-[#eeecfd] to-[#f5f4fe]",
-  "bg-gradient-to-r from-[#d6e6f7] via-[#e3eefa] to-[#f0f5fb]",
+  "bg-gradient-to-br from-[#e4e5e7] via-[#ececed] to-[#f4f4f5]",
+  "bg-gradient-to-r from-[#e7e7e8] via-[#eeeeef] to-[#f5f5f6]",
+  "bg-gradient-to-br from-[#e2e3e5] via-[#eaebec] to-[#f3f3f4]",
+  "bg-gradient-to-r from-[#e5e6e8] via-[#edeeef] to-[#f5f5f6]",
 ];
 const COLS: Record<number, string> = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4", 5: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", 6: "sm:grid-cols-2 lg:grid-cols-3" };
-/** Cartões de indicador: "soft" = layout do painel principal; padrão = layout simples, com o mesmo fundo em degradê azul. */
+/** Cartões de indicador: "soft" = layout do painel principal; padrão = layout simples, com o mesmo fundo em degradê cinza. */
 export function StatGrid({ items, variant = "default" }: { items: StatItem[]; variant?: "soft" | "default" }) {
   if (variant === "soft") return (
     <div className={cn("mb-6 grid grid-cols-1 gap-4", COLS[items.length] ?? "sm:grid-cols-2 xl:grid-cols-4")}>
