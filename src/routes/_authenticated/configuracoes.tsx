@@ -7,6 +7,7 @@ import { QuarterGoalsSection } from "@/components/revenue/quarter-goals";
 import { SellerConnectionsSection } from "@/components/revenue/seller-connections";
 import { CentralWhatsappQrSection } from "@/components/revenue/central-whatsapp-qr";
 import { useEffect, useState } from "react";
+import { EMAIL_ORIGIN } from "@/lib/email-core";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -202,10 +203,10 @@ function OpsSection() {
   );
 }
 
+// Pré-visualização e localhost não são públicos: o script do site aponta para o endereço publicado.
 function publicOrigin() {
   const o = window.location.origin;
-  const m = o.match(/id-preview--([0-9a-f-]{36})\.lovable\.app/) ?? o.match(/([0-9a-f-]{36})\.lovableproject\.com/);
-  return m ? `https://project--${m[1]}-dev.lovable.app` : o.includes("localhost") ? "https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app" : o;
+  return /id-preview--|lovableproject\.com|project--|localhost|127\.0\.0\.1/.test(o) ? EMAIL_ORIGIN : o;
 }
 
 function SiteFormsSection() {

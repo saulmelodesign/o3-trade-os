@@ -1,10 +1,10 @@
 // Convites de agenda: grava no mesmo appointments do CRM, gera link/.ics e entrega por canal com idempotência.
 import { buildIcs, fmtSaoPaulo, inviteActionKey, newPublicToken, planDelivery, saoPauloToUtc, type InviteChannel, type InviteKind, type InviteRecipient } from "./ics";
-import { EMAIL_TEST_FROM, EMAIL_TEST_TO } from "./email-core";
+import { EMAIL_ORIGIN, EMAIL_TEST_FROM, EMAIL_TEST_TO } from "./email-core";
 
 type DB = any;
 export function publicBase() {
-  return (process.env.LOVABLE_PROJECT_URL ?? "https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app").replace(/\/$/, "");
+  return (process.env.LOVABLE_PROJECT_URL ?? EMAIL_ORIGIN).replace(/\/$/, "");
 }
 export function inviteLink(token: string) { return `${publicBase()}/convite/${token}`; }
 

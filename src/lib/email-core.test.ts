@@ -20,5 +20,5 @@ _d("pedido de aceite", () => {
 });
 _d("visual O3 Trade", () => {
   _it("rodapé traz as redes da O3 Trade", () => { const h = _rs({ title: "Oi", text: "x" }); for (const l of _sl) _e(h).toContain(l.url); });
-  _it("logo usa endereço absoluto", () => _e(_rs({})).toContain('src="https://project--18b1bee8-d067-41ee-9b67-753090183103.lovable.app/email/o3-logo.png"'));
+  _it("logo usa endereço absoluto", () => _e(_rs({})).toContain('src="https://o3tradehub.lovable.app/email/o3-logo.png"'));
 });

@@ -88,7 +88,8 @@ export function sanitizeEmailHtml(html: string): string {
 }
 
 export type SimpleEmail = { headerImage?: string; headerAlt?: string; label?: string; title?: string; text?: string; buttonLabel?: string; buttonUrl?: string; help?: string; footer?: string };
-export const EMAIL_ORIGIN = "https://project--18b1bee8-d067-41ee-9b67-753090183103.lovable.app";
+// Endereço publicado do app: os domínios project--… do Lovable respondem "Forbidden" para quem está fora do workspace.
+export const EMAIL_ORIGIN = "https://o3tradehub.lovable.app";
 export const EMAIL_LOGO_PATH = "/email/o3-logo.png";
 export const SOCIAL_LINKS = [
   { label: "Site", url: "https://o3trade.com/" },

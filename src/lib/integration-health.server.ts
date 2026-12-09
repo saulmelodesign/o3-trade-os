@@ -1,3 +1,4 @@
+import { EMAIL_ORIGIN } from "./email-core";
 // WhatsApp integration health: is the instance connected, are the webhooks
 // pointing at THIS app, and how complete is the name/avatar coverage.
 // Server-only.
@@ -21,7 +22,7 @@ function expectedUrl(): string {
   const explicit = process.env.PUBLIC_WEBHOOK_URL;
   if (explicit) return explicit;
   const projectId = process.env.VITE_SUPABASE_PROJECT_ID;
-  const base = process.env.LOVABLE_PROJECT_URL ?? "https://project--12b3cc87-37fe-4181-928b-c80463c534cd-dev.lovable.app";
+  const base = process.env.LOVABLE_PROJECT_URL ?? EMAIL_ORIGIN;
   void projectId;
   return `${base.replace(/\/$/, "")}/api/public/zapi-webhook`;
 }
