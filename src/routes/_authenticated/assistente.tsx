@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/assistente")({
 });
 
 type Cfg = Record<string, string>;
-const DEFAULTS: Cfg = { name: "Gabi", company: "Azify", goal: "Qualificar leads e agendar reuniões", mode: "Automático", tone: "Adaptativo", disc: "true" };
+const DEFAULTS: Cfg = { name: "Gabi", company: "O3 Trade", goal: "Qualificar leads e agendar reuniões", mode: "Automático", tone: "Adaptativo", disc: "true" };
 
 function useAgent() {
   const v = useRows({ table: "agent_versions", order: "version", limit: 20 });

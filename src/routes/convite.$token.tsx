@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/convite/$token")({
   loader: ({ params }) => getPublicInvite({ data: { token: params.token } }).catch(() => null),
   head: () => ({ meta: [
-    { title: "Convite de reunião — Azify" }, { name: "description", content: "Adicione a reunião com a Azify à sua agenda." },
-    { name: "robots", content: "noindex" }, { property: "og:title", content: "Convite de reunião — Azify" },
-    { property: "og:description", content: "Adicione a reunião com a Azify à sua agenda." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+    { title: "Convite de reunião — O3 Trade" }, { name: "description", content: "Adicione a reunião com a O3 Trade à sua agenda." },
+    { name: "robots", content: "noindex" }, { property: "og:title", content: "Convite de reunião — O3 Trade" },
+    { property: "og:description", content: "Adicione a reunião com a O3 Trade à sua agenda." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
   component: InvitePage,
 });
@@ -23,7 +23,7 @@ function InvitePage() {
   return (
     <main className="mx-auto max-w-md p-6">
       <div className="rounded-2xl border bg-card p-6 shadow-sm">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">Azify · convite</p>
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">O3 Trade · convite</p>
         <h1 className="mt-1 text-xl font-semibold">{inv.title}</h1>
         {cancelled && <p className="mt-2 text-sm font-medium text-destructive">Esta reunião foi cancelada.</p>}
         <p className="mt-3 text-sm">{fmtSaoPaulo(ev.start)} <span className="text-muted-foreground">(horário de Brasília)</span></p>

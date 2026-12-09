@@ -1,4 +1,4 @@
-- Azify Revenue is multi-tenant: every CRM table carries tenant_id with RLS via public.is_tenant_member; server functions in src/lib/crm.functions.ts re-check membership — never trust tenant from the browser alone.
+- O3 Trade OS is multi-tenant: every CRM table carries tenant_id with RLS via public.is_tenant_member; server functions in src/lib/crm.functions.ts re-check membership — never trust tenant from the browser alone.
 - Dashboard KPIs and their lists share the same query builders in crm.functions.ts so counts always match.
 - Legacy WhatsApp/community code and tables (gcom_*, whatsapp_*) are kept dormant for reuse in later prompts.
 - Revenue modules (02–11) share one engine: src/lib/revenue.server.ts (outbox with unique action_key + lease, jobs, Z-API webhook, AI with budget reservation) and src/lib/revenue.functions.ts (tenant-checked CRUD whitelist + actions); pure rules live in src/lib/revenue-core.ts with tests — keep business rules there.

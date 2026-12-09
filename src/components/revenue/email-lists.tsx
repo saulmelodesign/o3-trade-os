@@ -18,7 +18,7 @@ const TYPES: { value: Condition["type"]; label: string; input: "list" | "number"
   { value: "engagement_gte", label: "Engajamento mínimo (0 a 100)", input: "number" },
   { value: "opened_days", label: "Abriu e-mail nos últimos", input: "number", unit: "dias" },
   { value: "clicked_days", label: "Clicou em e-mail nos últimos", input: "number", unit: "dias" },
-  { value: "form", label: "Converteu no formulário", input: "text", placeholder: "lp-azify-baas" },
+  { value: "form", label: "Converteu no formulário", input: "text", placeholder: "lp-o3-cambio" },
   { value: "visited", label: "Visitou página que contém", input: "text", placeholder: "/produtos/pix" },
   { value: "created_days", label: "Lead criado nos últimos", input: "number", unit: "dias" },
 ];
@@ -136,7 +136,7 @@ export function AbTestCard({ value, onChange, subjectA, eligible, opensTracked }
             <NativeSelect value={v.metric} onChange={(e) => set({ metric: e.target.value as "opens" | "clicks" })} className="w-auto" aria-label="Métrica"><option value="opens">aberturas</option><option value="clicks">cliques</option></NativeSelect>
           </div>
           <p className="text-xs text-muted-foreground">{eligible < 4 ? "Com menos de 4 pessoas não há teste: todos recebem o assunto A." : v.testPct >= 100 ? `A lista inteira é dividida ao meio entre A e B.` : `${Math.ceil(test / 2)} recebem A e ${Math.floor(test / 2)} recebem B; os outros ${Math.max(0, eligible - test)} recebem o vencedor depois de ${v.waitHours}h. Empate ou sem dados: fica o A.`}</p>
-          {!opensTracked && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">O rastreamento de aberturas e cliques ainda não está ativo (falta o CNAME links.os.azify.com no DNS). Sem ele, o teste sempre fica com o assunto A.</p>}
+          {!opensTracked && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">O rastreamento de aberturas e cliques ainda não está ativo (falta o CNAME links.o3trade.com no DNS). Sem ele, o teste sempre fica com o assunto A.</p>}
         </div>
       )}
     </div>

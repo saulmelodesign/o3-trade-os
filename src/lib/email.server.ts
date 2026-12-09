@@ -7,7 +7,7 @@ import {
 
 const GATEWAY = "https://connector-gateway.lovable.dev/resend";
 export function appOrigin() {
-  // Links no mesmo domínio do remetente (os.azify.com): link para *.lovable.app em e-mail de acesso é sinal clássico de spam.
+  // Links no mesmo domínio do remetente (o3trade.com): link para *.lovable.app em e-mail de acesso é sinal clássico de spam.
   return process.env["PUBLIC_APP_URL"] || EMAIL_ORIGIN;
 }
 function keys() {
@@ -74,7 +74,7 @@ export async function eligibilityFor(tenantId: string, contactId: string | null,
   return emailEligibility({ kind, email, prefs: (prefs.data ?? []) as { channel: string; purpose: string; status: string }[], suppressed: (sup.data as { reason: string } | null)?.reason ?? null, contactOptedOut: kind === "marketing" && !!(ct.data as { opted_out_at: string | null } | null)?.opted_out_at });
 }
 
-/** Marca da empresa para os e-mails (Configurações → Marca); sem configuração, padrão Azify. */
+/** Marca da empresa para os e-mails (Configurações → Marca); sem configuração, padrão O3 Trade. */
 export async function tenantBrand(tenantId: string): Promise<EmailBrand> {
   const { data } = await db.from("tenants").select("settings").eq("id", tenantId).maybeSingle();
   return cleanBrand((data?.settings as { brand?: unknown } | null)?.brand);
@@ -200,7 +200,7 @@ export async function accountEmailHtml(tenantId: string, subject: string, messag
   const url = message.match(/https:\/\/[^\s]+/)?.[0];
   const details = (url ? message.replace(/\n?.*https:\/\/[^\s]+.*$/m, "") : message).trim();
   const b = tpl.blocks ?? {};
-  const blocks = { ...b, title: subject, text: [b.text?.trim(), details].filter(Boolean).join("\n\n"), ...(url ? { buttonLabel: b.buttonLabel || "Acessar Azify OS", buttonUrl: url } : {}) };
+  const blocks = { ...b, title: subject, text: [b.text?.trim(), details].filter(Boolean).join("\n\n"), ...(url ? { buttonLabel: b.buttonLabel || "Acessar O3 Trade OS", buttonUrl: url } : {}) };
   return renderEmail({ ...tpl, blocks }, {}, await tenantBrand(tenantId)).html;
 }
 
@@ -232,7 +232,7 @@ export async function domainHealth(from: string | undefined) {
   const [rootTxt, sendTxt, sendMx, sendCname, rsendCname, dkimTxt, dmarcTxt] = await Promise.all([
     dnsQuery(domain, "TXT"), dnsQuery(`send.${domain}`, "TXT"), dnsQuery(`send.${domain}`, "MX"), dnsQuery(`send.${domain}`, "CNAME"), dnsQuery(`rsend.${domain}`, "CNAME"), dnsQuery(`resend._domainkey.${domain}`, "TXT"), dnsQuery(`_dmarc.${domain}`, "TXT"),
   ]);
-  // DMARC pode estar só no domínio principal (ex.: remetente em os.azify.com herda de azify.com)
+  // DMARC pode estar só no domínio principal (ex.: remetente em o3trade.com herda de o3trade.com)
   const parent = domain.split(".").slice(-2).join(".");
   const dmarc = dmarcTxt.length || parent === domain ? dmarcTxt : await dnsQuery(`_dmarc.${parent}`, "TXT");
   return { domain, checks: evaluateEmailDns(domain, { rootTxt, sendTxt, sendMx, sendCname, rsendCname, dkimTxt, dmarcTxt: dmarc }) };

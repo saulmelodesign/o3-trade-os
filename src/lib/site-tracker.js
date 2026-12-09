@@ -3,18 +3,18 @@
   var script = document.currentScript;
   if (!script) return;
   var key = script.getAttribute('data-key'), base = script.src.replace(/\/track\.js.*$/, '');
-  if (!key || window.__azifyTracker) return;
-  window.__azifyTracker = true;
-  var isPublic = script.hasAttribute('data-azify-public');
+  if (!key || window.__o3Tracker) return;
+  window.__o3Tracker = true;
+  var isPublic = script.hasAttribute('data-o3-public');
   var config = null, choice = 'pending', choiceAt = null, ready = false, waiting = [], pending = null, sent = {};
   var visitor, utm = {}, ref = '', trackedPage = false, host, root, panel, settingsButton;
   var YEAR = 365 * 86400000;
   var gpc = navigator.globalPrivacyControl === true;
   function readChoice() {
     try {
-      var part = document.cookie.split('; ').find(function (v) { return v.indexOf('azify_consent=') === 0; });
+      var part = document.cookie.split('; ').find(function (v) { return v.indexOf('o3_consent=') === 0; });
       if (!part) return;
-      var c = JSON.parse(decodeURIComponent(part.slice('azify_consent='.length)));
+      var c = JSON.parse(decodeURIComponent(part.slice('o3_consent='.length)));
       if ((c.value === 'accepted' || c.value === 'rejected') && Date.now() - c.date < YEAR && c.date <= Date.now()) { choice = c.value; choiceAt = c.date; }
     } catch (_) {}
   }
@@ -31,11 +31,11 @@
   function pageUrl() { return location.origin + location.pathname; }
   function activateScripts(scope) {
     if (!config || config.cookie_banner.type !== 'consent' || choice !== 'accepted' || gpc) return;
-    (scope || document).querySelectorAll('script[type="text/plain"][data-azify-consent="analytics"],script[type="text/plain"][data-azify-consent="marketing"]').forEach(function (old) {
-      if (old.hasAttribute('data-azify-activated')) return;
-      old.setAttribute('data-azify-activated', 'true');
+    (scope || document).querySelectorAll('script[type="text/plain"][data-o3-consent="analytics"],script[type="text/plain"][data-o3-consent="marketing"]').forEach(function (old) {
+      if (old.hasAttribute('data-o3-activated')) return;
+      old.setAttribute('data-o3-activated', 'true');
       var fresh = document.createElement('script');
-      Array.from(old.attributes).forEach(function (a) { if (a.name !== 'type' && a.name !== 'data-azify-consent' && a.name !== 'data-azify-activated') fresh.setAttribute(a.name, a.value); });
+      Array.from(old.attributes).forEach(function (a) { if (a.name !== 'type' && a.name !== 'data-o3-consent' && a.name !== 'data-o3-activated') fresh.setAttribute(a.name, a.value); });
       fresh.textContent = old.textContent;
       old.parentNode.insertBefore(fresh, old.nextSibling);
     });
@@ -43,14 +43,14 @@
   function publishChoice() {
     var grant = !gpc && choice === 'accepted' && config && config.cookie_banner.type === 'consent';
     if (config && (config.cookie_banner.enabled && config.cookie_banner.type === 'consent' || gpc)) signals(grant);
-    window.azifyConsent = { status: choice, date: choiceAt, analytics: !!grant, marketing: !!grant, canTrack: allowed, open: openBanner, reject: function () { save('rejected'); } };
-    window.dispatchEvent(new CustomEvent('azify:consent', { detail: { status: choice, date: choiceAt, analytics: !!grant, marketing: !!grant } }));
+    window.o3Consent = { status: choice, date: choiceAt, analytics: !!grant, marketing: !!grant, canTrack: allowed, open: openBanner, reject: function () { save('rejected'); } };
+    window.dispatchEvent(new CustomEvent('o3:consent', { detail: { status: choice, date: choiceAt, analytics: !!grant, marketing: !!grant } }));
     if (allowed()) startTracking(); else clean();
     if (grant) activateScripts();
   }
   function save(value) {
     choice = gpc ? 'rejected' : value; choiceAt = Date.now();
-    try { document.cookie = 'azify_consent=' + encodeURIComponent(JSON.stringify({ value: choice, date: choiceAt, analytics: choice === 'accepted', marketing: choice === 'accepted' })) + '; Max-Age=31536000; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (_) {}
+    try { document.cookie = 'o3_consent=' + encodeURIComponent(JSON.stringify({ value: choice, date: choiceAt, analytics: choice === 'accepted', marketing: choice === 'accepted' })) + '; Max-Age=31536000; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (_) {}
     if (panel) panel.hidden = true;
     if (settingsButton) { settingsButton.hidden = false; settingsButton.focus(); }
     publishChoice();
@@ -75,7 +75,7 @@
   function openBanner() { if (panel) { panel.hidden = false; settingsButton.hidden = true; var first = panel.querySelector('button'); if (first) first.focus(); } }
   function banner() {
     if (!config.cookie_banner.enabled || config.cookie_banner.pages === 'public' && !isPublic) return;
-    host = element('div', '', document.body); host.setAttribute('data-azify-banner', '');
+    host = element('div', '', document.body); host.setAttribute('data-o3-banner', '');
     root = host.attachShadow({ mode: 'open' });
     var css = element('style', '', root);
     css.textContent = ':host{--az-dark:#111c35;--az-light:#fff;--az-blue:#2859ef;--az-line:#7a88a0;--az-overlay:rgba(17,28,53,.12);position:fixed;z-index:2147483646;bottom:16px;left:16px;max-width:calc(100vw - 32px);font:14px/1.5 Arial,sans-serif;color:var(--az-light)}:host([data-right]){left:auto;right:16px}:host([data-bottom]){bottom:0;left:0;right:0;max-width:none}*{box-sizing:border-box}section{width:390px;max-width:100%;background:var(--az-dark);padding:20px;border-radius:8px;box-shadow:0 4px 20px var(--az-overlay)}:host([data-bottom]) section{width:100%;border-radius:0}:host([data-light]){color:var(--az-dark)}:host([data-light]) section{background:var(--az-light);border:1px solid var(--az-line)}p{margin:0 0 14px;overflow-wrap:anywhere}a{color:inherit;text-decoration:underline}nav{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;font-weight:600;cursor:pointer;padding:10px 12px;border-radius:5px;border:1px solid currentColor;background:transparent;color:inherit;flex:1}button.accept{background:var(--az-blue);border-color:var(--az-blue);color:var(--az-light)}button:focus-visible,a:focus-visible{outline:3px solid var(--az-blue);outline-offset:3px}[hidden]{display:none!important}.settings{background:var(--az-dark);color:var(--az-light);font-size:12px;padding:7px 12px;box-shadow:none}';
@@ -95,13 +95,13 @@
   }
   function wording() { var p = config.data_protection; return (p.legalBasis === 'consent' ? p.consentText : p.interestText).replace(/\{(?:nome da empresa|empresa)\}/g, config.companyName); }
   function inject(form) {
-    if (!config || isPublic || !config.data_protection.enabled || form.hasAttribute('data-azify-ignore') || form.hasAttribute('data-azify-protected')) return;
-    form.setAttribute('data-azify-protected', '');
-    var p = config.data_protection, existing = form.querySelector('[data-azify-consent-field]');
-    var box = element('div'); box.setAttribute('data-azify-protection', ''); box.style.cssText = 'font:inherit;font-size:0.85em;line-height:1.5;margin:4px 0;width:100%;box-sizing:border-box;flex:none;height:auto;overflow:visible;text-align:left;';
+    if (!config || isPublic || !config.data_protection.enabled || form.hasAttribute('data-o3-ignore') || form.hasAttribute('data-o3-protected')) return;
+    form.setAttribute('data-o3-protected', '');
+    var p = config.data_protection, existing = form.querySelector('[data-o3-consent-field]');
+    var box = element('div'); box.setAttribute('data-o3-protection', ''); box.style.cssText = 'font:inherit;font-size:0.85em;line-height:1.5;margin:4px 0;width:100%;box-sizing:border-box;flex:none;height:auto;overflow:visible;text-align:left;';
     if (p.legalBasis === 'consent' && !existing) {
       var label = element('label', '', box); label.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font:inherit;';
-      var checkbox = element('input', '', label); checkbox.type = 'checkbox'; checkbox.name = 'azify_marketing_consent'; checkbox.setAttribute('data-azify-consent-field', ''); checkbox.checked = false; checkbox.required = p.required;
+      var checkbox = element('input', '', label); checkbox.type = 'checkbox'; checkbox.name = 'o3_marketing_consent'; checkbox.setAttribute('data-o3-consent-field', ''); checkbox.checked = false; checkbox.required = p.required;
       element('span', wording(), label);
     } else if (p.legalBasis === 'legitimate_interest') element('p', wording(), box);
     else if (existing && existing.type === 'checkbox') existing.required = p.required;
@@ -120,21 +120,21 @@
     if (scope.querySelectorAll) activateScripts(scope);
   }
   function evidence(form) {
-    var el = form.querySelector('[data-azify-consent-field]'), text = '';
+    var el = form.querySelector('[data-o3-consent-field]'), text = '';
     if (config && config.data_protection.enabled) {
       var label = el && (el.closest('label') || document.querySelector('label[for="' + (el.id || '').replace(/[^\w-]/g, '') + '"]'));
       text = config.data_protection.legalBasis === 'consent' && label ? label.textContent.trim() : wording();
     }
     return { cookies: choice, marketingOptIn: el && el.type === 'checkbox' ? !!el.checked : null, text: text.slice(0, 1500), occurredAt: new Date().toISOString() };
   }
-  var IGN = /pass|senha|card|cartao|cvv|cpf|hs_context|azify_marketing_consent/i;
+  var IGN = /pass|senha|card|cartao|cvv|cpf|hs_context|o3_marketing_consent/i;
   function snap(f) { var fields = {}; try { new FormData(f).forEach(function (v, k) { if (typeof v !== 'string' || !k || IGN.test(k)) return; v = v.slice(0, 2000); if (!v) return; fields[k] = fields[k] ? (fields[k] + ', ' + v).slice(0, 2000) : v; }); } catch (_) {} return fields; }
   function prep(f) {
-    if (!f || f.tagName !== 'FORM' || f.hasAttribute('data-azify-ignore') || isPublic) return null;
+    if (!f || f.tagName !== 'FORM' || f.hasAttribute('data-o3-ignore') || isPublic) return null;
     var fields = snap(f); if (!Object.keys(fields).length) return null;
     var privacy = evidence(f), sig = JSON.stringify([fields, privacy.cookies, privacy.marketingOptIn]);
     if (pending && pending.sig === sig) return pending;
-    pending = { sig: sig, form: f.getAttribute('data-azify-form') || f.getAttribute('name') || f.id || document.title, fields: fields, f: f, privacy: privacy, id: (visitor || 'x') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; return pending;
+    pending = { sig: sig, form: f.getAttribute('data-o3-form') || f.getAttribute('name') || f.id || document.title, fields: fields, f: f, privacy: privacy, id: (visitor || 'x') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; return pending;
   }
   function send(p) {
     if (!p || sent[p.id]) return;
@@ -150,7 +150,7 @@
   }
   document.addEventListener('submit', function (ev) {
     var form = ev.target;
-    if (!form || form.tagName !== 'FORM' || form.hasAttribute('data-azify-ignore')) return;
+    if (!form || form.tagName !== 'FORM' || form.hasAttribute('data-o3-ignore')) return;
     if (config && config.data_protection.enabled && config.data_protection.required && config.data_protection.legalBasis === 'consent' && !evidence(form).marketingOptIn) { ev.preventDefault(); ev.stopImmediatePropagation(); form.reportValidity(); return; }
     send(prep(form));
   }, true);

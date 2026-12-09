@@ -25,7 +25,7 @@ export function SimpleEmailFields({ value, onChange }: { value: SimpleEmail; onC
   return (
     <div className="grid gap-2 text-sm">
       <div className="flex gap-2"><Input placeholder="https://… imagem do topo" value={value.headerImage ?? ""} onChange={set("headerImage")} aria-label="Imagem do topo" /><Input placeholder="Descrição da imagem" value={value.headerAlt ?? ""} onChange={set("headerAlt")} aria-label="Descrição da imagem" /></div>
-      <div className="flex gap-2"><Input className="w-48" placeholder="Etiqueta (ex.: Operação Azify)" value={value.label ?? ""} onChange={set("label")} aria-label="Etiqueta" /><Input placeholder="Título" value={value.title ?? ""} onChange={set("title")} aria-label="Título" /></div>
+      <div className="flex gap-2"><Input className="w-48" placeholder="Etiqueta (ex.: Operação O3 Trade)" value={value.label ?? ""} onChange={set("label")} aria-label="Etiqueta" /><Input placeholder="Título" value={value.title ?? ""} onChange={set("title")} aria-label="Título" /></div>
       <Textarea rows={8} placeholder="Texto" value={value.text ?? ""} onChange={set("text")} aria-label="Texto" />
       <div className="flex gap-2"><Input placeholder="Texto do botão" value={value.buttonLabel ?? ""} onChange={set("buttonLabel")} aria-label="Texto do botão" /><Input placeholder="https://… link do botão" value={value.buttonUrl ?? ""} onChange={set("buttonUrl")} aria-label="Link do botão" /></div>
       <Input placeholder="Texto de “Precisa de ajuda?” (opcional)" value={value.help ?? ""} onChange={set("help")} aria-label="Texto de ajuda" />

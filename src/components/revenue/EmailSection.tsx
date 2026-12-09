@@ -36,7 +36,7 @@ export function EmailSection() {
             <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Destinatário</dt><dd>{q.data.to}</dd></div>
             <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Conexão</dt><dd>{q.data.configured ? "vinculada" : "ausente"}</dd></div>
           </dl>
-          <p className="text-xs text-muted-foreground">Campanhas, envios automáticos e suporte por e-mail ficam desligados até o domínio azify.com ser verificado.</p>
+          <p className="text-xs text-muted-foreground">Campanhas, envios automáticos e suporte por e-mail ficam desligados até o domínio o3trade.com ser verificado.</p>
           <Button size="sm" disabled={!admin || busy} onClick={run}>{busy ? "Enviando…" : "Enviar e-mail de teste"}</Button>
           {!admin && <p className="text-xs text-muted-foreground">Apenas administradores podem enviar.</p>}
           {result && <p className={result.ok ? "text-foreground" : "text-destructive"}>{result.text}</p>}

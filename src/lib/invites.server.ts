@@ -9,7 +9,7 @@ export function publicBase() {
 export function inviteLink(token: string) { return `${publicBase()}/convite/${token}`; }
 
 export function icsForAppointment(ap: { id: string; version: number; starts_at: string; ends_at: string; title: string; description?: string | null; location?: string | null; meeting_url?: string | null; status: string; updated_at?: string }) {
-  return buildIcs({ uid: `${ap.id}@azify-os`, sequence: ap.version - 1, start: new Date(ap.starts_at), end: new Date(ap.ends_at), stamp: new Date(ap.updated_at ?? Date.now()), title: ap.title, description: ap.description, location: ap.location, url: ap.meeting_url, cancelled: ap.status === "cancelado" });
+  return buildIcs({ uid: `${ap.id}@o3-trade-os`, sequence: ap.version - 1, start: new Date(ap.starts_at), end: new Date(ap.ends_at), stamp: new Date(ap.updated_at ?? Date.now()), title: ap.title, description: ap.description, location: ap.location, url: ap.meeting_url, cancelled: ap.status === "cancelado" });
 }
 
 type ScheduleIn = { tenantId: string; conversationId: string; date: string; time: string; durationMin: number; title: string; location?: string | null; meetingUrl?: string | null; appointmentId?: string | null; actor: string; notify?: boolean; ownerMembershipId?: string | null };

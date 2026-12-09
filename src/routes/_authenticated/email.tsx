@@ -149,8 +149,8 @@ function SenderCard({ sender }: { sender: { from: string | null; replyTo?: strin
   return (
     <Card title="Remetente e entregabilidade" actions={<Pill tone={sender.verified ? "ok" : sender.state === "no_permission" ? "warn" : "danger"}>{sender.verified ? "envio liberado" : sender.state === "no_permission" ? "verificação não consultada" : "modo teste"}</Pill>}>
       <div className="grid gap-3 text-sm sm:grid-cols-2">
-        <label className="grid gap-1 text-xs font-medium">Remetente<Input placeholder="Azify <contato@azify.com>" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!admin} /></label>
-        <label className="grid gap-1 text-xs font-medium">Responder para (caixa real)<Input type="email" placeholder="contato@azify.com" value={replyTo} onChange={(e) => setReplyTo(e.target.value)} disabled={!admin} /></label>
+        <label className="grid gap-1 text-xs font-medium">Remetente<Input placeholder="O3 Trade <contato@o3trade.com>" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!admin} /></label>
+        <label className="grid gap-1 text-xs font-medium">Responder para (caixa real)<Input type="email" placeholder="contato@o3trade.com" value={replyTo} onChange={(e) => setReplyTo(e.target.value)} disabled={!admin} /></label>
       </div>
       {admin && <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => run(save({ data: { tenantId: tenant.id, from, replyTo } }), (r) => r.detail)}>Salvar</Button>
@@ -190,7 +190,7 @@ function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSav
   const [mode, setMode] = useState<"simple" | "html">((v?.mode as "simple" | "html") ?? "simple");
   const [subject, setSubject] = useState(v?.subject ?? "");
   const [preheader, setPreheader] = useState(v?.preheader ?? "");
-  const [b, setB] = useState<SimpleEmail>((v?.blocks as SimpleEmail) ?? { label: "Comunicado Azify", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: "Você recebe este e-mail porque autorizou comunicações da Azify." });
+  const [b, setB] = useState<SimpleEmail>((v?.blocks as SimpleEmail) ?? { label: "Comunicado O3 Trade", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: "Você recebe este e-mail porque autorizou comunicações da O3 Trade." });
   const [html, setHtml] = useState(v?.html ?? "");
   const [device, setDevice] = useState<"desk" | "mob">("desk");
   const [ai, setAi] = useState(false);
@@ -235,7 +235,7 @@ function Editor({ tpl, onSaved, flow, forceMarketing }: { tpl: Tpl | null; onSav
           {mode === "simple" ? (
             <>
               <div className="flex gap-2"><Input placeholder="https://… imagem do topo" value={b.headerImage ?? ""} onChange={set("headerImage")} aria-label="Imagem do topo" /><Input placeholder="Descrição da imagem" value={b.headerAlt ?? ""} onChange={set("headerAlt")} aria-label="Descrição da imagem" /></div>
-              <div className="flex gap-2"><Input className="w-48" placeholder="Etiqueta (ex.: Comunicado Azify)" value={b.label ?? ""} onChange={set("label")} aria-label="Etiqueta" /><Input placeholder="Título" value={b.title ?? ""} onChange={set("title")} aria-label="Título" /></div>
+              <div className="flex gap-2"><Input className="w-48" placeholder="Etiqueta (ex.: Comunicado O3 Trade)" value={b.label ?? ""} onChange={set("label")} aria-label="Etiqueta" /><Input placeholder="Título" value={b.title ?? ""} onChange={set("title")} aria-label="Título" /></div>
               <Textarea rows={7} placeholder="Texto" value={b.text ?? ""} onChange={set("text")} aria-label="Texto" />
               <div className="flex gap-2"><Input placeholder="Texto do botão" value={b.buttonLabel ?? ""} onChange={set("buttonLabel")} aria-label="Texto do botão" /><Input placeholder="https://… link do botão" value={b.buttonUrl ?? ""} onChange={set("buttonUrl")} aria-label="Link do botão" /></div>
               <Input placeholder="Texto de “Precisa de ajuda?” (opcional)" value={b.help ?? ""} onChange={set("help")} aria-label="Texto de ajuda" />

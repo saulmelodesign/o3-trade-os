@@ -1,7 +1,7 @@
 // Regras puras do e-mail de teste (Resend, modo teste). Sem segredos aqui.
-export const EMAIL_TEST_FROM = "Azify <onboarding@resend.dev>";
+export const EMAIL_TEST_FROM = "O3 Trade <onboarding@resend.dev>";
 /** Remetente padrão: domínio verificado no Resend. */
-export const EMAIL_DEFAULT_FROM = "Azify <noreply@os.azify.com>";
+export const EMAIL_DEFAULT_FROM = "O3 Trade <noreply@o3trade.com>";
 export const EMAIL_MAX_PICKED = 200;
 /** Lista escolhida à mão: 1 a 200 ids únicos no formato uuid. */
 export function validPickedIds(v: unknown): string[] {
@@ -12,9 +12,9 @@ export function validPickedIds(v: unknown): string[] {
   return ids;
 }
 export const EMAIL_TEST_TO = "azifymarketing@gmail.com";
-export const EMAIL_TEST_SUBJECT = "Azify · teste de conexão Resend";
-export const EMAIL_TEST_TEXT = "Sua conexão de teste de e-mail da Azify foi configurada. Este envio é apenas de validação.";
-export const EMAIL_TEST_HTML = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#111"><h2 style="margin:0 0 12px">Azify</h2><p>${EMAIL_TEST_TEXT}</p></div>`;
+export const EMAIL_TEST_SUBJECT = "O3 Trade · teste de conexão Resend";
+export const EMAIL_TEST_TEXT = "Sua conexão de teste de e-mail da O3 Trade foi configurada. Este envio é apenas de validação.";
+export const EMAIL_TEST_HTML = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#111"><h2 style="margin:0 0 12px">O3 Trade</h2><p>${EMAIL_TEST_TEXT}</p></div>`;
 export const EMAIL_ADMIN_ROLES: ("admin")[] = ["admin"];
 export const EMAIL_MIN_INTERVAL_MS = 60_000;
 export const EMAIL_MAX_PER_HOUR = 5;
@@ -88,22 +88,18 @@ export function sanitizeEmailHtml(html: string): string {
 }
 
 export type SimpleEmail = { headerImage?: string; headerAlt?: string; label?: string; title?: string; text?: string; buttonLabel?: string; buttonUrl?: string; help?: string; footer?: string };
-export const EMAIL_ORIGIN = "https://os.azify.com";
-export const EMAIL_LOGO_PATH = "/__l5e/assets-v1/7e0f6808-1c5d-46a4-a591-0e80f3ab10f6/azify_logo_white.png";
+export const EMAIL_ORIGIN = "https://project--18b1bee8-d067-41ee-9b67-753090183103.lovable.app";
+export const EMAIL_LOGO_PATH = "/email/o3-logo.png";
 export const SOCIAL_LINKS = [
-  { label: "Instagram", url: "https://www.instagram.com/azifyglobal" },
-  { label: "LinkedIn", url: "https://www.linkedin.com/company/azifyglobal" },
-  { label: "YouTube", url: "https://www.youtube.com/@azifyglobal" },
-  { label: "X", url: "https://x.com/azifyglobal" },
-  { label: "Site", url: "https://azify.com/" },
+  { label: "Site", url: "https://o3trade.com/" },
 ] as const;
 const F = "Arial,Helvetica,sans-serif";
 const GAP = '<tr><td style="height:12px;font-size:1px;line-height:12px">&nbsp;</td></tr>';
-/** Marca usada nos e-mails (Configurações → Marca). Campos vazios usam o padrão Azify. */
+/** Marca usada nos e-mails (Configurações → Marca). Campos vazios usam o padrão O3 Trade. */
 export type EmailBrand = { companyName: string; logoUrl: string; primaryColor: string; darkColor: string; accentColor: string; siteUrl: string; signature: string; tagline: string; social: { label: string; url: string }[] };
 export const DEFAULT_BRAND: EmailBrand = {
-  companyName: "Azify", logoUrl: EMAIL_ORIGIN + EMAIL_LOGO_PATH, primaryColor: "#2859eb", darkColor: "#10214a", accentColor: "#eaf0ff",
-  siteUrl: "https://azify.com/", signature: "Equipe Azify", tagline: "Uma empresa do grupo Azimut", social: SOCIAL_LINKS.map((l) => ({ ...l })),
+  companyName: "O3 Trade", logoUrl: EMAIL_ORIGIN + EMAIL_LOGO_PATH, primaryColor: "#15181d", darkColor: "#15181d", accentColor: "#fff4d1",
+  siteUrl: "https://o3trade.com/", signature: "Equipe O3 Trade", tagline: "", social: SOCIAL_LINKS.map((l) => ({ ...l })),
 };
 const HEX = /^#[0-9a-f]{6}$/i;
 const httpsUrl = (v: unknown, max = 500) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/i.test(v.trim()) ? v.trim().slice(0, max) : "");
@@ -235,8 +231,8 @@ export function suggestEmails(signals: LeadSignal[], now = Date.now()) {
 }
 
 export const TRANSACTIONAL_PRESETS: { purpose: string; name: string; subject: string; title: string; text: string; buttonLabel?: string }[] = [
-  { purpose: "acesso_plataforma", name: "Acesso à plataforma", subject: "Seu acesso ao Azify OS", title: "Seu acesso ao Azify OS", text: "Esta é uma mensagem sobre o seu acesso ao Azify OS.", buttonLabel: "Acessar Azify OS" },
-  { purpose: "pedido_aceite", name: "Pedido de aceite de e-mails", subject: "Podemos te mandar novidades da Azify?", title: "Quer receber nossas novidades?", text: "Olá, {{primeiro_nome}}.\n\nQueremos te enviar conteúdos, convites e novidades da Azify por e-mail. Só mandamos se você autorizar, e dá para sair quando quiser.\n\nSe topar, é só clicar no botão abaixo. Se não, ignore este e-mail: não enviaremos marketing." },
+  { purpose: "acesso_plataforma", name: "Acesso à plataforma", subject: "Seu acesso ao O3 Trade OS", title: "Seu acesso ao O3 Trade OS", text: "Esta é uma mensagem sobre o seu acesso ao O3 Trade OS.", buttonLabel: "Acessar O3 Trade OS" },
+  { purpose: "pedido_aceite", name: "Pedido de aceite de e-mails", subject: "Podemos te mandar novidades da O3 Trade?", title: "Quer receber nossas novidades?", text: "Olá, {{primeiro_nome}}.\n\nQueremos te enviar conteúdos, convites e novidades da O3 Trade por e-mail. Só mandamos se você autorizar, e dá para sair quando quiser.\n\nSe topar, é só clicar no botão abaixo. Se não, ignore este e-mail: não enviaremos marketing." },
   { purpose: "inscricao_recebida", name: "Inscrição recebida", subject: "Recebemos sua inscrição", title: "Inscrição recebida", text: "Olá, {{primeiro_nome}}.\n\nRecebemos sua inscrição. Avisaremos assim que ela for confirmada." },
   { purpose: "inscricao_aprovada", name: "Inscrição aprovada", subject: "Sua inscrição foi confirmada", title: "Inscrição confirmada", text: "Olá, {{primeiro_nome}}.\n\nSua inscrição está confirmada. Até lá!" },
   { purpose: "material_solicitado", name: "Material solicitado", subject: "Seu material", title: "Aqui está o material que você pediu", text: "Olá, {{primeiro_nome}}.\n\nObrigado pelo interesse. Use o botão abaixo para acessar o material." },

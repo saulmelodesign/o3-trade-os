@@ -61,7 +61,7 @@ function Tasks() {
         <Button onClick={() => { setTemplateId(null); setOpen(true); }}><Plus className="h-4 w-4" />Nova tarefa</Button>
       </>} />
       {showTemplates && <section className="mb-5 rounded-xl border bg-card p-4" aria-label="Modelos de tarefa">
-        <h2 className="font-semibold">Modelos de tarefa da Azify</h2>
+        <h2 className="font-semibold">Modelos de tarefa da O3 Trade</h2>
         <p className="mb-3 text-xs text-muted-foreground">Escolha um modelo e ajuste o prazo, o responsável e o vínculo antes de criar a tarefa.</p>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {TASK_TEMPLATES.map((template) => <button key={template.id} type="button" onClick={() => { setTemplateId(template.id); setOpen(true); }} className="rounded-lg border p-3 text-left text-sm hover:border-primary hover:bg-accent/40">

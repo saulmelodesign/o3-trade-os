@@ -1,4 +1,4 @@
-// Regras puras do Azify Revenue (sem I/O) — usadas no servidor e nos testes.
+// Regras puras do O3 Trade OS (sem I/O) — usadas no servidor e nos testes.
 
 // ---------- WhatsApp: status ----------
 // READ_BY_ME é leitura feita pelo próprio aparelho: não conta como leitura do destinatário.

@@ -42,7 +42,7 @@ async function queueEmail(db: DB, tenantId: string, to: string[], purpose: strin
   if (!to.length) return 0;
   const { renderEmail, tenantBrand, appOrigin } = await import("./email.server");
   const { htmlToText } = await import("./email-core");
-  const r = renderEmail({ mode: "simple", subject: content.subject, blocks: { label: "Azify OS", title: content.title, text: content.text, buttonLabel: "Abrir no Azify OS", buttonUrl: `${appOrigin()}${path}`, footer: "Você recebe este resumo semanal pelo Azify OS. Ajuste em Configurações → Notificações." } }, {}, await tenantBrand(tenantId));
+  const r = renderEmail({ mode: "simple", subject: content.subject, blocks: { label: "O3 Trade OS", title: content.title, text: content.text, buttonLabel: "Abrir no O3 Trade OS", buttonUrl: `${appOrigin()}${path}`, footer: "Você recebe este resumo semanal pelo O3 Trade OS. Ajuste em Configurações → Notificações." } }, {}, await tenantBrand(tenantId));
   const rows = to.map((email) => ({ tenant_id: tenantId, kind: "transacional", purpose, email, status: "pendente", idempotency_key: `${key}-${tenantId.slice(0, 8)}-${email}` /* única entre empresas: a chave vai ao Resend */, subject: r.subject, html: r.html, text_body: htmlToText(r.html), run_at: new Date().toISOString() }));
   const { data } = await db.from("email_recipients").upsert(rows, { onConflict: "tenant_id,idempotency_key", ignoreDuplicates: true }).select("id");
   return data?.length ?? 0;
@@ -85,7 +85,7 @@ export async function sendWeekly(db: DB, tenantId: string, now = new Date(), suf
   const ww = (wonWeek ?? []).filter((d) => d.currency === currency);
   const fmt = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: tz, day: "2-digit", month: "2-digit" });
   const content = weeklyText({
-    company: t?.name ?? "Azify", quarter: qr.label, currency, periodLabel: `${fmt(new Date(weekAgo))} a ${fmt(now)}`,
+    company: t?.name ?? "O3 Trade", quarter: qr.label, currency, periodLabel: `${fmt(new Date(weekAgo))} a ${fmt(now)}`,
     goals: [{ metric: "Setup", goal: sumGoal("setup"), won: wonOf("setup_amount") }, { metric: "MRR", goal: sumGoal("mrr"), won: wonOf("mrr_amount") }],
     waiting, slaMinutes: cfg.slaMinutes, meetingsNextWeek: meetings ?? 0,
     moodNegative: moodR.error ? [] : ((moodR.data ?? []) as { name: string; mood_index: number }[]).map((g) => ({ name: g.name, index: g.mood_index })),

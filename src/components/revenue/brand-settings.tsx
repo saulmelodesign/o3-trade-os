@@ -85,7 +85,7 @@ function BrandEditor({ initial, canEdit }: { initial: EmailBrand; canEdit: boole
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold sm:col-span-2">Textos</legend>
           <label className="grid gap-1.5 text-sm font-medium">Nome da empresa<Input value={b.companyName} maxLength={80} disabled={!canEdit} onChange={(e) => set({ companyName: e.target.value })} /></label>
-          <label className="grid gap-1.5 text-sm font-medium">Assinatura<Input value={b.signature} maxLength={80} disabled={!canEdit} placeholder="Equipe Azify" onChange={(e) => set({ signature: e.target.value })} /></label>
+          <label className="grid gap-1.5 text-sm font-medium">Assinatura<Input value={b.signature} maxLength={80} disabled={!canEdit} placeholder="Equipe O3 Trade" onChange={(e) => set({ signature: e.target.value })} /></label>
           <label className="grid gap-1.5 text-sm font-medium">Site (link do logo)<Input type="url" value={b.siteUrl} maxLength={500} disabled={!canEdit} placeholder="https://" onChange={(e) => set({ siteUrl: e.target.value })} /></label>
           <label className="grid gap-1.5 text-sm font-medium">Frase do rodapé (opcional)<Input value={b.tagline} maxLength={120} disabled={!canEdit} onChange={(e) => set({ tagline: e.target.value })} /></label>
         </fieldset>

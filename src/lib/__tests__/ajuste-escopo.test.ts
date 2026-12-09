@@ -38,7 +38,7 @@ describe("(c) QR e instância ausente", () => {
   });
 });
 
-const base = { uid: "11111111-2222-3333-4444-555555555555@azify-os", sequence: 0, start: new Date("2026-11-20T17:00:00Z"), end: new Date("2026-11-20T17:30:00Z"), stamp: new Date("2026-11-18T12:00:00Z"), title: "Reunião" };
+const base = { uid: "11111111-2222-3333-4444-555555555555@o3-trade-os", sequence: 0, start: new Date("2026-11-20T17:00:00Z"), end: new Date("2026-11-20T17:30:00Z"), stamp: new Date("2026-11-18T12:00:00Z"), title: "Reunião" };
 
 describe("(d) nenhuma chamada de calendário externo", () => {
   it("gerar convite não faz requisição", () => {

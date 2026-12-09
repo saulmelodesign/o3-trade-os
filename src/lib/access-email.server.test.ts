@@ -10,7 +10,7 @@ describe('E-mail de acesso',()=>{
   mocks.send.mockResolvedValue({emailSent:true});
   expect(await sendAccessLink('tenant','member@example.test','recovery')).toBeUndefined();
   expect(mocks.generateLink).toHaveBeenCalledWith({type:'recovery',email:'member@example.test'});
-  expect(mocks.send).toHaveBeenCalledWith('tenant','member@example.test','Defina sua senha no Azify',expect.stringContaining('https://example.test/auth?token_hash=fixture-only&type=recovery'));
+  expect(mocks.send).toHaveBeenCalledWith('tenant','member@example.test','Defina sua senha no O3 Trade',expect.stringContaining('https://example.test/auth?token_hash=fixture-only&type=recovery'));
  });
  it('não envia link inválido quando a autenticação falha',async()=>{
   mocks.generateLink.mockResolvedValue({data:{},error:{message:'failed'}});

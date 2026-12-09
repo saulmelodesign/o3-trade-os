@@ -192,7 +192,7 @@ export function ForecastMeeting() {
         </Panel>
         <Panel
           title="Novos parceiros no pipeline por semana"
-          hint={`Pipeline Parceiros Azify · ${range}`}
+          hint={`Pipeline Parceiros O3 Trade · ${range}`}
           wide
         >
           <WeeklyBars data={b.partners.newPartners} />

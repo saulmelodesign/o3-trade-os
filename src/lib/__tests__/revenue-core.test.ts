@@ -71,8 +71,8 @@ describe("formulários do site", () => {
 import { siteFormSource, phoneVariants, visibleFormFields, conversionNotice } from "../revenue-core";
 describe("conversões do site — origem, campos e aviso", () => {
   it("origem reconhece a URL do formulário", () => {
-    expect(siteFormSource("https://www.azify.com/teste-conversao/?x=1", "Azify | Título")).toBe("site:azify.com/teste-conversao");
-    expect(siteFormSource("https://lp.azify.com/sales", null, "google")).toBe("site:lp.azify.com/sales:google");
+    expect(siteFormSource("https://www.o3trade.com/teste-conversao/?x=1", "O3 Trade | Título")).toBe("site:o3trade.com/teste-conversao");
+    expect(siteFormSource("https://lp.o3trade.com/sales", null, "google")).toBe("site:lp.o3trade.com/sales:google");
     expect(siteFormSource(null, "Contato")).toBe("site:Contato");
   });
   it("mantém campos extras como Location e esconde sensíveis", () => {
@@ -83,7 +83,7 @@ describe("conversões do site — origem, campos e aviso", () => {
     expect(phoneVariants("551199227272")).toEqual(["551199227272", "5511999227272"]);
   });
   it("aviso inclui nome e campos do formulário", () => {
-    const t = conversionNotice({ name: "saul", source: "site:azify.com/x", fields: { Location: "amsterdam" } });
+    const t = conversionNotice({ name: "saul", source: "site:o3trade.com/x", fields: { Location: "amsterdam" } });
     expect(t).toContain("*saul*");
     expect(t).toContain("Location: amsterdam");
   });

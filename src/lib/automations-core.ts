@@ -6,7 +6,7 @@ import type { SimpleEmail } from "./email-core";
 export type TriggerKey = "site_form" | "lead_created" | "deal_stage" | "deal_won" | "deal_lost" | "homologated" | "list_entered" | "pix_milestone" | "manual";
 export type TriggerDef = { key: TriggerKey; label: string; area: string; detail: string; source: string; ready: boolean; param?: { kind: "text" | "number" | "list"; label: string; placeholder?: string } };
 export const TRIGGERS: TriggerDef[] = [
-  { key: "site_form", label: "Formulário do site enviado", area: "Captação", detail: "Novo envio válido, vinculado ao lead e à origem do formulário.", source: "Formulários do site", ready: true, param: { kind: "text", label: "Nome do formulário contém (vazio = qualquer um)", placeholder: "lp-azify-baas" } },
+  { key: "site_form", label: "Formulário do site enviado", area: "Captação", detail: "Novo envio válido, vinculado ao lead e à origem do formulário.", source: "Formulários do site", ready: true, param: { kind: "text", label: "Nome do formulário contém (vazio = qualquer um)", placeholder: "lp-o3-cambio" } },
   { key: "lead_created", label: "Lead criado", area: "Captação", detail: "Lead novo no CRM, por formulário, importação ou cadastro manual.", source: "CRM", ready: true },
   { key: "deal_stage", label: "Oportunidade entra em uma etapa", area: "Vendas", detail: "Mudança real de etapa do negócio com contato principal definido.", source: "Etapas do CRM", ready: true, param: { kind: "text", label: "Etapa", placeholder: "Proposta enviada" } },
   { key: "deal_won", label: "Oportunidade ganha", area: "Vendas", detail: "Negócio marcado como ganho no pipeline.", source: "Histórico de negócios", ready: true },
@@ -34,11 +34,11 @@ export const FLOW_LIMITS = { entries: 5, steps: 20, buttons: 3 } as const;
 export const FLOW_VARS = ["primeiro_nome", "nome", "empresa", "limite_pix"] as const;
 
 export const newStepId = () => `s-${Math.random().toString(36).slice(2, 9)}`;
-export const DEFAULT_FOOTER = "Você recebeu este e-mail por causa do seu relacionamento com a Azify.";
+export const DEFAULT_FOOTER = "Você recebeu este e-mail por causa do seu relacionamento com a O3 Trade.";
 export function blankStep(type: FlowStep["type"]): FlowStep {
   if (type === "wait") return { id: newStepId(), type, amount: 1, unit: "dias úteis" };
   if (type === "whatsapp") return { id: newStepId(), type, text: "Olá, {{primeiro_nome}}! ", buttons: [] };
-  return { id: newStepId(), type, kind: "transacional", subject: "", preheader: "", blocks: { label: "Azify", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: DEFAULT_FOOTER } };
+  return { id: newStepId(), type, kind: "transacional", subject: "", preheader: "", blocks: { label: "O3 Trade", title: "", text: "Olá, {{primeiro_nome}}!\n\n", footer: DEFAULT_FOOTER } };
 }
 
 /** Destino é o espaço entre cards: 0 antes do primeiro, length após o último. */
@@ -70,32 +70,32 @@ export const AUTOMATION_MODELS: AutomationModel[] = [
     steps: [
       email("transacional", "Recebemos sua mensagem, {{primeiro_nome}}", "Contato recebido", "Recebemos suas informações", "Olá, {{primeiro_nome}}!\n\nRecebemos suas informações. Um de nossos consultores vai analisar seu pedido e retornar o contato.\n\nSe quiser acrescentar algum detalhe, responda a este e-mail."),
       wait(1, "dias úteis"),
-      wa("Olá, {{primeiro_nome}}! Aqui é da Azify. Recebemos seu contato pelo site. Qual o melhor horário para conversarmos?", ["Agendar conversa", "Prefiro e-mail"]),
+      wa("Olá, {{primeiro_nome}}! Aqui é da O3 Trade. Recebemos seu contato pelo site. Qual o melhor horário para conversarmos?", ["Agendar conversa", "Prefiro e-mail"]),
     ],
     guard: "E-mail ou WhatsApp válido; uma confirmação por envio do formulário; não duplicar o lead.", exit: "Lead responde, agenda reunião ou recebe atendimento humano." },
   { key: "proposal", name: "Retomar proposta enviada", area: "Vendas", description: "Três dias úteis depois da proposta, retoma por e-mail; dois dias depois, pelo WhatsApp.",
     entries: [{ trigger: "deal_stage", param: "Proposta enviada" }],
     steps: [
       wait(3, "dias úteis"),
-      email("transacional", "Podemos conversar sobre a proposta, {{primeiro_nome}}?", "Proposta Azify", "Conseguiu avaliar a proposta?", "Olá, {{primeiro_nome}}!\n\nPassando para saber se você conseguiu avaliar a proposta que enviamos para a {{empresa}}. Se houver alguma dúvida ou ajuste, podemos conversar."),
+      email("transacional", "Podemos conversar sobre a proposta, {{primeiro_nome}}?", "Proposta O3 Trade", "Conseguiu avaliar a proposta?", "Olá, {{primeiro_nome}}!\n\nPassando para saber se você conseguiu avaliar a proposta que enviamos para a {{empresa}}. Se houver alguma dúvida ou ajuste, podemos conversar."),
       wait(2, "dias úteis"),
-      wa("Olá, {{primeiro_nome}}! Conseguiu ver a proposta da Azify para a {{empresa}}? Posso tirar alguma dúvida?", ["Quero conversar", "Ainda avaliando"]),
+      wa("Olá, {{primeiro_nome}}! Conseguiu ver a proposta da O3 Trade para a {{empresa}}? Posso tirar alguma dúvida?", ["Quero conversar", "Ainda avaliando"]),
     ],
     guard: "Só se a proposta ainda estiver nessa etapa, sem resposta, reunião ou contato recente do responsável.", exit: "Resposta, reunião, mudança de etapa, ganho ou perda." },
   { key: "lost", name: "Reconectar após perda", area: "Relacionamento", description: "Trinta dias depois da perda, retoma o contato com novidades (marketing, exige aceite).",
     entries: [{ trigger: "deal_lost" }],
-    steps: [wait(30, "dias corridos"), email("marketing", "O que mudou desde nossa última conversa?", "Novidades Azify", "Vamos retomar a conversa?", "Olá, {{primeiro_nome}}!\n\nHá algum tempo conversamos sobre os desafios da {{empresa}}. Se o contexto mudou, podemos retomar a conversa e mostrar novidades relevantes para você.")],
+    steps: [wait(30, "dias corridos"), email("marketing", "O que mudou desde nossa última conversa?", "Novidades O3 Trade", "Vamos retomar a conversa?", "Olá, {{primeiro_nome}}!\n\nHá algum tempo conversamos sobre os desafios da {{empresa}}. Se o contexto mudou, podemos retomar a conversa e mostrar novidades relevantes para você.")],
     guard: "Somente com autorização de marketing; respeitar descadastro, bloqueios, frequência e motivo da perda.", exit: "Negócio reaberto, nova oportunidade, resposta, descadastro ou bloqueio." },
   { key: "homolog", name: "Parabéns pela homologação", area: "Operações", description: "Comemora a homologação por e-mail e WhatsApp no mesmo dia.",
     entries: [{ trigger: "homologated" }],
     steps: [
-      email("transacional", "Sua homologação foi concluída, {{primeiro_nome}}", "Operação Azify", "Homologação concluída", "Olá, {{primeiro_nome}}!\n\nParabéns! A homologação da {{empresa}} foi concluída. Nossa equipe segue por perto para apoiar os próximos passos da operação."),
+      email("transacional", "Sua homologação foi concluída, {{primeiro_nome}}", "Operação O3 Trade", "Homologação concluída", "Olá, {{primeiro_nome}}!\n\nParabéns! A homologação da {{empresa}} foi concluída. Nossa equipe segue por perto para apoiar os próximos passos da operação."),
       wa("Parabéns, {{primeiro_nome}}! A homologação da {{empresa}} foi concluída. Estamos por perto para os próximos passos."),
     ],
     guard: "Só depois de confirmação da homologação, uma vez por marco, ao contato principal.", exit: "Etapa em revisão ou homologação revertida." },
   { key: "pix", name: "Marco de transações Pix", area: "Relacionamento", description: "Parabeniza o cliente quando atinge um volume de Pix no mês.",
     entries: [{ trigger: "pix_milestone", param: "1000" }],
-    steps: [email("transacional", "Um marco para a {{empresa}}", "Marco Azify", "Parabéns pelo marco", "Olá, {{primeiro_nome}}!\n\nParabéns! A {{empresa}} alcançou {{limite_pix}} transações Pix aprovadas neste mês. É um prazer acompanhar o crescimento da sua operação.")],
+    steps: [email("transacional", "Um marco para a {{empresa}}", "Marco O3 Trade", "Parabéns pelo marco", "Olá, {{primeiro_nome}}!\n\nParabéns! A {{empresa}} alcançou {{limite_pix}} transações Pix aprovadas neste mês. É um prazer acompanhar o crescimento da sua operação.")],
     guard: "Exige fonte confiável de transações; apenas Pix aprovados; uma mensagem por cliente, limiar e mês.", exit: "Sem evento validado ou contato sem e-mail." },
 ];
 
@@ -115,7 +115,7 @@ function fromLegacy(o: Record<string, unknown>): AutomationFlow | null {
   const unit = (WAIT_UNITS as readonly string[]).includes(String(o.unit)) ? (o.unit as WaitUnit) : "dias corridos";
   const steps: FlowStep[] = [];
   if (Number(o.delay) > 0) steps.push({ id: newStepId(), type: "wait", amount: Number(o.delay), unit });
-  steps.push({ id: newStepId(), type: "email", kind: o.modelKey === "lost" ? "marketing" : "transacional", subject: o.subject.replaceAll("{{nome}}", "{{primeiro_nome}}"), preheader: "", blocks: { label: "Azify", title: str(o.name, 120), text: o.body.replaceAll("{{nome}}", "{{primeiro_nome}}").replace(/\n*Equipe Azify\s*$/, ""), footer: DEFAULT_FOOTER } });
+  steps.push({ id: newStepId(), type: "email", kind: o.modelKey === "lost" ? "marketing" : "transacional", subject: o.subject.replaceAll("{{nome}}", "{{primeiro_nome}}"), preheader: "", blocks: { label: "O3 Trade", title: str(o.name, 120), text: o.body.replaceAll("{{nome}}", "{{primeiro_nome}}").replace(/\n*Equipe O3 Trade\s*$/, ""), footer: DEFAULT_FOOTER } });
   const m = AUTOMATION_MODELS.find((x) => x.key === o.modelKey);
   return { id: str(o.id, 80), modelKey: m?.key ?? null, name: str(o.name, 120), entries: [map[String(o.modelKey)] ?? { trigger: "manual" }], steps, guard: m?.guard ?? "", exit: m?.exit ?? "", status: o.status === "em_revisao" ? "em_revisao" : "rascunho", updatedAt: str(o.updatedAt, 40) };
 }

@@ -171,7 +171,7 @@ export function TestEmailButton({ onSend, disabled }: { onSend: (to: string[]) =
       <PopoverTrigger asChild><Button variant="outline" size="sm" disabled={disabled}><Mail className="mr-1 h-4 w-4" />Enviar teste</Button></PopoverTrigger>
       <PopoverContent align="end" className="w-80 space-y-2 text-sm">
         <label htmlFor="test-to" className="font-medium">Enviar teste para</label>
-        <Input id="test-to" value={to} onChange={(e) => { setTo(e.target.value); setErr(""); }} placeholder="voce@azify.com, outra@empresa.com" onKeyDown={(e) => { if (e.key === "Enter") (e.currentTarget.form ?? e.currentTarget.parentElement?.querySelector("button[data-send]") as HTMLButtonElement | null)?.click(); }} />
+        <Input id="test-to" value={to} onChange={(e) => { setTo(e.target.value); setErr(""); }} placeholder="voce@o3trade.com, outra@empresa.com" onKeyDown={(e) => { if (e.key === "Enter") (e.currentTarget.form ?? e.currentTarget.parentElement?.querySelector("button[data-send]") as HTMLButtonElement | null)?.click(); }} />
         <p className="text-xs text-muted-foreground">Separe por vírgula, até 5 e-mails. O assunto chega com "[Teste]".</p>
         {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
         <Button data-send size="sm" className="w-full" disabled={busy} onClick={async () => {

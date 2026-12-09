@@ -20,7 +20,7 @@ export const getBrand = createServerFn({ method: "POST" })
     const { data: t, error } = await context.supabase.from("tenants").select("name,settings").eq("id", data.tenantId).single();
     if (error) throw new Error(error.message);
     const saved = (t.settings as { brand?: Record<string, unknown> } | null)?.brand;
-    // empresa sem marca salva começa com o próprio nome, não com "Azify"
+    // empresa sem marca salva começa com o próprio nome, não com "O3 Trade"
     return { brand: cleanBrand(saved ?? { companyName: t.name, signature: `Equipe ${t.name}`, tagline: "" }), saved: !!saved };
   });
 

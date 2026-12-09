@@ -1,4 +1,4 @@
-// Server-only: motor do Azify Revenue (fila de envio, webhook, jobs, IA com orçamento).
+// Server-only: motor do O3 Trade OS (fila de envio, webhook, jobs, IA com orçamento).
 // Nunca importe em rotas/componentes; carregue via import dinâmico dentro de handlers.
 import { generateText } from "ai";
 import { createLovableAiGatewayProvider } from "./ai-gateway.server";
@@ -366,7 +366,7 @@ message_id deve ser o id entre colchetes da mensagem do LEAD que comprova o fato
   const { data: after } = await db.from("conversations").select("ai_generation_token,handling").eq("id", conversationId).single();
   const stillValid = after?.ai_generation_token === token;
   const ap = (output as { appointment?: { confirmed?: boolean; date?: string; time?: string; duration_min?: number; title?: string } | null }).appointment;
-  const appointment = ap?.confirmed && ap.date && ap.time ? { date: ap.date, time: ap.time, durationMin: Math.min(240, Math.max(15, Number(ap.duration_min) || 30)), title: String(ap.title || "Reunião com a Azify").slice(0, 120) } : null;
+  const appointment = ap?.confirmed && ap.date && ap.time ? { date: ap.date, time: ap.time, durationMin: Math.min(240, Math.max(15, Number(ap.duration_min) || 30)), title: String(ap.title || "Reunião com a O3 Trade").slice(0, 120) } : null;
   return { appointment, reply: withGabiHeart(String(output.reply ?? "")), intent: output.intent, handoff: !!output.handoff, handoffReason: output.handoff_reason, score: sc, disc: output.disc, suggestedAction: output.suggested_action, runId, stillValid, handling: after?.handling, autoEnabled: !!a?.auto_enabled, generationToken: token, lastMessageAt: conv.last_message_at };
 }
 

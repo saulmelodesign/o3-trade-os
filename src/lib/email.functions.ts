@@ -65,7 +65,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
           "Content-Type": "application/json",
           Authorization: `Bearer ${lovableKey}`,
           "X-Connection-Api-Key": resendKey,
-          "Idempotency-Key": `azify-test-${data.tenantId}-${data.attemptKey}`,
+          "Idempotency-Key": `o3-test-${data.tenantId}-${data.attemptKey}`,
         },
         body: JSON.stringify({ from: EMAIL_TEST_FROM, to: [EMAIL_TEST_TO], subject: EMAIL_TEST_SUBJECT, html: EMAIL_TEST_HTML, text: EMAIL_TEST_TEXT }),
       });
@@ -180,7 +180,7 @@ export const testEmailSender = createServerFn({ method: "POST" })
     const res = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": resendKey },
-      body: JSON.stringify({ from, to: [EMAIL_TEST_TO], subject: "Azify OS · teste do remetente", html: `<p>Teste do remetente <b>${from.replace(/[<>&]/g, "")}</b> enviado pelo Azify OS.</p>`, text: `Teste do remetente ${from} enviado pelo Azify OS.` }),
+      body: JSON.stringify({ from, to: [EMAIL_TEST_TO], subject: "O3 Trade OS · teste do remetente", html: `<p>Teste do remetente <b>${from.replace(/[<>&]/g, "")}</b> enviado pelo O3 Trade OS.</p>`, text: `Teste do remetente ${from} enviado pelo O3 Trade OS.` }),
     });
     const body = await res.text();
     if (!res.ok) {
@@ -483,7 +483,7 @@ export const createEmailDraft = createServerFn({ method: "POST" })
     const sb = context.supabase;
     await access(sb, data.tenantId);
     const { transactionalTemplate, renderEmail, contactEmail, tenantBrand } = await import("./email.server");
-    const tpl = (await transactionalTemplate(data.tenantId, data.purpose)) ?? { mode: "simple" as const, subject: "Olá, {{primeiro_nome}}", blocks: { title: "Olá, {{primeiro_nome}}", text: "Escreva aqui sua mensagem.", footer: "Azify" } };
+    const tpl = (await transactionalTemplate(data.tenantId, data.purpose)) ?? { mode: "simple" as const, subject: "Olá, {{primeiro_nome}}", blocks: { title: "Olá, {{primeiro_nome}}", text: "Escreva aqui sua mensagem.", footer: "O3 Trade" } };
     const { data: c } = await sb.from("contacts").select("name,company:companies(name)").eq("tenant_id", data.tenantId).eq("id", data.contactId).single();
     const r = renderEmail(tpl, { nome: c?.name ?? "", empresa: (c?.company as { name: string } | null)?.name ?? "" }, await tenantBrand(data.tenantId));
     const email = await contactEmail(data.tenantId, data.contactId);
@@ -676,7 +676,7 @@ export const generateEmailDraft = createServerFn({ method: "POST" })
     await access(context.supabase, data.tenantId, true);
     if (data.brief.length < 10) throw new Error("Descreva o e-mail em pelo menos uma frase");
     const { generateCached } = await import("./ai.server");
-    const system = "Você escreve e-mails de marketing B2B em português do Brasil para a Azify, infraestrutura financeira para empresas. Tom claro, direto e humano, sem exageros, sem emojis, sem promessas que não estejam no briefing. Comece o texto com 'Olá, {{primeiro_nome}}.' Use parágrafos curtos separados por linha em branco. Não invente números, preços nem datas. Responda SOMENTE com JSON: {\"subject\": até 60 caracteres, \"preheader\": até 90, \"label\": etiqueta curta, \"title\": título, \"text\": corpo, \"buttonLabel\": chamada do botão em até 3 palavras}.";
+    const system = "Você escreve e-mails de marketing B2B em português do Brasil para a O3 Trade, pagamentos internacionais e câmbio para empresas. Tom claro, direto e humano, sem exageros, sem emojis, sem promessas que não estejam no briefing. Comece o texto com 'Olá, {{primeiro_nome}}.' Use parágrafos curtos separados por linha em branco. Não invente números, preços nem datas. Responda SOMENTE com JSON: {\"subject\": até 60 caracteres, \"preheader\": até 90, \"label\": etiqueta curta, \"title\": título, \"text\": corpo, \"buttonLabel\": chamada do botão em até 3 palavras}.";
     const prompt = `Objetivo: ${data.goal || "informar"}\nTom: ${data.tone || "profissional"}\nBriefing: ${data.brief}`;
     const r = await generateCached({ userId: context.userId, system, prompt, generationType: "email_draft", sourceType: "tenant", sourceId: data.tenantId });
     const out = parseAiEmail(r.text);

@@ -51,7 +51,7 @@ describe("fluxos de automação", () => {
     expect(cleanFlow({ id: "../x", steps: [] })).toBeNull();
   });
   it("rascunho antigo vira fluxo com espera e e-mail", () => {
-    const f = cleanFlow({ id: "modelo-proposal", modelKey: "proposal", name: "Retomar", delay: 3, unit: "dias úteis", subject: "Oi {{nome}}", body: "Olá, {{nome}}!\n\nTexto.\n\nEquipe Azify", threshold: null, status: "rascunho", updatedAt: "" })!;
+    const f = cleanFlow({ id: "modelo-proposal", modelKey: "proposal", name: "Retomar", delay: 3, unit: "dias úteis", subject: "Oi {{nome}}", body: "Olá, {{nome}}!\n\nTexto.\n\nEquipe O3 Trade", threshold: null, status: "rascunho", updatedAt: "" })!;
     expect(f.entries).toEqual([{ trigger: "deal_stage", param: "Proposta enviada" }]);
     expect(f.steps.map((s) => s.type)).toEqual(["wait", "email"]);
     expect(stepSummary(f.steps[1])).toBe("Oi {{primeiro_nome}}");

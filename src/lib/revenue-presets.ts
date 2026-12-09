@@ -1,4 +1,4 @@
-// Modelos prontos do pack/MVP Azify. Cada item tem uma chave fixa: instalar de novo não duplica.
+// Modelos prontos do pack/MVP O3 Trade. Cada item tem uma chave fixa: instalar de novo não duplica.
 export type SequencePreset = { key: string; name: string; trigger: string; description: string; steps: { bizDays: number; text: string }[] };
 export type TemplatePreset = { key: string; scope: "mensagem" | "abm"; name: string; category: string; body: string; cta: string | null };
 

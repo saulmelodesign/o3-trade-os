@@ -16,7 +16,7 @@ describe("engajamento", () => {
 });
 
 describe("listas salvas", () => {
-  const f: ContactFacts = { id: "a", lifecycle: "mql", source: "Site", segment: "Varejo", createdAt: daysAgo(3), score: 40, lastOpenAt: daysAgo(10), lastClickAt: null, forms: ["lp-azify-baas"], pages: ["https://azify.com/produtos/pix"] };
+  const f: ContactFacts = { id: "a", lifecycle: "mql", source: "Site", segment: "Varejo", createdAt: daysAgo(3), score: 40, lastOpenAt: daysAgo(10), lastClickAt: null, forms: ["lp-o3-cambio"], pages: ["https://o3trade.com/produtos/pix"] };
   it("todas / qualquer condição", () => {
     const l = cleanSavedList({ name: "MQL engajado", match: "all", conditions: [{ type: "list", ref: "lifecycle:mql" }, { type: "engagement_gte", value: 30 }] })!;
     expect(matchesSavedList(f, l, now)).toBe(true);
@@ -28,7 +28,7 @@ describe("listas salvas", () => {
     expect(one({ type: "opened_days", value: 30 })).toBe(true);
     expect(one({ type: "opened_days", value: 7 })).toBe(false);
     expect(one({ type: "clicked_days", value: 30 })).toBe(false);
-    expect(one({ type: "form", value: "BAAS" })).toBe(true);
+    expect(one({ type: "form", value: "CAMBIO" })).toBe(true);
     expect(one({ type: "visited", value: "/produtos/pix" })).toBe(true);
     expect(one({ type: "created_days", value: 7 })).toBe(true);
   });

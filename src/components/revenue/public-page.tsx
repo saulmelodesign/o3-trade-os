@@ -22,10 +22,10 @@ export function PublicPage({ data }: { data: Data | null }) {
   const ref = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null;
   // Aviso de cookies (mesmo script do site, em modo página pública: não capta formulários daqui).
   useEffect(() => {
-    if (!data?.siteKey || document.querySelector("script[data-azify-public]")) return;
+    if (!data?.siteKey || document.querySelector("script[data-o3-public]")) return;
     const sc = document.createElement("script");
     sc.src = `${window.location.origin}/api/public/revenue/track.js`;
-    sc.async = true; sc.setAttribute("data-key", data.siteKey); sc.setAttribute("data-azify-public", "");
+    sc.async = true; sc.setAttribute("data-key", data.siteKey); sc.setAttribute("data-o3-public", "");
     document.body.appendChild(sc);
   }, [data?.siteKey]);
   useEffect(() => { if (data) track({ data: { pageId: data.pageId, kind: "visita", visitor: visitorId(), ref } }).catch(() => {}); }, [data?.pageId]);

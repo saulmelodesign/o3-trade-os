@@ -88,7 +88,7 @@ export function NotificationsSettingsSection() {
           </div>
           <div>
             <div className="flex gap-2">
-              <Input value={extra} onChange={(e) => { setExtra(e.target.value); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && addExtra()} placeholder="Outro e-mail, como diretoria@azify.com" aria-label="Adicionar e-mail" className="max-w-sm" />
+              <Input value={extra} onChange={(e) => { setExtra(e.target.value); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && addExtra()} placeholder="Outro e-mail, como diretoria@o3trade.com" aria-label="Adicionar e-mail" className="max-w-sm" />
               <Button variant="outline" onClick={addExtra}>Adicionar</Button>
             </div>
             {err && <p role="alert" className="mt-1 text-xs text-destructive">{err}</p>}

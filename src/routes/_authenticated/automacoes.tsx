@@ -177,7 +177,7 @@ function FlowEditor({ flow, setFlow, saving, onSave, onBack }: { flow: Automatio
   const startDrag = (e: DragEvent, block: DragBlock) => {
     setDragged(block);
     e.dataTransfer.effectAllowed = block.kind === "preset" ? "copy" : "move";
-    e.dataTransfer.setData("application/x-azify-flow", JSON.stringify(block));
+    e.dataTransfer.setData("application/x-o3-flow", JSON.stringify(block));
   };
   return <>
     <PageHeading title={flow.name || "Fluxo"} actions={<Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button>} />

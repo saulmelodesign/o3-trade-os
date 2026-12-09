@@ -18,7 +18,7 @@ const deal = (p: Partial<BoardDeal>): BoardDeal => ({
   expected_close_at: null,
   owner_name: "Gustavo",
   pipeline_id: "p1",
-  pipeline_name: "Azify - Pipeline de vendas",
+  pipeline_name: "O3 Trade - Pipeline de vendas",
   stage_name: "Reunião Agendada",
   stage_probability: 10,
   stage_is_won: false,
@@ -44,7 +44,7 @@ describe("forecast board", () => {
   });
   it("agrupa origens do lead", () => {
     expect(sourceGroup("Inbound")).toBe("inbound");
-    expect(sourceGroup("lp-azify-baas")).toBe("inbound");
+    expect(sourceGroup("lp-o3-cambio")).toBe("inbound");
     expect(sourceGroup("Parcerias")).toBe("parcerias");
     expect(sourceGroup("Eventos")).toBe("eventos");
     expect(sourceGroup(null)).toBe("outro");

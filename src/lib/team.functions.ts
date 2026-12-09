@@ -45,7 +45,7 @@ export const createTeamUser = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const {sendAccountEmail,appOrigin}=await import('./email.server');
     try {
-      await sendAccountEmail(data.tenantId,data.email,'Seu acesso ao Azify','Olá, '+(data.name||data.email)+'!\n\nSeu acesso foi liberado.\nE-mail: '+data.email+(password?'\nSenha provisória: '+password+'\nTroque a senha em Minha conta após entrar.':'\nUse sua senha atual ou a verificação por e-mail.')+'\n\nAcesse: '+appOrigin()+'/auth');
+      await sendAccountEmail(data.tenantId,data.email,'Seu acesso ao O3 Trade','Olá, '+(data.name||data.email)+'!\n\nSeu acesso foi liberado.\nE-mail: '+data.email+(password?'\nSenha provisória: '+password+'\nTroque a senha em Minha conta após entrar.':'\nUse sua senha atual ou a verificação por e-mail.')+'\n\nAcesse: '+appOrigin()+'/auth');
       return {ok:true,created,emailSent:true,warning:null};
     }catch{return {ok:true,created,emailSent:false,warning:'Usuário criado, mas o e-mail não foi enviado. Confira o remetente e use Enviar acesso.'};}
   });

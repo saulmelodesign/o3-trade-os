@@ -7,7 +7,7 @@ export type Tenant = { id: string; name: string; slug: string; is_demo: boolean;
 type Ctx = { tenant: Tenant | null; tenants: Tenant[]; setTenantId: (id: string) => void; loading: boolean; error: string | null };
 const TenantCtx = createContext<Ctx | null>(null);
 // Guarda apenas a preferência de qual empresa abrir; o acesso é sempre validado no servidor.
-const PREF_KEY = "azify.activeTenant";
+const PREF_KEY = "o3.activeTenant";
 
 export function TenantProvider({ children }: { children: ReactNode }) {
   const fetchTenants = useServerFn(listMyTenants);

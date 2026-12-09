@@ -227,7 +227,7 @@ function SiteFormsSection() {
           <>
             <code className="block break-all rounded bg-muted p-2 text-xs">{snippet}</code>
             <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(snippet); toast.success("Código copiado"); }}>Copiar código</Button>
-            <p className="text-xs text-muted-foreground">Conversões recebidas do site: {q.data?.count ?? 0}. Para ignorar um formulário, adicione o atributo data-azify-ignore.</p>
+            <p className="text-xs text-muted-foreground">Conversões recebidas do site: {q.data?.count ?? 0}. Para ignorar um formulário, adicione o atributo data-o3-ignore.</p>
           </>
         ) : <p className="text-xs text-destructive">Chave indisponível.</p>}
         {q.data && <NotifyField key={q.data.notify.join(",")} initial={q.data.notify} />}

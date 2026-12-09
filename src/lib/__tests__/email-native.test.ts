@@ -104,11 +104,11 @@ describe("marca nos e-mails", () => {
 import { evaluateEmailDns, senderDomain, deliverabilityHeaders } from "../email-core";
 describe("entregabilidade", () => {
   it("domínio completo fica verde; DMARC p=none vira aviso", () => {
-    const r = evaluateEmailDns("azify.com", { rootTxt: ["v=spf1 include:_spf.google.com ~all"], sendTxt: ["v=spf1 include:amazonses.com ~all"], sendMx: ["10 feedback-smtp.sa-east-1.amazonses.com."], dkimTxt: ["p=MIGfMA0GCSq"], dmarcTxt: ["v=DMARC1; p=none; rua=mailto:x@azify.com"] });
+    const r = evaluateEmailDns("o3trade.com", { rootTxt: ["v=spf1 include:_spf.google.com ~all"], sendTxt: ["v=spf1 include:amazonses.com ~all"], sendMx: ["10 feedback-smtp.sa-east-1.amazonses.com."], dkimTxt: ["p=MIGfMA0GCSq"], dmarcTxt: ["v=DMARC1; p=none; rua=mailto:x@o3trade.com"] });
     expect(r.map((c) => [c.key, c.state])).toEqual([["spf", "ok"], ["bounce", "ok"], ["dkim", "ok"], ["dmarc", "warn"]]);
   });
   it("reconhece envio e retorno autenticados pelo Resend Forge", () => {
-    const r = evaluateEmailDns("os.azify.com", { rootTxt: [], sendTxt: [], sendMx: [], sendCname: ["send.forge.rmta.net."], rsendCname: ["rsend-sae1.forge.rmta.net."], dkimTxt: ["p=MIGfMA0GCSq"], dmarcTxt: ["v=DMARC1; p=quarantine"] });
+    const r = evaluateEmailDns("o3trade.com", { rootTxt: [], sendTxt: [], sendMx: [], sendCname: ["send.forge.rmta.net."], rsendCname: ["rsend-sae1.forge.rmta.net."], dkimTxt: ["p=MIGfMA0GCSq"], dmarcTxt: ["v=DMARC1; p=quarantine"] });
     expect(r.map((c) => [c.key, c.state])).toEqual([["spf", "ok"], ["bounce", "ok"], ["dkim", "ok"], ["dmarc", "ok"]]);
     expect(r[0].label).toBe("Envio (Forge)");
   });
@@ -119,7 +119,7 @@ describe("entregabilidade", () => {
     expect(r.find((c) => c.key === "dmarc")?.fix).toContain("_dmarc.x.com");
   });
   it("lê o domínio do remetente e monta cabeçalhos", () => {
-    expect(senderDomain("Azify <noreply@os.azify.com>")).toBe("os.azify.com");
+    expect(senderDomain("O3 Trade <noreply@o3trade.com>")).toBe("o3trade.com");
     expect(senderDomain("sem email")).toBeNull();
     expect(deliverabilityHeaders("transacional", "r1", "https://u")).toEqual({ "X-Entity-Ref-ID": "r1" });
     expect(deliverabilityHeaders("marketing", "r1", "https://u")["List-Unsubscribe"]).toBe("<https://u>");

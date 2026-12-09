@@ -1,6 +1,6 @@
-# Azify OS
+# O3 Trade OS
 
-# Azify Sales Hub
+# O3 Trade Sales Hub
 
 
 
@@ -61,7 +61,7 @@ Aplicativo de sales enablement que conecta vendedores, gestores e clientes em um
 
 
 
-**Objetivo:** Oferecer ao cliente acesso às ferramentas de avaliação da Azify com autonomia.
+**Objetivo:** Oferecer ao cliente acesso às ferramentas de avaliação da O3 Trade com autonomia.
 
 
 

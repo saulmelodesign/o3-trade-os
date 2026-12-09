@@ -46,7 +46,7 @@ export function buildIcs(e: IcsEvent): string {
   if (!/^[A-Za-z0-9@._-]{8,120}$/.test(e.uid)) throw new Error("UID inválido");
   const url = safeUrl(e.url);
   const lines = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Azify//Azify OS//PT-BR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//O3 Trade//O3 Trade OS//PT-BR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${e.uid}`,
     `SEQUENCE:${Math.max(0, Math.floor(e.sequence))}`,

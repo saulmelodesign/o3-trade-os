@@ -192,7 +192,7 @@ export async function suggestSupportReplyImpl(groupId: string, native?:NativeSco
   const { text } = await generateCached({
     userId: native?.userId??"00000000-0000-0000-0000-000000000000",
     system:
-      "Você é atendente de suporte ao cliente da Azify num grupo de WhatsApp. Escreva UMA resposta curta (até 4 linhas), cordial e objetiva, em português, para a MENSAGEM A RESPONDER indicada no fim. Responda ao que essa mensagem diz; o histórico serve só de contexto, não responda mensagens antigas. Se houver nome, cumprimente pelo primeiro nome. Não invente prazos nem dados. Responda apenas com o texto da mensagem." +
+      "Você é atendente de suporte ao cliente da O3 Trade num grupo de WhatsApp. Escreva UMA resposta curta (até 4 linhas), cordial e objetiva, em português, para a MENSAGEM A RESPONDER indicada no fim. Responda ao que essa mensagem diz; o histórico serve só de contexto, não responda mensagens antigas. Se houver nome, cumprimente pelo primeiro nome. Não invente prazos nem dados. Responda apenas com o texto da mensagem." +
       (playbook ? `\n\nPlaybook aprovado deste grupo (use como fonte prioritária):\n${playbook}` : ""),
     prompt: transcript,
     generationType: "support_reply",

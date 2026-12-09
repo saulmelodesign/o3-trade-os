@@ -35,11 +35,8 @@ export const Route = createFileRoute("/_authenticated/crm/oportunidades/")({
   component: Deals,
 });
 
-const DOT = ["bg-primary", "bg-secondary-foreground", "bg-warning", "bg-destructive", "bg-success", "bg-muted-foreground"];
-function sourceTone(s?: string | null): "blue" | "purple" | "green" | "orange" {
-  const v = (s ?? "").toLowerCase();
-  return v.includes("abm") ? "purple" : v.includes("indica") ? "orange" : v.includes("evento") || v.includes("webinar") ? "green" : "blue";
-}
+// Pipeline em tons de cinza: etapas, origens e destaques sem cor de marca.
+const DOT = ["bg-neutral-800 dark:bg-neutral-200", "bg-neutral-600 dark:bg-neutral-300", "bg-neutral-500", "bg-neutral-400", "bg-neutral-300 dark:bg-neutral-600", "bg-neutral-700 dark:bg-neutral-400"];
 
 function Deals() {
   const tenant = useActiveTenant();
@@ -50,7 +47,7 @@ function Deals() {
   const [term, setTerm] = useState("");
   const [stage, setStage] = useState("all");
   const [pipelineId,setPipelineId]=useState(""); const [sort,setSort]=useState("newest");const [owner,setOwner]=useState("");
-  const pipelineStorageKey = `azify:crm:pipeline:${tenant.id}`;
+  const pipelineStorageKey = `o3:crm:pipeline:${tenant.id}`;
   useEffect(() => {
     setPipelineId(window.localStorage.getItem(pipelineStorageKey) ?? "");
     setStage("all");
@@ -128,32 +125,32 @@ function Deals() {
             {stages.map((s, si) => {
               const items = rows.filter((d) => d.stage_id === s.id);
               return (
-                <div key={s.id} className={cn("w-[245px] shrink-0 rounded-[11px] border bg-muted/50 p-3 transition-colors", dragId && "border-dashed", overStage === s.id && "border-primary bg-primary/5 ring-2 ring-primary/30")} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overStage !== s.id) setOverStage(s.id); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverStage(null); }} onDrop={(e) => { e.preventDefault(); void onDrop(e.dataTransfer.getData("text/plain"), s.id); }}>
+                <div key={s.id} className={cn("w-[245px] shrink-0 rounded-[11px] border bg-muted/50 p-3 transition-colors", dragId && "border-dashed", overStage === s.id && "border-neutral-400 bg-neutral-100/70 ring-2 ring-neutral-300 dark:bg-neutral-800/60 dark:ring-neutral-600")} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overStage !== s.id) setOverStage(s.id); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverStage(null); }} onDrop={(e) => { e.preventDefault(); void onDrop(e.dataTransfer.getData("text/plain"), s.id); }}>
                   <div className="mb-4 px-1">
                     <div className="flex items-center justify-between text-[11px] font-semibold"><span className="flex items-center gap-2"><i className={cn("h-1.5 w-1.5 rounded-full", DOT[si % DOT.length])} />{s.name}</span><span className="font-normal text-muted-foreground">{items.length}</span></div>
                     <p className="mt-1.5 text-[10px] text-muted-foreground">Setup {formatBRL(moneyTotals(items).setup)} · MRR {formatBRL(moneyTotals(items).mrr)}</p>
                   </div>
                   <div className="min-h-16 space-y-2.5">
-                    {overStage === s.id && !items.some((d) => d.id === dragId) && <div className="rounded-[10px] border-2 border-dashed border-primary/40 py-6 text-center text-[10px] text-primary">Soltar aqui</div>}
+                    {overStage === s.id && !items.some((d) => d.id === dragId) && <div className="rounded-[10px] border-2 border-dashed border-neutral-400 py-6 text-center text-[10px] text-muted-foreground">Soltar aqui</div>}
                     {items.map((d) => {
                       const c = d.contact as { name: string } | null;
                       const co = d.company as { name: string } | null;
                       return (
                         <Link key={d.id} to="/crm/oportunidades/$id" params={{ id: d.id }} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", d.id); setDragId(d.id); }} onDragEnd={() => { setDragId(null); setOverStage(null); }} className={cn("block cursor-grab rounded-[10px] border bg-card p-4 shadow-sm transition hover:-translate-y-px hover:shadow-md active:cursor-grabbing", dragId === d.id && "opacity-40")}>
-                          <div className="flex items-center justify-between"><Badge tone={sourceTone(d.source)}>{d.source || "Cadastro manual"}</Badge><MoreHorizontal className="h-4 w-4 text-muted-foreground" /></div>
+                          <div className="flex items-center justify-between"><Badge tone="muted">{d.source || "Cadastro manual"}</Badge><MoreHorizontal className="h-4 w-4 text-muted-foreground" /></div>
                           <p className="mt-3 text-[12px] font-semibold">{co?.name ?? d.title}</p>
                           <p className="text-[10px] text-muted-foreground">{co?.name ? d.title : "—"}</p>
-                          <div className="mt-3 space-y-1 text-xs"><p>Setup <strong>{formatBRL(d.setup_amount)}</strong></p><p>MRR <strong>{formatBRL(d.mrr_amount)}/mês</strong></p><p className="font-semibold text-primary">Receita inicial {formatBRL(initialRevenue(d))}</p></div>
+                          <div className="mt-3 space-y-1 text-xs"><p>Setup <strong>{formatBRL(d.setup_amount)}</strong></p><p>MRR <strong>{formatBRL(d.mrr_amount)}/mês</strong></p><p className="font-semibold text-foreground">Receita inicial {formatBRL(initialRevenue(d))}</p></div>
                           <ComplianceTag info={q.data?.compliance?.[d.id]} inStage={/compliance/i.test(s.name)} />
-                          <div className="mt-3 flex items-center gap-2 text-[11px]"><Initials name={c?.name ?? "?"} className="h-7 w-7 text-[10px]" />{c?.name ?? "—"}</div>
+                          <div className="mt-3 flex items-center gap-2 text-[11px]"><Initials name={c?.name ?? "?"} className="h-7 w-7 bg-muted text-[10px] text-foreground" />{c?.name ?? "—"}</div>
                           <div className="mt-3 flex items-center justify-between border-t pt-3 text-[9px] text-muted-foreground">
                             <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{relDays(d.updated_at ?? d.created_at)}</span>
-                            <Initials name={d.owner_name ?? "?"} className="h-6 w-6 text-[9px]" />
+                            <Initials name={d.owner_name ?? "?"} className="h-6 w-6 bg-muted text-[9px] text-foreground" />
                           </div>
                         </Link>
                       );
                     })}
-                    <button onClick={() => setNewOpen(true)} className="w-full rounded-lg border border-dashed py-2 text-[10px] text-muted-foreground hover:bg-card hover:text-primary">+ Adicionar oportunidade</button>
+                    <button onClick={() => setNewOpen(true)} className="w-full rounded-lg border border-dashed py-2 text-[10px] text-muted-foreground hover:bg-card hover:text-foreground">+ Adicionar oportunidade</button>
                   </div>
                 </div>
               );
@@ -171,7 +168,7 @@ function Deals() {
                   <td className="px-5 py-3"><Link to="/crm/oportunidades/$id" params={{ id: d.id }} className="font-semibold text-primary hover:underline">{d.title}</Link></td>
                   <td className="px-4 py-3">{(d.company as { name: string } | null)?.name ?? "—"}</td>
                   <td className="px-4 py-3">{(d.contact as { name: string } | null)?.name ?? "—"}</td>
-                  <td className="px-4 py-3"><Badge tone="blue">{(d.stage as { name: string } | null)?.name}</Badge></td>
+                  <td className="px-4 py-3"><Badge tone="muted">{(d.stage as { name: string } | null)?.name}</Badge></td>
                   <td className="px-4 py-3">{d.owner_name ?? "—"}</td>
                   <td className="px-4 py-3 text-right">{formatBRL(d.setup_amount)}</td><td className="px-4 py-3 text-right">{formatBRL(d.mrr_amount)}</td><td className="px-4 py-3 text-right font-semibold">{formatBRL(initialRevenue(d))}</td>
                 </tr>
